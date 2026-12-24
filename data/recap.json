@@ -1,0 +1,263 @@
+{
+  "open_jobs": {
+    "unclog": "the toilet is still blocked",
+    "puke": "the puke is still on the floor",
+    "couple": "the bathroom is still occupied",
+    "dj_overheat": "the DJ set is still dead",
+    "room5_overheat": "the set in Nico's room is still dead",
+    "tidy": "the empties are still everywhere",
+    "fridge": "the hall fridge is still empty",
+    "restock_bar": "the bar is still dry",
+    "garage_key": "the garage key is still gone"
+  },
+  "topics": {
+    "open_fun": [
+      ["Juan", "bro that party straight up died. we need to talk lol"],
+      ["Sophie", "OMG everyone just LEFT!!! what happened"],
+      ["Johannes", "Status: party dead of boredom. Guests gone. Debrief follows. Over."],
+      ["Caro", "soo the last guest said he had homework. on a saturday haha"],
+      ["Pia", "psst, people are calling it the quietest night of the year :)"]
+    ],
+    "open_survived": [["Juan", "bro we made it. the WHOLE night. you absolute legend lol"], ["Sophie", "OMG best party EVER!!! the sun is up"], ["Johannes", "Status: night survived. House standing. Host standing. Mostly. Over."], ["Caro", "soo I am walking home and the birds are singing haha"], ["Pia", "Ok so, nobody left early. Nobody :)"], ["Sophia", "The party was a success. The kitchen disagrees."]],
+    "open_sober": [
+      ["Juan", "bro you sobered up on PRO. the whole house felt it lol"],
+      ["Sophia", "You were seen drinking nothing. On PRO. Please explain."],
+      ["Caro", "soo you got sober and the party went with you oops"],
+      ["Johannes", "Status: host sobriety detected. Night terminated. Over."],
+      ["Pia", "psst, someone saw you holding a glass of water. It ended there :)"]
+    ],
+    "open_ambulance": [
+      ["Sophia", "The ambulance came twice. Next time we check on people. Before that."],
+      ["Johannes", "Status: two ambulance visits. Party closed on medical advice. Over."],
+      ["Sophie", "OMG they came back a SECOND time!!! the paramedics knew my name"],
+      ["Juan", "bro two ambulances in one night. fresh air is literally free"],
+      ["Pia", "psst, the hospital called. Everybody is fine. We are not :)"]
+    ],
+    "open_police": [
+      ["Sophie", "OMG the POLICE!!! I watched you get into the car"],
+      ["Johannes", "Status: host released. Party not. Police report pending. Over."],
+      ["Juan", "bro you got BUSTED. in front of everyone lol"],
+      ["Sophia", "Good morning. I have just read a letter from the police."],
+      ["Caro", "heyy how was the back of the police car haha"]
+    ],
+    "fight_won": [
+      ["Juan", "dude you won {n} [fight|fights]. absolute mog lol"],
+      ["Sophie", "OMG {n} [fight|fights] won!!! remind me never to annoy you"],
+      ["Johannes", "FYI: fights won by our side: {n}. Impressive. Over."],
+      ["Pia", "psst, people are still talking about the {n} [fight|fights] you won :)"]
+    ],
+    "police_left": [
+      ["Sophia", "The police came and left again. I am honestly impressed."],
+      ["Caro", "soo we had police at the door and they just LEFT haha"],
+      ["Johannes", "Status: police visit survived. Nobody arrested at that point. Over."],
+      ["Juan", "bro you talked the cops away. huge mog"]
+    ],
+    "beer_pong": [
+      ["Juan", "yo {n} beer pong [win|wins]. they got mogged!!"],
+      ["Caro", "heyy beer pong {n} [time|times] won, show off haha"],
+      ["Pia", "Ok so, the other team is still upset about beer pong. Wins: {n} :)"],
+      ["Sophie", "OMG you actually won at beer pong!!! [once|{n} times]"]
+    ],
+    "rage_cage": [
+      ["Juan", "RAGE CAGE. [one round|{n} rounds]. absolute menace lol"],
+      ["Caro", "soo you were at the rage cage [once|{n} times], how's the wrist haha"],
+      ["Pia", "psst, rage cage rounds: {n}. The table misses you already :)"],
+      ["Johannes", "Status: rage cage attended. Rounds: {n}. Over."]
+    ],
+    "calmed": [
+      ["Sophia", "You calmed the house down before it got bad. Thank you."],
+      ["Katharina", "Quick one: nice job calming the house down [once|{n} times] :)"],
+      ["Johannes", "Status: noise brought under control, {n} [time|times]. Over."],
+      ["Sophie", "OMG you turned it down in time!!! the neighbours live"]
+    ],
+    "door_good": [
+      ["Juan", "bro {n} right calls at the door. certified bouncer lol"],
+      ["Sophia", "You judged {n} people correctly at the door. Well done."],
+      ["Katharina", "Hey, {n} good calls at the door, that helped a lot :)"],
+      ["Pia", "Ok so, the door list was on point. Right calls: {n}."]
+    ],
+    "me_carried": [
+      ["Katharina", "Hey, you did {n} jobs yourself, more than all of us. Thanks."],
+      ["Sophia", "For the record: {n} jobs done by you. The rest of us: {m}."],
+      ["Juan", "dude you did {n} jobs. you mogged the whole flat"],
+      ["Caro", "soo you did {n} jobs and i did... less haha"],
+      ["Johannes", "Status: MVP identified. Jobs completed by you: {n}. Over."]
+    ],
+    "me_jobs": [
+      ["Katharina", "Quick one: thanks for doing [a job|{n} jobs] last night :)"],
+      ["Sophia", "I saw you finish [one job|{n} jobs]. Noted. Thank you."],
+      ["Johannes", "FYI: your completed [job|jobs]: {n}. Logged. Over."],
+      ["Caro", "heyy you actually did [a job|{n} jobs], proud of you haha"]
+    ],
+    "mate_jobs": [
+      ["Juan", "bro don't forget i did [a job|{n} jobs] too. mvp lol"],
+      ["Juan", "yo [one job|{n} jobs] done by me. you're welcome"],
+      ["Juan", "dude i carried. [one whole job|{n} jobs]"],
+      ["Sophia", "I completed [one job|{n} jobs]. You may thank me in writing."],
+      ["Sophia", "For the record, I handled [one job|{n} jobs]. No rush with the thanks."],
+      ["Sophia", "[One job|{n} jobs], done properly, by me. Thank you."],
+      ["Katharina", "Quick one: I did [a job|{n} jobs] last night. Just saying :)"],
+      ["Katharina", "Hey, [one job|{n} jobs] from my side. Teamwork :)"],
+      ["Katharina", "Hey, you're welcome for the [job|{n} jobs] I did :)"],
+      ["Sophie", "OMG I did [a job|{n} jobs]!!! me! working!"],
+      ["Sophie", "Ok wait. can we talk about MY [job|{n} jobs]?!!"],
+      ["Sophie", "OMG I want a medal for my [job|{n} jobs]!!!"],
+      ["Caro", "soo i did [a job|{n} jobs], who's the hero now haha"],
+      ["Caro", "heyy [one job|{n} jobs] by me, not bad right :D"],
+      ["Caro", "i worked!! [once|{n} times]. frame it haha"],
+      ["Johannes", "Status: [one job|{n} jobs] completed by me. Medal pending. Over."],
+      ["Johannes", "FYI: my contribution: [one job|{n} jobs]. Just saying."],
+      ["Johannes", "Status: I delivered [one job|{n} jobs]. Carry on. Over."],
+      ["Pia", "psst, I did [a job|{n} jobs] when nobody was looking :)"],
+      ["Pia", "Ok so, [one job|{n} jobs] done by me. Tell everyone."],
+      ["Pia", "psst, ask me who did [a job|{n} jobs]. Me. Just so you know."]
+    ],
+    "served": [
+      ["Caro", "soo you served {n} drinks, bartender arc haha"],
+      ["Johannes", "FYI: drinks you served at the bar: {n}. Solid. Over."],
+      ["Juan", "yo {n} drinks served. the bar loved you"],
+      ["Katharina", "Hey, you served {n} drinks. Great shift :)"]
+    ],
+    "charmer": [
+      ["Pia", "psst, guests say you're a great talker. Good chats: {n} :)"],
+      ["Sophie", "OMG you were so charming, {n} times at least!!!"],
+      ["Caro", "heyy {n} people think you're their new best friend haha"],
+      ["Katharina", "Quick one: {n} really nice moments with guests. Good host :)"]
+    ],
+    "scold": [
+      ["Sophia", "You sent [a smoker|{n} smokers] outside. Thank you."],
+      ["Sophie", "OMG thank you for kicking out the [smoker|smokers]!!! ({n})"],
+      ["Johannes", "Status: indoor [smoker|smokers] removed: {n}. Over."],
+      ["Katharina", "Hey, the curtains thank you. [Smoker|Smokers] sent outside: {n} :)"]
+    ],
+    "long_night": [
+      ["Juan", "bro the party lasted {time}. legendary"],
+      ["Pia", "Ok so, you kept it going for {time} :)"],
+      ["Johannes", "Status: total party duration {time}. Respectable. Over."],
+      ["Caro", "soo {time} of party, my ears are still ringing haha"]
+    ],
+    "drinks": [
+      ["Juan", "dude {n} drinks and still walking. mog"],
+      ["Sophie", "OMG you had {n} drinks!!! drink water"],
+      ["Pia", "psst, I counted your drinks. {n} :)"],
+      ["Caro", "heyy {n} drinks, how's the head haha"]
+    ],
+    "lost_beer_pong": [
+      ["Juan", "bro you lost beer pong [once|{n} times]. absolutely mogged"],
+      ["Caro", "soo beer pong. you lost. [once|{n} times]. we all saw it haha"],
+      ["Johannes", "Status: beer pong defeats: {n}. Training advised. Over."],
+      ["Sophie", "OMG the beer pong!!! you were so close!!! (losses: {n})"]
+    ],
+    "fight_lost": [
+      ["Juan", "bro you got folded. {n} [fight|fights] lost. huge L"],
+      ["Sophie", "OMG your face!!! lost [fight|fights]: {n}"],
+      ["Johannes", "Status: host knocked about. Fights lost: {n}. Ice it. Over."],
+      ["Pia", "psst, there's a video of the [fight|fights] you lost. Count: {n} :)"]
+    ],
+    "ambulance": [
+      ["Sophia", "An ambulance had to come. Somebody lay on our floor and nobody helped."],
+      ["Caro", "soo the paramedics carried someone out past the dance floor. everybody clapped oops"],
+      ["Johannes", "Status: one guest left by stretcher. Condition: hungover. Over."],
+      ["Pia", "psst, the one with the stretcher is fine. He asks for his jacket :)"]
+    ],
+    "blackout": [
+      ["Caro", "soo you blacked out [once|{n} times]. do you remember any of this haha"],
+      ["Sophia", "You passed out on our floor. Times: {n}. Please drink water."],
+      ["Juan", "yo you went lights out [once|{n} times] lol"],
+      ["Sophie", "OMG you BLACKED OUT!!! [once|{n} times]!! I was so worried"]
+    ],
+    "bad_in": [
+      ["Sophia", "You let {n} [troublemaker|troublemakers] in. Why."],
+      ["Johannes", "FYI: [troublemaker|troublemakers] admitted at the door: {n}. Not ideal. Over."],
+      ["Sophie", "OMG who let [that guy|those guys] in?? oh. you. ({n})"],
+      ["Juan", "bro you waved in {n} [troublemaker|troublemakers]. L at the door"]
+    ],
+    "calm_failed": [
+      ["Sophia", "One time nobody calmed the house down. The neighbours noticed."],
+      ["Johannes", "Status: noise control failed. Neighbours unhappy. Over."],
+      ["Sophie", "OMG we were SO loud and nobody fixed it in time!!!"],
+      ["Katharina", "Hey, next time music down and windows shut sooner :)"]
+    ],
+    "bar_failed": [
+      ["Caro", "soo your bar shift was kind of a disaster haha"],
+      ["Juan", "bro that bar shift. massive L"],
+      ["Sophia", "The bar shift did not go well. People were thirsty."],
+      ["Katharina", "Quick one: the bar shift flopped. We'll practise :)"]
+    ],
+    "door_failed": [
+      ["Pia", "psst, the shot table says your judging was off :)"],
+      ["Juan", "yo you got the door mostly wrong. certified L"],
+      ["Sophia", "At the shot table you were wrong more often than right."],
+      ["Caro", "heyy maybe don't be a bouncer for a living haha"]
+    ],
+    "good_out": [
+      ["Sophie", "OMG you turned away [a really nice person|{n} really nice people]!!!"],
+      ["Katharina", "Hey, [one nice guest|{n} nice guests] got sent home by you. Ouch."],
+      ["Pia", "Ok so, [someone nice|{n} nice people] left crying. Well, annoyed."],
+      ["Juan", "bro you bounced [a chill person|{n} chill people] lol why"]
+    ],
+    "unserved": [
+      ["Caro", "soo {n} [guest|guests] never got a drink oops"],
+      ["Sophia", "Guests who left the bar with nothing: {n}. Unacceptable."],
+      ["Johannes", "Status: unserved guests: {n}. Complaints received. Over."],
+      ["Juan", "dude {n} [guest is|guests are] still waiting for a drink lol"]
+    ],
+    "key_pocket": [
+      ["Katharina", "Quick one: the kitchen key is STILL in your hand. Fridge, please :)"],
+      ["Sophia", "You still have the kitchen key. Put it back. Thank you."],
+      ["Caro", "heyy open your left hand, you took the kitchen key to bed haha"],
+      ["Johannes", "Status: kitchen key located. Your left hand. Over."]
+    ],
+    "key_missing": [
+      ["Katharina", "Hey, the kitchen key belongs on the fridge. We waited for it."],
+      ["Sophie", "OMG I stood at that fridge FOREVER waiting for the key!!!"],
+      ["Johannes", "FYI: key was not returned in time. Jobs abandoned: {n}. Over."],
+      ["Caro", "soo somebody hoarded the kitchen key... you haha"]
+    ],
+    "left_open": [
+      ["Sophie", "OMG {what}!!!"],
+      ["Sophia", "Just so you know: {what}."],
+      ["Johannes", "Status: {what}. Over."],
+      ["Katharina", "Quick one: {what}. Any volunteers? :)"],
+      ["Caro", "soo... {what} haha oops"]
+    ],
+    "lazy": [
+      ["Sophia", "We did {n} jobs for you. You managed {m}."],
+      ["Juan", "bro we did {n} jobs, you did {m}. we mogged you lol"],
+      ["Caro", "heyy score check: flat {n}, you {m} haha"],
+      ["Johannes", "Status: flatmates {n}, host {m}. Noted. Over."]
+    ],
+    "no_jobs": [
+      ["Sophia", "You did not finish a single job. Impressive, in a way."],
+      ["Juan", "bro zero jobs done. ZERO. giant L"],
+      ["Caro", "soo what exactly did you do all night haha"],
+      ["Johannes", "FYI: jobs completed last night: none. Over."]
+    ],
+    "angry": [
+      ["Pia", "psst, [a guest is|{n} guests are] still mad at you :)"],
+      ["Sophie", "OMG you made [someone|{n} people] SO angry!!!"],
+      ["Johannes", "Status: guests provoked: {n}. Diplomacy needs work. Over."],
+      ["Katharina", "Hey, maybe be gentler next time. Angry guests: {n}."]
+    ],
+    "refused": [
+      ["Caro", "heyy you left people hanging [once|{n} times] haha"],
+      ["Juan", "dude you said no [once|{n} times]. weak"],
+      ["Pia", "Ok so, I heard you ducked out on guests [once|{n} times]."],
+      ["Sophie", "Ok wait. you blew people off [once|{n} times]??"]
+    ],
+    "nothing": [
+      ["Johannes", "Status: nothing to report. Literally nothing. Over."],
+      ["Caro", "soo did anything even happen last night haha"],
+      ["Sophia", "I have no notes. Nothing happened. That is the problem."]
+    ],
+    "close": [
+      ["Sophia", "Cleaning starts at one. Everybody. Thank you."],
+      ["Juan", "ok who's up for round two tonight lol"],
+      ["Katharina", "Quick one: bin bags are under the sink. See you there :)"],
+      ["Caro", "soo i'm going back to bed, wake me never haha"],
+      ["Johannes", "Status: coffee deployed. End of report. Over."],
+      ["Sophie", "OMG never again!!! ...so next weekend?"],
+      ["Pia", "psst, Joel is already asking about next weekend :)"]
+    ]
+  }
+}

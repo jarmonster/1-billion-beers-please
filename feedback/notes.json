@@ -1,0 +1,1649 @@
+[
+	{
+		"aim": [
+			15.51,
+			4.08,
+			4.68
+		],
+		"camera": [
+			16.47,
+			4.6,
+			2.59
+		],
+		"collider": "@StaticBody3D@15 (shape 355)",
+		"id": 1,
+		"pitch": -12.7,
+		"player": [
+			16.47,
+			3.0,
+			2.59
+		],
+		"room": "1st floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_001.png",
+		"status": "done",
+		"text": "The bar looks great, i just ant you to mirror it, such that the L shape closess with teh wall. I want it to be accesibkle by way of a hinged bar door, as in taht it opens vertically and teh teh bar can be stepped behind in.",
+		"time": "2026-12-21T15:53:45",
+		"yaw": 155.3
+	},
+	{
+		"aim": [
+			7.65,
+			3.8,
+			2.85
+		],
+		"camera": [
+			17.01,
+			4.6,
+			1.64
+		],
+		"collider": "@StaticBody3D@15 (shape 80)",
+		"id": 2,
+		"pitch": -4.9,
+		"player": [
+			17.01,
+			3.0,
+			1.64
+		],
+		"room": "1st floor / Room 5",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_002.png",
+		"status": "done",
+		"text": "this doorway should be not as wide and should have a glass door, and a window to the right of it",
+		"time": "2026-12-21T15:54:28",
+		"yaw": 97.3
+	},
+	{
+		"aim": [
+			-0.1,
+			7.28,
+			9.14
+		],
+		"camera": [
+			5.46,
+			7.6,
+			6.76
+		],
+		"collider": "@StaticBody3D@15 (shape 168)",
+		"id": 3,
+		"pitch": -3.1,
+		"player": [
+			5.46,
+			6.0,
+			6.76
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_003.png",
+		"status": "done",
+		"text": "there is some funky geometry going on here. The walls should be flush and I should not be able to see where the lower walls end",
+		"time": "2026-12-21T15:55:36",
+		"yaw": 113.2
+	},
+	{
+		"aim": [
+			13.73,
+			7.24,
+			13.35
+		],
+		"camera": [
+			14.3,
+			7.6,
+			6.08
+		],
+		"collider": "@StaticBody3D@15 (shape 139)",
+		"id": 4,
+		"pitch": -2.9,
+		"player": [
+			14.3,
+			6.0,
+			6.08
+		],
+		"room": "2nd floor / Living room",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_004.png",
+		"status": "done",
+		"text": "the wood here looks fine, the planks should be a bit thicker and the roof should be slanted starting from the left goning up to the coiling, like a noral roof you know?",
+		"time": "2026-12-21T15:56:30",
+		"yaw": 175.5
+	},
+	{
+		"aim": [
+			0.29,
+			4.27,
+			11.44
+		],
+		"camera": [
+			3.21,
+			4.6,
+			11.53
+		],
+		"collider": "@StaticBody3D@15 (shape 309)",
+		"id": 5,
+		"pitch": -6.5,
+		"player": [
+			3.21,
+			3.0,
+			11.53
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_005.png",
+		"status": "done",
+		"text": "this bathroom looks pretty nice, I love the colors and the furniture design, however the poistioning is not super nice. This that I am looking atis whrer the widnow should be and the sinka nd morrors should be on the wall to the right of me. there are two sinks next to each oterh and the mirrors are three next to each other as oppsoed to the two that you did next to each other.",
+		"time": "2026-12-21T15:58:15",
+		"yaw": 88.2
+	},
+	{
+		"aim": [
+			0.8,
+			4.16,
+			14.73
+		],
+		"camera": [
+			1.75,
+			4.6,
+			11.49
+		],
+		"collider": "@StaticBody3D@15 (shape 97)",
+		"id": 6,
+		"pitch": -7.4,
+		"player": [
+			1.75,
+			3.0,
+			11.49
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_006.png",
+		"status": "done",
+		"text": "the shower should be a bit wider and we are missing a door",
+		"time": "2026-12-21T15:58:33",
+		"yaw": 163.6
+	},
+	{
+		"aim": [
+			4.24,
+			4.07,
+			14.73
+		],
+		"camera": [
+			4.22,
+			4.6,
+			10.11
+		],
+		"collider": "@StaticBody3D@15 (shape 97)",
+		"id": 7,
+		"pitch": -6.6,
+		"player": [
+			4.22,
+			3.0,
+			10.11
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_007.png",
+		"status": "done",
+		"text": "the bath shoudl go from teh left wall all the way to the shower wall part. All togerther I think this room is a bit too long from toilet side to window side",
+		"time": "2026-12-21T15:59:19",
+		"yaw": 180.3
+	},
+	{
+		"aim": [
+			7.35,
+			3.83,
+			11.32
+		],
+		"camera": [
+			5.17,
+			4.6,
+			11.38
+		],
+		"collider": "@StaticBody3D@15 (shape 323)",
+		"id": 8,
+		"pitch": -19.4,
+		"player": [
+			5.17,
+			3.0,
+			11.38
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_008.png",
+		"status": "done",
+		"text": "I think the toilet design can be improved upon a bit, make it a bit more round",
+		"time": "2026-12-21T15:59:47",
+		"yaw": 271.6
+	},
+	{
+		"aim": [
+			10.87,
+			4.0,
+			0.05
+		],
+		"camera": [
+			10.55,
+			4.6,
+			4.34
+		],
+		"collider": "@StaticBody3D@15 (shape 88)",
+		"id": 9,
+		"pitch": -7.9,
+		"player": [
+			10.55,
+			3.0,
+			4.34
+		],
+		"room": "1st floor / Room 5",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_009.png",
+		"status": "done",
+		"text": "I think I have found anoterh issue, make this house wall be a bit longer as well oon every floor, we are missing some length, this room should be 30 percent longer, math the upper and lower rooms, as wellas the balcony alignemnt accordingly",
+		"time": "2026-12-21T16:01:07",
+		"yaw": 355.8
+	},
+	{
+		"aim": [
+			13.08,
+			1.18,
+			5.76
+		],
+		"camera": [
+			10.59,
+			1.6,
+			7.61
+		],
+		"collider": "@StaticBody3D@15 (shape 56)",
+		"id": 10,
+		"pitch": -7.7,
+		"player": [
+			10.59,
+			0.0,
+			7.61
+		],
+		"room": "Ground floor / Hallway",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_010.png",
+		"status": "done",
+		"text": "teh firdge asset in this room looks perfect, hwoever it should be on this corner wall right here",
+		"time": "2026-12-21T16:01:51",
+		"yaw": 306.6
+	},
+	{
+		"aim": [
+			9.1,
+			1.08,
+			5.76
+		],
+		"camera": [
+			9.01,
+			1.6,
+			8.0
+		],
+		"collider": "@StaticBody3D@15 (shape 54)",
+		"id": 11,
+		"pitch": -13.0,
+		"player": [
+			9.01,
+			0.0,
+			8.0
+		],
+		"room": "Ground floor / Hallway",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_011.png",
+		"status": "done",
+		"text": "teh cupbopard design in this room is amazing, hwoever it shoud be looking against this wall, as well as the posetr above it",
+		"time": "2026-12-21T16:02:22",
+		"yaw": 357.7
+	},
+	{
+		"aim": [
+			-0.13,
+			3.03,
+			11.61
+		],
+		"camera": [
+			-3.54,
+			1.59,
+			14.28
+		],
+		"collider": "@StaticBody3D@15 (shape 92)",
+		"id": 12,
+		"pitch": 18.3,
+		"player": [
+			-3.54,
+			-0.01,
+			14.28
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_012.png",
+		"status": "done",
+		"text": "in teh picture of the house I gave you there is a sort of ledge startingf orm under the middle floor bathroom and above the entrance door taht comes slightly over the driveway, lets implement this",
+		"time": "2026-12-21T16:03:34",
+		"yaw": 308.0
+	},
+	{
+		"aim": [
+			3.82,
+			-0.02,
+			-8.44
+		],
+		"camera": [
+			8.42,
+			1.58,
+			-4.32
+		],
+		"collider": "@StaticBody3D@15 (shape 179)",
+		"id": 13,
+		"pitch": -14.5,
+		"player": [
+			8.42,
+			-0.02,
+			-4.32
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_013.png",
+		"status": "done",
+		"text": "this garden looks amazing, however it is a bit too long, lets make the length that is seen here 50 percent of the length that it is at now",
+		"time": "2026-12-21T16:04:29",
+		"yaw": 48.2
+	},
+	{
+		"aim": [
+			14.3,
+			0.78,
+			5.05
+		],
+		"camera": [
+			19.2,
+			1.58,
+			-0.22
+		],
+		"collider": "@StaticBody3D@15 (shape 48)",
+		"id": 14,
+		"pitch": -6.4,
+		"player": [
+			19.2,
+			-0.02,
+			-0.22
+		],
+		"room": "Ground floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_014.png",
+		"status": "done",
+		"text": "both rooms here are missing see therough doors for the balcony, also the room 5 doorway is a bit too wide as. Lets also put a widnow on the irght of teh room 5 door.",
+		"time": "2026-12-21T16:05:32",
+		"yaw": 137.1
+	},
+	{
+		"aim": [
+			-2.68,
+			1.23,
+			6.0
+		],
+		"camera": [
+			-2.48,
+			1.59,
+			9.85
+		],
+		"collider": "@StaticBody3D@15 (shape 185)",
+		"id": 15,
+		"pitch": -5.4,
+		"player": [
+			-2.48,
+			-0.01,
+			9.85
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_015.png",
+		"status": "done",
+		"text": "Im loving the garage, lets make this door open , also lets make the garage slightly taller. the garage door should open like a garage door, so like vertically and then slide in parallel to its ceiling",
+		"time": "2026-12-21T16:06:35",
+		"yaw": 3.0
+	},
+	{
+		"aim": [
+			-1.57,
+			-0.01,
+			17.21
+		],
+		"camera": [
+			-4.5,
+			1.59,
+			16.42
+		],
+		"collider": "@StaticBody3D@15 (shape 180)",
+		"id": 16,
+		"pitch": -27.8,
+		"player": [
+			-4.5,
+			-0.01,
+			16.42
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_016.png",
+		"status": "done",
+		"text": "I dont like how my cahracters hands look like, lets make them a bit smoother, also when her runs I wantthem to swing asymmetrically",
+		"time": "2026-12-21T16:07:05",
+		"yaw": 255.0
+	},
+	{
+		"aim": [
+			2.34,
+			6.97,
+			9.69
+		],
+		"camera": [
+			4.72,
+			7.6,
+			7.4
+		],
+		"collider": "@StaticBody3D@2830 (shape 152)",
+		"id": 17,
+		"pitch": -10.7,
+		"player": [
+			4.72,
+			6.0,
+			7.4
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_017.png",
+		"status": "done",
+		"text": "this geometry is still fucked, I dont wnat to be able to look through this wall",
+		"time": "2026-12-21T16:47:16",
+		"yaw": 133.8
+	},
+	{
+		"aim": [
+			17.88,
+			6.95,
+			7.78
+		],
+		"camera": [
+			16.05,
+			7.6,
+			6.06
+		],
+		"collider": "@StaticBody3D@2830 (shape 184)",
+		"id": 18,
+		"pitch": -14.5,
+		"player": [
+			16.05,
+			6.0,
+			6.06
+		],
+		"room": "2nd floor / Living room",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_018.png",
+		"status": "done",
+		"text": "this wall needs to be more slanted adn starting from the top of these wooden planks",
+		"time": "2026-12-21T16:47:55",
+		"yaw": 226.7
+	},
+	{
+		"aim": [
+			1.13,
+			5.83,
+			9.75
+		],
+		"camera": [
+			0.43,
+			6.1,
+			8.65
+		],
+		"collider": "@StaticBody3D@2830 (shape 135)",
+		"id": 19,
+		"pitch": -11.7,
+		"player": [
+			0.43,
+			4.5,
+			8.65
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_019.png",
+		"status": "done",
+		"text": "the geometry here is still clipping, perhaps make the floor geometry not as wide, sich that it does not clip with the wall",
+		"time": "2026-12-21T16:48:31",
+		"yaw": 212.5
+	},
+	{
+		"aim": [
+			0.02,
+			4.6,
+			11.47
+		],
+		"camera": [
+			2.4,
+			4.6,
+			11.4
+		],
+		"collider": "@StaticBody3D@2830 (shape 95)",
+		"id": 20,
+		"pitch": -0.1,
+		"player": [
+			2.4,
+			3.0,
+			11.4
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_020.png",
+		"status": "done",
+		"text": "there should be a see through window here",
+		"time": "2026-12-21T16:48:49",
+		"yaw": 91.6
+	},
+	{
+		"aim": [
+			0.13,
+			3.78,
+			11.6
+		],
+		"camera": [
+			1.92,
+			4.6,
+			11.47
+		],
+		"collider": "@StaticBody3D@2830 (shape 93)",
+		"id": 21,
+		"pitch": -24.4,
+		"player": [
+			1.92,
+			3.0,
+			11.47
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_021.png",
+		"status": "done",
+		"text": "this should be a heater like in the hallway",
+		"time": "2026-12-21T16:48:59",
+		"yaw": 94.3
+	},
+	{
+		"aim": [
+			0.13,
+			4.45,
+			14.73
+		],
+		"camera": [
+			0.44,
+			4.6,
+			14.42
+		],
+		"collider": "@StaticBody3D@2830 (shape 97)",
+		"id": 22,
+		"pitch": -19.5,
+		"player": [
+			0.44,
+			3.0,
+			14.42
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_022.png",
+		"status": "done",
+		"text": "when I get too close to this wall the textures look all funky",
+		"time": "2026-12-21T16:49:16",
+		"yaw": 134.4
+	},
+	{
+		"aim": [
+			3.04,
+			3.58,
+			14.06
+		],
+		"camera": [
+			3.01,
+			4.6,
+			12.07
+		],
+		"collider": "@StaticBody3D@4308 (shape 0)",
+		"id": 23,
+		"pitch": -27.1,
+		"player": [
+			3.01,
+			3.0,
+			12.07
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_023.png",
+		"status": "done",
+		"text": "bath posioning is great, but the bath itself is too long, lets make the batha bit shorter, the ends should just be like a ledge you know?",
+		"time": "2026-12-21T16:50:36",
+		"yaw": 181.0
+	},
+	{
+		"aim": [
+			12.03,
+			4.47,
+			-1.68
+		],
+		"camera": [
+			11.78,
+			4.6,
+			0.69
+		],
+		"collider": "@StaticBody3D@2830 (shape 90)",
+		"id": 24,
+		"pitch": -3.2,
+		"player": [
+			11.78,
+			3.0,
+			0.69
+		],
+		"room": "1st floor / Room 5",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_024.png",
+		"status": "done",
+		"text": "there shoudl be no window here",
+		"time": "2026-12-21T16:50:52",
+		"yaw": 353.9
+	},
+	{
+		"aim": [
+			16.65,
+			4.08,
+			5.24
+		],
+		"camera": [
+			17.17,
+			4.6,
+			5.27
+		],
+		"collider": "@StaticBody3D@4179 (shape 0)",
+		"id": 25,
+		"pitch": -44.9,
+		"player": [
+			17.17,
+			3.0,
+			5.27
+		],
+		"room": "1st floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_025.png",
+		"status": "done",
+		"text": "the door of the bar should be on this side and teh rest is just and L shaped bar",
+		"time": "2026-12-21T16:51:15",
+		"yaw": 87.1
+	},
+	{
+		"aim": [
+			14.4,
+			5.8,
+			-0.44
+		],
+		"camera": [
+			15.64,
+			4.6,
+			-0.68
+		],
+		"collider": "@StaticBody3D@2830 (shape 141)",
+		"id": 26,
+		"pitch": 43.5,
+		"player": [
+			15.64,
+			3.0,
+			-0.68
+		],
+		"room": "2nd floor / Room 8",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_026.png",
+		"status": "done",
+		"text": "there shopudl be a switch for these lights to turn on",
+		"time": "2026-12-21T16:51:39",
+		"yaw": 100.7
+	},
+	{
+		"aim": [
+			5.1,
+			1.23,
+			10.92
+		],
+		"camera": [
+			2.97,
+			1.6,
+			10.8
+		],
+		"collider": "@StaticBody3D@2830 (shape 14)",
+		"id": 27,
+		"pitch": -10.0,
+		"player": [
+			2.97,
+			0.0,
+			10.8
+		],
+		"room": "Ground floor / Entrance",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_027.png",
+		"status": "done",
+		"text": "lets make amirror here",
+		"time": "2026-12-21T16:52:05",
+		"yaw": 266.9
+	},
+	{
+		"aim": [
+			6.9,
+			0.68,
+			9.69
+		],
+		"camera": [
+			6.84,
+			1.6,
+			7.9
+		],
+		"collider": "@StaticBody3D@2830 (shape 60)",
+		"id": 28,
+		"pitch": -27.1,
+		"player": [
+			6.84,
+			0.0,
+			7.9
+		],
+		"room": "Ground floor / Hallway",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_028.png",
+		"status": "done",
+		"text": "tehre should be a heater here like in the first floor hallway and above it whiteboard with the text WG board on it",
+		"time": "2026-12-21T16:53:42",
+		"yaw": 182.0
+	},
+	{
+		"aim": [
+			-1.28,
+			2.62,
+			11.59
+		],
+		"camera": [
+			-5.02,
+			1.59,
+			12.07
+		],
+		"collider": "@StaticBody3D@2830 (shape 171)",
+		"id": 29,
+		"pitch": 15.3,
+		"player": [
+			-5.02,
+			-0.01,
+			12.07
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_029.png",
+		"status": "done",
+		"text": "this ledge should be a bit thicker and wider",
+		"time": "2026-12-21T16:54:02",
+		"yaw": 277.3
+	},
+	{
+		"aim": [
+			-3.37,
+			0.02,
+			1.35
+		],
+		"camera": [
+			-3.56,
+			1.59,
+			7.53
+		],
+		"collider": "@StaticBody3D@2830 (shape 197)",
+		"id": 30,
+		"pitch": -14.3,
+		"player": [
+			-3.56,
+			-0.01,
+			7.53
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_030.png",
+		"status": "done",
+		"text": "the door here is so shit, its hgood that its segmented but the sgments should slide up and then end up all aligned along the cieling",
+		"time": "2026-12-21T16:54:54",
+		"yaw": 358.2
+	},
+	{
+		"aim": [
+			11.48,
+			10.25,
+			9.97
+		],
+		"camera": [
+			11.11,
+			7.6,
+			7.63
+		],
+		"collider": "@StaticBody3D@154 (shape 301)",
+		"id": 31,
+		"pitch": 48.2,
+		"player": [
+			11.11,
+			6.0,
+			7.63
+		],
+		"room": "2nd floor / Living room",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_031.png",
+		"status": "done",
+		"text": "the top wooden beam should connect to the other two wooden beams, basically it should be lowered",
+		"time": "2026-12-21T19:28:42",
+		"yaw": 189.1
+	},
+	{
+		"aim": [
+			3.96,
+			6.8,
+			8.46
+		],
+		"camera": [
+			6.02,
+			7.6,
+			7.45
+		],
+		"collider": "@StaticBody3D@154 (shape 153)",
+		"id": 32,
+		"pitch": -19.2,
+		"player": [
+			6.02,
+			6.0,
+			7.45
+		],
+		"room": "2nd floor / Living room",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_032.png",
+		"status": "done",
+		"text": "this wall should be raised to the cieling",
+		"time": "2026-12-21T19:29:00",
+		"yaw": 116.1
+	},
+	{
+		"aim": [
+			17.17,
+			0.69,
+			2.82
+		],
+		"camera": [
+			11.83,
+			1.6,
+			2.93
+		],
+		"collider": "@StaticBody3D@154 (shape 165)",
+		"id": 33,
+		"pitch": -9.7,
+		"player": [
+			11.83,
+			0.0,
+			2.93
+		],
+		"room": "Ground floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_033.png",
+		"status": "done",
+		"text": "this should be a single door and not double",
+		"time": "2026-12-21T19:29:23",
+		"yaw": 271.1
+	},
+	{
+		"aim": [
+			0.68,
+			0.0,
+			11.74
+		],
+		"camera": [
+			3.95,
+			1.6,
+			10.26
+		],
+		"collider": "@StaticBody3D@154 (shape 3)",
+		"id": 34,
+		"pitch": -24.0,
+		"player": [
+			3.95,
+			0.0,
+			10.26
+		],
+		"room": "Ground floor / Entrance",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_034.png",
+		"status": "done",
+		"text": "remove these three mirrors in this hallway",
+		"time": "2026-12-21T19:29:43",
+		"yaw": 114.4
+	},
+	{
+		"aim": [
+			11.3,
+			4.66,
+			-1.68
+		],
+		"camera": [
+			10.8,
+			4.6,
+			1.81
+		],
+		"collider": "@StaticBody3D@154 (shape 90)",
+		"id": 35,
+		"pitch": 0.9,
+		"player": [
+			10.8,
+			3.0,
+			1.81
+		],
+		"room": "1st floor / Room 5",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_035.png",
+		"status": "done",
+		"text": "this window should be removed",
+		"time": "2026-12-21T19:29:55",
+		"yaw": 351.9
+	},
+	{
+		"aim": [
+			15.12,
+			3.57,
+			4.4
+		],
+		"camera": [
+			16.14,
+			4.6,
+			1.87
+		],
+		"collider": "@StaticBody3D@1490 (shape 0)",
+		"id": 36,
+		"pitch": -20.7,
+		"player": [
+			16.14,
+			3.0,
+			1.87
+		],
+		"room": "1st floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_036.png",
+		"status": "done",
+		"text": "remove this bar as of now",
+		"time": "2026-12-21T19:30:05",
+		"yaw": 158.0
+	},
+	{
+		"aim": [
+			5.34,
+			3.0,
+			14.5
+		],
+		"camera": [
+			5.2,
+			4.6,
+			12.9
+		],
+		"collider": "@StaticBody3D@154 (shape 74)",
+		"id": 37,
+		"pitch": -45.0,
+		"player": [
+			5.2,
+			3.0,
+			12.9
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_037.png",
+		"status": "done",
+		"text": "this gap should be closed nad make the bathtub slihghtly wuider and longer",
+		"time": "2026-12-21T19:30:41",
+		"yaw": 184.9
+	},
+	{
+		"aim": [
+			0.13,
+			3.74,
+			11.29
+		],
+		"camera": [
+			2.23,
+			4.6,
+			11.99
+		],
+		"collider": "@StaticBody3D@154 (shape 93)",
+		"id": 38,
+		"pitch": -21.2,
+		"player": [
+			2.23,
+			3.0,
+			11.99
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_038.png",
+		"status": "done",
+		"text": "this stair looking thing should be replaced by a heater like in the hallway",
+		"time": "2026-12-21T19:31:06",
+		"yaw": 71.5
+	},
+	{
+		"aim": [
+			3.16,
+			6.67,
+			7.66
+		],
+		"camera": [
+			3.88,
+			7.6,
+			6.1
+		],
+		"collider": "@StaticBody3D@154 (shape 152)",
+		"id": 39,
+		"pitch": -28.3,
+		"player": [
+			3.88,
+			6.0,
+			6.1
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_039.png",
+		"status": "done",
+		"text": "make this wall connect to the ceiling please",
+		"time": "2026-12-21T19:53:25",
+		"yaw": 155.4
+	},
+	{
+		"aim": [
+			0.02,
+			4.53,
+			11.54
+		],
+		"camera": [
+			2.09,
+			4.6,
+			11.44
+		],
+		"collider": "@StaticBody3D@154 (shape 91)",
+		"id": 40,
+		"pitch": -1.9,
+		"player": [
+			2.09,
+			3.0,
+			11.44
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_040.png",
+		"status": "done",
+		"text": "this window need to be a bit bigger",
+		"time": "2026-12-21T19:53:44",
+		"yaw": 92.7
+	},
+	{
+		"aim": [
+			2.55,
+			5.11,
+			6.63
+		],
+		"camera": [
+			5.56,
+			4.6,
+			6.96
+		],
+		"collider": "@StaticBody3D@154 (shape 158)",
+		"id": 41,
+		"pitch": 9.5,
+		"player": [
+			5.56,
+			3.0,
+			6.96
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_041.png",
+		"status": "done",
+		"text": "its ugly that I can see the stairs ferom the bottom like this, this is for every stariwell",
+		"time": "2026-12-21T19:54:26",
+		"yaw": 83.7
+	},
+	{
+		"aim": [
+			7.62,
+			0.91,
+			9.64
+		],
+		"camera": [
+			7.68,
+			1.6,
+			7.29
+		],
+		"collider": "@StaticBody3D@154 (shape 60)",
+		"id": 42,
+		"pitch": -16.3,
+		"player": [
+			7.68,
+			0.0,
+			7.29
+		],
+		"room": "Ground floor / Hallway",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_042.png",
+		"status": "done",
+		"text": "put a radiator here with a whiteboard on op of it",
+		"time": "2026-12-21T19:54:49",
+		"yaw": 178.5
+	},
+	{
+		"aim": [
+			3.69,
+			4.35,
+			7.78
+		],
+		"camera": [
+			6.62,
+			4.6,
+			8.18
+		],
+		"collider": "@StaticBody3D@15170 (shape 128)",
+		"id": 43,
+		"pitch": -4.9,
+		"player": [
+			6.62,
+			3.0,
+			8.18
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_043.png",
+		"status": "done",
+		"text": "I have rethougfht abou these walls, i would like for the walls separting the stairs to be railings, black railings that turn at the seems where the stairs go back up",
+		"time": "2026-12-21T20:13:41",
+		"yaw": 82.4
+	},
+	{
+		"aim": [
+			16.0,
+			6.6,
+			6.38
+		],
+		"camera": [
+			13.47,
+			7.6,
+			6.91
+		],
+		"collider": "@StaticBody3D@15170 (shape 189)",
+		"id": 44,
+		"pitch": -21.1,
+		"player": [
+			13.47,
+			6.0,
+			6.91
+		],
+		"room": "2nd floor / Living room",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_044.png",
+		"status": "done",
+		"text": "the wooden planks should go all the way to the left wall here",
+		"time": "2026-12-21T20:14:15",
+		"yaw": 281.9
+	},
+	{
+		"aim": [
+			5.25,
+			6.0,
+			6.74
+		],
+		"camera": [
+			3.24,
+			7.29,
+			6.76
+		],
+		"collider": "@StaticBody3D@154 (shape 132)",
+		"id": 45,
+		"pitch": -32.7,
+		"player": [
+			3.24,
+			5.69,
+			6.76
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_045.png",
+		"status": "done",
+		"text": "lets have a door here",
+		"time": "2026-12-21T21:44:21",
+		"yaw": 270.6
+	},
+	{
+		"aim": [
+			3.32,
+			6.98,
+			7.66
+		],
+		"camera": [
+			3.44,
+			7.4,
+			6.06
+		],
+		"collider": "@StaticBody3D@154 (shape 150)",
+		"id": 46,
+		"pitch": -14.4,
+		"player": [
+			3.44,
+			5.8,
+			6.06
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_046.png",
+		"status": "done",
+		"text": "lets have the wall here removed such that it does not clip with teh railing",
+		"time": "2026-12-21T21:44:46",
+		"yaw": 175.8
+	},
+	{
+		"aim": [
+			3.9,
+			5.89,
+			8.98
+		],
+		"camera": [
+			1.06,
+			6.1,
+			8.84
+		],
+		"collider": "@StaticBody3D@154 (shape 131)",
+		"id": 47,
+		"pitch": -4.2,
+		"player": [
+			1.06,
+			4.5,
+			8.84
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_047.png",
+		"status": "done",
+		"text": "If the left wall is to be removed, the I also want the railing to extend on this ldege right here",
+		"time": "2026-12-21T21:45:13",
+		"yaw": 267.4
+	},
+	{
+		"aim": [
+			9.76,
+			6.0,
+			15.27
+		],
+		"camera": [
+			9.49,
+			7.6,
+			9.98
+		],
+		"collider": "@StaticBody3D@154 (shape 185)",
+		"id": 48,
+		"pitch": -16.8,
+		"player": [
+			9.49,
+			6.0,
+			9.98
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_048.png",
+		"status": "done",
+		"text": "right here in front of the window I want a custom table for the dJ and FAT Dj equipment on the sides of the table like stereos, subwoofers and a reciever and mischpult on the tbale and I want two DJ NPCs who just Jam on the Setand stay there the whole time. I want club lighting i nhere so ratehr dark and the only lights are slowply pulsing rgb lights which are supposed to be like lED stripes along some walls",
+		"time": "2026-12-21T21:47:23",
+		"yaw": 183.0
+	},
+	{
+		"aim": [
+			8.14,
+			3.9,
+			2.35
+		],
+		"camera": [
+			9.79,
+			4.6,
+			2.21
+		],
+		"collider": "@StaticBody3D@922 (shape 0)",
+		"id": 49,
+		"pitch": -22.9,
+		"player": [
+			9.79,
+			3.0,
+			2.21
+		],
+		"room": "1st floor / Room 5",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_049.png",
+		"status": "done",
+		"text": "lets have teh reciever on top o fthi sshelf here",
+		"time": "2026-12-21T21:48:00",
+		"yaw": 94.9
+	},
+	{
+		"aim": [
+			9.12,
+			3.75,
+			-0.94
+		],
+		"camera": [
+			9.64,
+			4.6,
+			0.77
+		],
+		"collider": "@StaticBody3D@939 (shape 0)",
+		"id": 50,
+		"pitch": -25.5,
+		"player": [
+			9.64,
+			3.0,
+			0.77
+		],
+		"room": "1st floor / Room 5",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_050.png",
+		"status": "done",
+		"text": "I would like a monitor on this table",
+		"time": "2026-12-21T21:48:10",
+		"yaw": 16.8
+	},
+	{
+		"aim": [
+			7.6,
+			1.58,
+			9.64
+		],
+		"camera": [
+			7.87,
+			1.6,
+			7.67
+		],
+		"collider": "@StaticBody3D@154 (shape 60)",
+		"id": 51,
+		"pitch": -0.6,
+		"player": [
+			7.87,
+			0.0,
+			7.67
+		],
+		"room": "Ground floor / Hallway",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_051.png",
+		"status": "done",
+		"text": "I want his to be the WG Board whiteboard from our assets",
+		"time": "2026-12-21T21:48:37",
+		"yaw": 172.4
+	},
+	{
+		"aim": [
+			5.18,
+			6.98,
+			7.66
+		],
+		"camera": [
+			3.85,
+			7.6,
+			6.06
+		],
+		"collider": "@StaticBody3D@154 (shape 150)",
+		"id": 52,
+		"pitch": -16.4,
+		"player": [
+			3.85,
+			6.0,
+			6.06
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_052.png",
+		"status": "done",
+		"text": "this wall should be removed so that this interal balcony type structure is accessible",
+		"time": "2026-12-21T23:16:17",
+		"yaw": 219.6
+	},
+	{
+		"aim": [
+			11.74,
+			9.76,
+			15.27
+		],
+		"camera": [
+			13.96,
+			7.6,
+			7.61
+		],
+		"collider": "@StaticBody3D@154 (shape 191)",
+		"id": 53,
+		"pitch": 15.2,
+		"player": [
+			13.96,
+			6.0,
+			7.61
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_053.png",
+		"status": "done",
+		"text": "I want the lights to be coming frome some actually like hanging rope lights taht hang from the wooden boards at the top, makle the room darker and more foggy s well with some flashing colors to make it feel more party like",
+		"time": "2026-12-21T23:20:55",
+		"yaw": 163.9
+	},
+	{
+		"aim": [
+			3.96,
+			1.05,
+			6.52
+		],
+		"camera": [
+			6.33,
+			1.6,
+			6.57
+		],
+		"collider": "@StaticBody3D@154 (shape 67)",
+		"id": 54,
+		"pitch": -13.2,
+		"player": [
+			6.33,
+			0.0,
+			6.57
+		],
+		"room": "Ground floor / Hallway",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_054.png",
+		"status": "done",
+		"text": "lets make some staris that go down that are bloekc by som ecupboard though please",
+		"time": "2026-12-21T23:23:05",
+		"yaw": 89.0
+	},
+	{
+		"aim": [
+			-1.15,
+			-0.01,
+			13.45
+		],
+		"camera": [
+			-3.34,
+			1.59,
+			11.45
+		],
+		"collider": "@StaticBody3D@154 (shape 198)",
+		"id": 55,
+		"pitch": -28.3,
+		"player": [
+			-3.34,
+			-0.01,
+			11.45
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_055.png",
+		"status": "done",
+		"text": "lets put a table here with some charis and some shots on the table",
+		"time": "2026-12-21T23:23:23",
+		"yaw": 227.5
+	},
+	{
+		"aim": [
+			16.14,
+			4.6,
+			2.4
+		],
+		"camera": [
+			15.27,
+			4.6,
+			5.27
+		],
+		"collider": "none",
+		"id": 56,
+		"pitch": 0.1,
+		"player": [
+			15.27,
+			3.0,
+			5.27
+		],
+		"room": "1st floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_056.png",
+		"status": "done",
+		"text": "this shelf should be attached to the wall and the kegs should be on the bar not on the shelves",
+		"time": "2026-12-21T23:28:28",
+		"yaw": 343.1
+	},
+	{
+		"aim": [
+			14.8,
+			3.44,
+			4.55
+		],
+		"camera": [
+			15.27,
+			4.6,
+			5.27
+		],
+		"collider": "@StaticBody3D@6109 (shape 4)",
+		"id": 57,
+		"pitch": -53.3,
+		"player": [
+			15.27,
+			3.0,
+			5.27
+		],
+		"room": "1st floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_057.png",
+		"status": "done",
+		"text": "these crates hsould not be next to the bar but behind it against the wall",
+		"time": "2026-12-21T23:28:47",
+		"yaw": 32.6
+	},
+	{
+		"aim": [
+			5.13,
+			3.0,
+			13.18
+		],
+		"camera": [
+			5.2,
+			4.6,
+			10.38
+		],
+		"collider": "@StaticBody3D@21331 (shape 73)",
+		"id": 58,
+		"pitch": -29.8,
+		"player": [
+			5.2,
+			3.0,
+			10.38
+		],
+		"room": "1st floor / Bathroom",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_058.png",
+		"status": "done",
+		"text": "this towel holder is not touching the wall dude",
+		"time": "2026-12-23T10:40:56",
+		"yaw": 178.5
+	},
+	{
+		"aim": [
+			15.92,
+			4.47,
+			3.44
+		],
+		"camera": [
+			15.59,
+			4.6,
+			4.68
+		],
+		"collider": "Guest7 (shape 0)",
+		"id": 59,
+		"pitch": -5.9,
+		"player": [
+			15.59,
+			3.0,
+			4.68
+		],
+		"room": "1st floor / Balcony",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_059.png",
+		"status": "done",
+		"text": "dude look at these thought bubbles, they overlao with the cahraacter faces like cray, make them ebe abit higher up maybe",
+		"time": "2026-12-23T12:20:46",
+		"yaw": 345.0
+	},
+	{
+		"aim": [
+			1.26,
+			2.26,
+			5.76
+		],
+		"camera": [
+			0.64,
+			3.1,
+			7.75
+		],
+		"collider": "@StaticBody3D@1093 (shape 53)",
+		"id": 60,
+		"pitch": -22.0,
+		"player": [
+			0.64,
+			1.5,
+			7.75
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_060.png",
+		"status": "done",
+		"text": "the hands are weirdly clipping with the crates, lets smooth out this animation",
+		"time": "2026-12-23T12:22:38",
+		"yaw": 342.6
+	},
+	{
+		"aim": [
+			-3.79,
+			-0.01,
+			11.04
+		],
+		"camera": [
+			-1.31,
+			1.59,
+			9.85
+		],
+		"collider": "@StaticBody3D@1093 (shape 259)",
+		"id": 61,
+		"pitch": -30.2,
+		"player": [
+			-1.31,
+			-0.01,
+			9.85
+		],
+		"room": "outside",
+		"scene": "res://scenes/main.tscn",
+		"shot": "feedback/shots/note_061.png",
+		"status": "done",
+		"text": "the animation of holding the crate i s abit fucked, lets make it look lik ethe charactzer is actually holding the crate",
+		"time": "2026-12-23T12:23:21",
+		"yaw": 115.6
+	}
+]

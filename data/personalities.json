@@ -1,0 +1,10 @@
+[
+	{"name": "Party animal", "chatty": 4, "party": 5, "alcoholic": 4, "aggressive": 2, "smoking": 2},
+	{"name": "Chain smoker", "chatty": 2, "party": 2, "alcoholic": 3, "aggressive": 2, "smoking": 5},
+	{"name": "Wallflower", "chatty": 1, "party": 1, "alcoholic": 2, "aggressive": 1, "smoking": 1},
+	{"name": "Drunk", "chatty": 3, "party": 3, "alcoholic": 5, "aggressive": 3, "smoking": 3},
+	{"name": "Brawler", "chatty": 2, "party": 2, "alcoholic": 4, "aggressive": 5, "smoking": 3},
+	{"name": "Socialite", "chatty": 5, "party": 3, "alcoholic": 3, "aggressive": 1, "smoking": 2},
+	{"name": "Raver", "chatty": 3, "party": 5, "alcoholic": 2, "aggressive": 1, "smoking": 1},
+	{"name": "Chill", "chatty": 3, "party": 2, "alcoholic": 2, "aggressive": 1, "smoking": 4}
+]

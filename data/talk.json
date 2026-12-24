@@ -1,0 +1,1616 @@
+{
+	"acquaintance": [
+		{
+			"intro": "Heyyy! It's YOU! It's been forever!",
+			"rounds": [
+				{
+					"line": "I can't even visit my parents now. Dog hair, my allergy got so bad.",
+					"q": "What do you say?",
+					"answers": [
+						"Ouch. Are the allergy tablets helping at all?",
+						"Aw. Do you miss your parents' dog?",
+						"That's sad. What breed is it?",
+						"Shame. Can't the dog come to them?"
+					],
+					"right": 0,
+					"good": "Barely. You're sweet to ask.",
+					"bad": "My dog? I just told you. I sneeze near dogs."
+				},
+				{
+					"line": "Remember the night I lost my shoe? I still can't talk about it.",
+					"q": "What now?",
+					"answers": [
+						"Say no more. That's a nice pair tonight.",
+						"Poor you. Was it an expensive one?",
+						"I'm sorry. Where did you last see it?",
+						"That must hurt. Want to talk it through?"
+					],
+					"right": 0,
+					"good": "Thank you. They're a full pair.",
+					"bad": "I said I can't talk about it!"
+				},
+				{
+					"line": "Anyway, I moved. Tiny flat, no oven, I live on cold sandwiches.",
+					"q": "Your move?",
+					"answers": [
+						"Honestly, a cold sandwich is underrated.",
+						"Lovely! When's the housewarming?",
+						"Nice! What will you cook first?",
+						"Exciting! Is the new kitchen nice and roomy?"
+					],
+					"right": 0,
+					"good": "A fellow sandwich person. Bless you.",
+					"bad": "With what oven? Were you listening?"
+				}
+			]
+		},
+		{
+			"intro": "No way. Don't tell me you forgot me!",
+			"rounds": [
+				{
+					"line": "I failed my driving test again. Fourth time. I came by bus.",
+					"q": "You say?",
+					"answers": [
+						"Good call on the bus. You can nap on it.",
+						"Sorry! What did you fail on this time?",
+						"Bad luck. Fifth time's the charm, eh?",
+						"Oh no. Can I give you driving tips?"
+					],
+					"right": 0,
+					"good": "Exactly! I napped past two stops.",
+					"bad": "A lift? On what, my bus pass?"
+				},
+				{
+					"line": "My band split up last week. I don't even want to hear music.",
+					"q": "At a party, you say:",
+					"answers": [
+						"Want to step out somewhere quieter for a bit?",
+						"I'm sorry. Which songs did you play?",
+						"That's hard. Will you start a new one?",
+						"Poor you. Shall I put on something sad?"
+					],
+					"right": 0,
+					"good": "That's the kindest thing tonight.",
+					"bad": "There is no next gig. There is no band."
+				},
+				{
+					"line": "I've quit beer for a month. Day three. It is very long.",
+					"q": "You offer:",
+					"answers": [
+						"A tall glass of water with lots of ice?",
+						"Well done! An alcohol free beer?",
+						"Proud of you! Surely one tiny one is allowed?",
+						"Respect. Want to hold my beer?"
+					],
+					"right": 0,
+					"good": "Water. My old friend. Thank you.",
+					"bad": "You're a bad influence. Who are you?"
+				}
+			]
+		},
+		{
+			"intro": "There you are! I've been telling everyone about you!",
+			"rounds": [
+				{
+					"line": "I finally handed in my thesis. I never want to hear that word again.",
+					"q": "You say?",
+					"answers": [
+						"Congrats! You look about ten kilos lighter.",
+						"Amazing! What did you write about?",
+						"Well done! When do you hear back?",
+						"Brilliant! What's the next degree?"
+					],
+					"right": 0,
+					"good": "I am lighter. It weighed 90 pages.",
+					"bad": "I said never that word! Never!"
+				},
+				{
+					"line": "My flatmate keeps eating my yoghurt. I've started labelling it.",
+					"q": "Advice?",
+					"answers": [
+						"Labels are law. Respect them.",
+						"That's rude. Shall I talk to them?",
+						"Annoying. Could you just buy two?",
+						"Poor you. What flavour was it?"
+					],
+					"right": 0,
+					"good": "Finally, someone with morals.",
+					"bad": "Wait. Is it YOU? Was it you?"
+				},
+				{
+					"line": "I got a haircut. We're not discussing it. I'm keeping the hat on.",
+					"q": "Your move?",
+					"answers": [
+						"That is a really great hat, by the way.",
+						"I bet it looks lovely under there.",
+						"Oh no, was the hairdresser that bad?",
+						"Don't worry, it'll be back by spring."
+					],
+					"right": 0,
+					"good": "It's my best hat. Thank you.",
+					"bad": "We are NOT discussing it."
+				}
+			]
+		},
+		{
+			"intro": "Oh. My. God. From the thing! Remember?",
+			"rounds": [
+				{
+					"line": "Me and Sam broke up. I'm fine. Totally fine. Please don't ask.",
+					"q": "You say?",
+					"answers": [
+						"Have you tried these crisps? Really good.",
+						"I'm so sorry. Do you want to talk?",
+						"Oh no. You two seemed so happy.",
+						"Their loss. Want me to message Sam?"
+					],
+					"right": 0,
+					"good": "They are! Crisps never leave you.",
+					"bad": "I asked you one thing..."
+				},
+				{
+					"line": "I sprained my ankle at salsa class, so I'm glued to this wall.",
+					"q": "You offer:",
+					"answers": [
+						"Stay put, I'll fetch you a chair and ice.",
+						"Poor you. Which dance move did it?",
+						"Ouch. Dancing on it might loosen it up.",
+						"Oh no. Want to hop to the kitchen?"
+					],
+					"right": 0,
+					"good": "A chair! You absolute hero.",
+					"bad": "On THIS ankle? Do you hate me?"
+				},
+				{
+					"line": "My plant died. Gerald. Seven years. I'd rather not replace him.",
+					"q": "You say?",
+					"answers": [
+						"Raise your cup. To Gerald, a fine plant.",
+						"I'm sorry. I'll bring you a cutting.",
+						"Aw. Do you know what went wrong?",
+						"Poor Gerald. A cactus lives longer."
+					],
+					"right": 0,
+					"good": "To Gerald. You remembered his leaves.",
+					"bad": "Gerald was not ONLY anything."
+				}
+			]
+		},
+		{
+			"intro": "Hey, stranger! Still doing the... stuff?",
+			"rounds": [
+				{
+					"line": "I started at a call centre. If a phone rings tonight I'll scream.",
+					"q": "You say?",
+					"answers": [
+						"I'll keep my phone in my pocket.",
+						"Rough. Do you get many angry callers?",
+						"Poor you. Should I ring and cheer you up?",
+						"That's hard. What do you have to sell on there?"
+					],
+					"right": 0,
+					"good": "You're a true friend.",
+					"bad": "I can hear it ringing in my head now."
+				},
+				{
+					"line": "I've been vegetarian since spring. My uncle still hands me ham.",
+					"q": "You offer:",
+					"answers": [
+						"Carrot sticks and hummus, just for you?",
+						"Good for you. A bit of chicken?",
+						"Nice! The pizza only has some salami.",
+						"Fair. Is fish still allowed?"
+					],
+					"right": 0,
+					"good": "Crunchy and innocent. Cheers.",
+					"bad": "Et tu? You're as bad as my uncle."
+				},
+				{
+					"line": "I came here to avoid my landlord. Don't say rent. Don't think it.",
+					"q": "You say?",
+					"answers": [
+						"You picked lovely weather for hiding out.",
+						"You're safe here. How far behind are you?",
+						"No worries. Shall I watch the front door?",
+						"Poor you. Has the deposit gone too?"
+					],
+					"right": 0,
+					"good": "Lovely. Very anonymous weather.",
+					"bad": "You thought it. I saw you think it."
+				}
+			]
+		},
+		{
+			"intro": "It's me! The one with the laugh! HA-HA! No?",
+			"rounds": [
+				{
+					"line": "I got seasick on the ferry. Even the word wave turns me green.",
+					"q": "You say?",
+					"answers": [
+						"Solid ground suits you.",
+						"Poor you. Was it a nice crossing at least?",
+						"Oh no. Come and sit on the porch swing.",
+						"Rough. I'll wave if you need anything."
+					],
+					"right": 0,
+					"good": "Lovely, lovely floor.",
+					"bad": "Urgh. Boats. Excuse me. Urp."
+				},
+				{
+					"line": "My gran taught me to knit. This scarf took me all winter.",
+					"q": "It's full of holes. You say:",
+					"answers": [
+						"You made that yourself? Seriously impressive.",
+						"So airy! Perfect for the summer.",
+						"Cute! Did your gran finish it for you?",
+						"Love the holes. Is that the pattern?"
+					],
+					"right": 0,
+					"good": "All winter! Each hole by hand.",
+					"bad": "A moth. My gran would weep."
+				},
+				{
+					"line": "I hate surprises. Last year a surprise party made me cry.",
+					"q": "Your birthday plan for them?",
+					"answers": [
+						"Tell you every last detail well in advance.",
+						"A tiny one, behind the sofa.",
+						"Something calm, but kept secret.",
+						"Just a cake, when you least expect it."
+					],
+					"right": 0,
+					"good": "With an agenda? Perfect.",
+					"bad": "Were you even listening?"
+				}
+			]
+		},
+		{
+			"intro": "Long time! You haven't changed. Much. A bit.",
+			"rounds": [
+				{
+					"line": "I've been up since five for work. One more hour, then bed.",
+					"q": "You say?",
+					"answers": [
+						"Then I won't keep you long.",
+						"Poor you. Coffee and a few more hours?",
+						"Brave! What time do you start tomorrow?",
+						"Then let's squeeze in a game first!"
+					],
+					"right": 0,
+					"good": "Merciful. I like you.",
+					"bad": "My eyes just closed by themselves."
+				},
+				{
+					"line": "I dropped my phone in the toilet at New Year. It was not clean.",
+					"q": "You react:",
+					"answers": [
+						"Rest in peace, little phone. It served well.",
+						"Oh no. Did it still work afterwards?",
+						"Gross! How did you get it out?",
+						"Sorry. Did you try a bag of rice?"
+					],
+					"right": 0,
+					"good": "It served me well. Until the splash.",
+					"bad": "We don't ask about the fishing."
+				},
+				{
+					"line": "Everyone asks when I'll finish my degree. Year nine now.",
+					"q": "Do you ask too?",
+					"answers": [
+						"How's your evening going?",
+						"Good on you. How long is left, then?",
+						"Take your time. What's it in again?",
+						"No rush. Is the thesis going okay?"
+					],
+					"right": 0,
+					"good": "Great! Thanks for not asking.",
+					"bad": "And there it is. Right on schedule."
+				}
+			]
+		},
+		{
+			"intro": "Wait wait wait. I know you. You know me. Right?",
+			"rounds": [
+				{
+					"line": "I did a marathon. My legs stopped working at the stairs outside.",
+					"q": "You offer:",
+					"answers": [
+						"This seat right next to you, sit down?",
+						"Wow! Fancy a victory dance?",
+						"Well done! I'll show you the attic.",
+						"Amazing. A lap of honour in the garden?"
+					],
+					"right": 0,
+					"good": "Sitting. My new favourite sport.",
+					"bad": "Stairs? Are you a villain?"
+				},
+				{
+					"line": "I've got an exam at nine. I'm here for ten minutes. Strictly.",
+					"q": "You offer:",
+					"answers": [
+						"A glass of water and good luck.",
+						"A quick shot for good luck?",
+						"One short game to calm your nerves?",
+						"Shall I quiz you for an hour?"
+					],
+					"right": 0,
+					"good": "Water. Luck. Sensible. I'm touched.",
+					"bad": "If I fail, it has your face."
+				},
+				{
+					"line": "My sister got married. I was not asked to give a speech. Good.",
+					"q": "You say?",
+					"answers": [
+						"Smart move, you got to enjoy your cake.",
+						"Lovely! Say a few words for her now?",
+						"Aw. Were you a bit hurt by that?",
+						"Congrats! Who gave the speech then?"
+					],
+					"right": 0,
+					"good": "Three slices. No microphone. Bliss.",
+					"bad": "I said GOOD. I hate speeches."
+				}
+			]
+		},
+		{
+			"intro": "Hiii! I was just thinking about you! Probably!",
+			"rounds": [
+				{
+					"line": "I adopted a cat. She hates me. My arms look like a map.",
+					"q": "You say?",
+					"answers": [
+						"She'll come round. Give her time.",
+						"Aww. Just cuddle her until she likes you.",
+						"Poor you. Would a second cat calm her?",
+						"Sweet! Pick her up more, she'll learn."
+					],
+					"right": 0,
+					"good": "Yesterday she only bit once. Progress!",
+					"bad": "Cuddly? Look at these arms!"
+				},
+				{
+					"line": "I work nights at a bakery. If I see another pretzel I'll leave.",
+					"q": "You offer:",
+					"answers": [
+						"A handful of peanuts?",
+						"Poor you. A bit of garlic bread?",
+						"Rough. Just the one little pretzel?",
+						"Respect. Bring us some rolls next time?"
+					],
+					"right": 0,
+					"good": "Peanuts! Gloriously unbaked.",
+					"bad": "That's it. I'm getting my coat."
+				},
+				{
+					"line": "My laptop died with all my photos on it. No backup. I know.",
+					"q": "You say?",
+					"answers": [
+						"That's really rough. I'm sorry, honestly.",
+						"Oh no. Didn't you save them anywhere?",
+						"Awful. Have you tried holding the power button?",
+						"Sorry! At least you have the memories, right?"
+					],
+					"right": 0,
+					"good": "Thanks. No lecture. Rare.",
+					"bad": "I KNOW. I said I know."
+				}
+			]
+		},
+		{
+			"intro": "Oi oi! Remember me from orientation week?",
+			"rounds": [
+				{
+					"line": "I went camping. It rained all week. I never want a tent again.",
+					"q": "You say?",
+					"answers": [
+						"Then here's to solid roofs and dry socks.",
+						"Poor you. A better tent would fix that.",
+						"Shame. Was the lake nice at least?",
+						"Oh no. Come with us in June, it's dry!"
+					],
+					"right": 0,
+					"good": "To roofs! And dry socks!",
+					"bad": "Did you say tent? Why say tent?"
+				},
+				{
+					"line": "My tooth got pulled today. Chewing is off the table.",
+					"q": "You offer:",
+					"answers": [
+						"Something cold and smooth with a straw?",
+						"Poor you. Some soft toffee?",
+						"Ouch. Just nibble the pizza crust?",
+						"Rough. A big bowl of ice cubes to crunch on?"
+					],
+					"right": 0,
+					"good": "A straw. You think of everything.",
+					"bad": "Ow. Just looking at that hurt."
+				},
+				{
+					"line": "I'm terrible with names. Please don't test me on yours.",
+					"q": "Perfect. You say:",
+					"answers": [
+						"Same here. Let's both skip it, deal?",
+						"No worries, I'm sure you know mine.",
+						"That's fine. It starts with a vowel.",
+						"Don't worry. I'll give you three guesses."
+					],
+					"right": 0,
+					"good": "A pact! Two nameless legends.",
+					"bad": "Uhhh. Kevin? Is it Kevin?"
+				}
+			]
+		},
+		{
+			"intro": "Look who it is! My favourite... person!",
+			"rounds": [
+				{
+					"line": "I spent all summer painting my room. It's beige. I love beige.",
+					"q": "You say?",
+					"answers": [
+						"Beige is a calm choice. I bet it's cosy.",
+						"Nice! Did you think about an accent wall?",
+						"Lovely. Is a second colour going on top?",
+						"Cool. Was beige all they had left?"
+					],
+					"right": 0,
+					"good": "Calm. Beige. You understand me.",
+					"bad": "Beige IS a real colour."
+				},
+				{
+					"line": "I lost at beer pong nine times tonight. My pride is in bits.",
+					"q": "You say?",
+					"answers": [
+						"The tables here are wonky anyway.",
+						"Unlucky. A rematch would fix that.",
+						"Aw. Want me to show you my throw?",
+						"Nine is rough. What went wrong?"
+					],
+					"right": 0,
+					"good": "SO wonky. I've been saying it!",
+					"bad": "Kick a person while they're down."
+				},
+				{
+					"line": "My neighbour learns the drums. I came here for the quiet.",
+					"q": "At this party you suggest:",
+					"answers": [
+						"Try the balcony, it's far from the speakers.",
+						"Poor you. Do they play any good beats?",
+						"Then dance it off by the DJ!",
+						"Rough. Have you asked them to stop?"
+					],
+					"right": 0,
+					"good": "Fresh air and no snare. Heaven.",
+					"bad": "My ear is already twitching."
+				}
+			]
+		},
+		{
+			"intro": "Stop. Is that you? Of course it's you. Hi!",
+			"rounds": [
+				{
+					"line": "I got promoted! But it's a secret till Monday. Not a soul.",
+					"q": "You say?",
+					"answers": [
+						"My lips are sealed.",
+						"Congratulations! A toast, everyone?",
+						"Amazing! Is there a raise with it?",
+						"So happy for you! Who's your new boss?"
+					],
+					"right": 0,
+					"good": "Good. Monday you may cheer.",
+					"bad": "Shhhh! My boss's cousin is here!"
+				},
+				{
+					"line": "I'm scared of balloons. One popped on my face when I was six.",
+					"q": "You offer:",
+					"answers": [
+						"I'll stand guard between you and all of them.",
+						"Poor you. Want to pop one for revenge?",
+						"That's awful. Was it a red one?",
+						"Aw. Holding one might help you get over it."
+					],
+					"right": 0,
+					"good": "My human shield. Thank you.",
+					"bad": "Get it away. Get it AWAY."
+				},
+				{
+					"line": "These are my dad's trousers. Long story. Too long to tell.",
+					"q": "You say?",
+					"answers": [
+						"They suit you, whatever the story is.",
+						"Lovely! Did your dad pick them out?",
+						"Vintage! Tell me the whole story.",
+						"Nice. Are they a bit long on you?"
+					],
+					"right": 0,
+					"good": "They do, don't they? Very roomy.",
+					"bad": "I said too long! It involves a goat."
+				}
+			]
+		}
+	],
+	"aggressive": [
+		{
+			"intro": "Oi. You. Yeah, you with the face.",
+			"rounds": [
+				{
+					"line": "You bumped my drink. There was a whole sip in there.",
+					"q": "You say?",
+					"answers": [
+						"My bad. Hold it there and I'll top you up.",
+						"Sorry, but it was nearly empty.",
+						"Calm down, mate, it's one sip.",
+						"No harm done, right? Cheers."
+					],
+					"right": 0,
+					"good": "Fine. To the brim.",
+					"bad": "Foam?! FOAM?!"
+				},
+				{
+					"line": "That was my favourite cup. It had my name on it.",
+					"q": "You say?",
+					"answers": [
+						"I'll help you write a new one.",
+						"Don't worry, there are plenty more.",
+						"Sorry, but cups do get mixed up.",
+						"It's okay, I'll find you a clean one."
+					],
+					"right": 0,
+					"good": "Capital letters this time.",
+					"bad": "Two hundred, but ONE was mine."
+				},
+				{
+					"line": "You think you can just stand there, breathing?",
+					"q": "Calmly:",
+					"answers": [
+						"I can shift over. Do you want this spot?",
+						"Sorry, I didn't mean to bother you.",
+						"Relax, I'm only having a drink.",
+						"Easy now. Let's all take a breath."
+					],
+					"right": 0,
+					"good": "...Yeah. It is a good spot.",
+					"bad": "That's it. You're breathing AT me."
+				}
+			]
+		},
+		{
+			"intro": "Were you looking at my jacket?",
+			"rounds": [
+				{
+					"line": "I saw you. Looking. With your eyes.",
+					"q": "You answer:",
+					"answers": [
+						"Yeah, because it's a seriously good jacket.",
+						"So sorry, I honestly wasn't looking at anything.",
+						"No offence, I was looking past you.",
+						"Relax, nobody cares about the jacket."
+					],
+					"right": 0,
+					"good": "It IS a good jacket.",
+					"bad": "A bad thing?! It's genuine pleather!"
+				},
+				{
+					"line": "You want it, don't you?",
+					"q": "You say?",
+					"answers": [
+						"It suits you way more than me.",
+						"No thank you, I have my own jacket.",
+						"No, it's really not my style.",
+						"Maybe. Where did you get it cheap?"
+					],
+					"right": 0,
+					"good": "Correct. It was made for me.",
+					"bad": "A SKIP?"
+				},
+				{
+					"line": "My mate says you laughed.",
+					"q": "You say?",
+					"answers": [
+						"Not at you. Someone told a joke.",
+						"Sorry if it looked that way to them.",
+						"Your mate must have had a few.",
+						"I can laugh if I want, no offence."
+					],
+					"right": 0,
+					"good": "What joke? ...Heh. That's decent.",
+					"bad": "Wrong answer, pal."
+				}
+			]
+		},
+		{
+			"intro": "Somebody changed my song. Was it you?",
+			"rounds": [
+				{
+					"line": "It was at the best part. THE part.",
+					"q": "You say?",
+					"answers": [
+						"That's gutting. Let's get the DJ to replay it.",
+						"Sorry, but the old song was a bit dull.",
+						"Sorry, but I'm sure there will be other songs.",
+						"Not me. Does it really matter though?"
+					],
+					"right": 0,
+					"good": "Good shout. He owes me that drop.",
+					"bad": "You take that back."
+				},
+				{
+					"line": "You don't even know the song, do you?",
+					"q": "Honestly:",
+					"answers": [
+						"Not yet. Hum it for me?",
+						"Of course I do, everybody does.",
+						"Sorry, it's just not really my thing.",
+						"Sure. It's the one that goes boom, right?"
+					],
+					"right": 0,
+					"good": "Mm-mm-TSS. Mm-mm-TSS. Good, yeah?",
+					"bad": "Faker! FAKER!"
+				},
+				{
+					"line": "I think you owe me a dance.",
+					"q": "You say?",
+					"answers": [
+						"Fine, one dance and then we're square.",
+						"Sorry, I really don't owe anyone.",
+						"Maybe later, if you calm down a bit.",
+						"No thank you, but have a lovely night."
+					],
+					"right": 0,
+					"good": "Deal. Watch the elbows.",
+					"bad": "Amateur?! I did one whole class!"
+				}
+			]
+		},
+		{
+			"intro": "That's my chair. Was my chair.",
+			"rounds": [
+				{
+					"line": "I left for one second. One.",
+					"q": "You say?",
+					"answers": [
+						"All yours, I kept it warm.",
+						"Sorry, but I really didn't see your name on it.",
+						"No worries, there are other chairs.",
+						"I'll be done in a minute, promise."
+					],
+					"right": 0,
+					"good": "Warm. Nice touch.",
+					"bad": "It's in my HEART, the name."
+				},
+				{
+					"line": "Now it smells of you.",
+					"q": "You say?",
+					"answers": [
+						"Sorry. Shall I flip the cushion over for you?",
+						"I did shower today, to be fair.",
+						"It's a nice smell though, isn't it?",
+						"I'm sorry you feel that way."
+					],
+					"right": 0,
+					"good": "Flip it. Yes. Fine.",
+					"bad": "Wow. WOW."
+				},
+				{
+					"line": "You got something to say to me?",
+					"q": "You say?",
+					"answers": [
+						"Only that I hope your night improves.",
+						"Yes, I think you should calm down.",
+						"Not really, unless you want advice.",
+						"Just that it's only a chair, friend."
+					],
+					"right": 0,
+					"good": "...That's actually nice. It might.",
+					"bad": "Chair BOY?"
+				}
+			]
+		},
+		{
+			"intro": "You ate the last slice.",
+			"rounds": [
+				{
+					"line": "I had my eye on that pizza for an hour.",
+					"q": "You say?",
+					"answers": [
+						"Sorry. Split the next order?",
+						"Sorry, but it was going cold anyway.",
+						"You should have said something sooner.",
+						"No stress, there's some bread left."
+					],
+					"right": 0,
+					"good": "Half and half. No olives.",
+					"bad": "You're ENJOYING this."
+				},
+				{
+					"line": "Pineapple was on it. Are you one of those people?",
+					"q": "Carefully:",
+					"answers": [
+						"Live and let live, I respect all toppings.",
+						"Yes, and I'm proud of it, sorry.",
+						"No, surely nobody normal likes that.",
+						"Does it matter? It's only pizza."
+					],
+					"right": 0,
+					"good": "A diplomat. Hm.",
+					"bad": "Them's fighting toppings."
+				},
+				{
+					"line": "Say you're sorry to the box.",
+					"q": "You say?",
+					"answers": [
+						"Sorry, box. You did great.",
+						"I'm sorry, but that's a bit silly.",
+						"I'll say sorry to you, not the box.",
+						"Come on, it's just some cardboard."
+					],
+					"right": 0,
+					"good": "The box accepts.",
+					"bad": "The box is VERY hurt."
+				}
+			]
+		},
+		{
+			"intro": "You parked your bum on my bag.",
+			"rounds": [
+				{
+					"line": "There's crisps in there. Were crisps.",
+					"q": "You say?",
+					"answers": [
+						"Oh no. I'll find you new ones.",
+						"Sorry, but the floor is no place for bags.",
+						"My mistake. They're still edible, right?",
+						"No harm done, crumbs taste the same."
+					],
+					"right": 0,
+					"good": "Salt and vinegar. Remember that.",
+					"bad": "Who BRINGS... I bring!"
+				},
+				{
+					"line": "Do you know who I am?",
+					"q": "Honestly:",
+					"answers": [
+						"Not yet, but I'd like to. What's your name?",
+						"Sorry, should I know who you are?",
+						"No, but I'm sure it'll come to me.",
+						"Somebody's friend, I'd guess?"
+					],
+					"right": 0,
+					"good": "I'm Dave. Nobody ever asks.",
+					"bad": "Nobody?! I'm DAVE!"
+				},
+				{
+					"line": "Step outside?",
+					"q": "You say?",
+					"answers": [
+						"It's cold out. Stay in, have a water.",
+						"Sure, after you, if it helps you.",
+						"No thank you, I've done nothing wrong.",
+						"Please calm down before you regret it."
+					],
+					"right": 0,
+					"good": "...It is nippy. Water then.",
+					"bad": "Tough guy it is. Come on."
+				}
+			]
+		},
+		{
+			"intro": "You're in my spot by the speaker.",
+			"rounds": [
+				{
+					"line": "I've stood here since eight. Ask anyone.",
+					"q": "You say?",
+					"answers": [
+						"Eight o'clock? Respect. It's all yours.",
+						"Sorry, but the floor is for everyone.",
+						"We can share it, there's plenty of room.",
+						"No problem, just ask nicely next time."
+					],
+					"right": 0,
+					"good": "Since seven fifty, actually.",
+					"bad": "Spots are THE thing."
+				},
+				{
+					"line": "And you've been nodding off-beat.",
+					"q": "You say?",
+					"answers": [
+						"Probably. Go on, show me how it's done?",
+						"I think the beat is a bit off, actually.",
+						"Sorry, I'll just stop enjoying it then.",
+						"Everyone dances their own way, you know."
+					],
+					"right": 0,
+					"good": "Down on the one. See? Easy.",
+					"bad": "Sarcasm. In MY spot."
+				},
+				{
+					"line": "I could take you. You know that?",
+					"q": "You say?",
+					"answers": [
+						"Probably. I'd rather not find out.",
+						"Maybe, but violence solves nothing.",
+						"No thanks. Have you had some water?",
+						"I doubt it, but let's not test it."
+					],
+					"right": 0,
+					"good": "Smart. Very smart.",
+					"bad": "Right. Let's find out."
+				}
+			]
+		},
+		{
+			"intro": "Who invited YOU?",
+			"rounds": [
+				{
+					"line": "I don't recognise your vibe.",
+					"q": "You say?",
+					"answers": [
+						"I live round here. Want crisps?",
+						"A friend of a friend, don't worry.",
+						"I don't need an invite to my own party.",
+						"Sorry, shall I go somewhere else then?"
+					],
+					"right": 0,
+					"good": "...What flavour?",
+					"bad": "My HAIRCUT?"
+				},
+				{
+					"line": "Name three people here.",
+					"q": "You say?",
+					"answers": [
+						"You, me, and soon a third friend.",
+						"Sorry, I'm really bad with names.",
+						"I don't have to prove anything to you.",
+						"Sam, Alex and, um, the DJ?"
+					],
+					"right": 0,
+					"good": "Friend? ...Alright, smooth.",
+					"bad": "There's no Larry. I checked."
+				},
+				{
+					"line": "I'm watching you.",
+					"q": "You say?",
+					"answers": [
+						"Fair enough. I'll give you a wave now and then.",
+						"Okay, but that's a little bit strange.",
+						"No need, I promise I'll behave.",
+						"Sorry, is there something I did?"
+					],
+					"right": 0,
+					"good": "Little wave. I like that.",
+					"bad": "This IS my hobby!"
+				}
+			]
+		},
+		{
+			"intro": "You said my team is rubbish.",
+			"rounds": [
+				{
+					"line": "Don't deny it. Somebody said it and you're closest.",
+					"q": "You say?",
+					"answers": [
+						"Wasn't me. How did they do today?",
+						"Sorry, but they did have a bad season.",
+						"I never said rubbish, only not great.",
+						"Calm down, it's only a game."
+					],
+					"right": 0,
+					"good": "Lost five nil. I'm hurting, mate.",
+					"bad": "Oh, you've done it now."
+				},
+				{
+					"line": "Say one nice thing about them.",
+					"q": "You say?",
+					"answers": [
+						"They've clearly got very loyal fans.",
+						"They try hard, I suppose, bless them.",
+						"Lovely kit, shame about the players.",
+						"I'm sure they'll win something one of these days."
+					],
+					"right": 0,
+					"good": "Yeah... yeah we are.",
+					"bad": "Shame? SHAME?"
+				},
+				{
+					"line": "You support anyone?",
+					"q": "You say?",
+					"answers": [
+						"Nobody really, I just enjoy a good match.",
+						"Not really, it all seems a bit pointless.",
+						"Yes, the ones who beat yours, sorry.",
+						"Whoever you want me to, honestly."
+					],
+					"right": 0,
+					"good": "Neutral. Boring. Acceptable.",
+					"bad": "Bored?! BORED?!"
+				}
+			]
+		},
+		{
+			"intro": "That's my lighter.",
+			"rounds": [
+				{
+					"line": "Orange, scratched, sentimental. You've got one just like it.",
+					"q": "You say?",
+					"answers": [
+						"Here, have a proper look. Is this one yours?",
+						"Sorry, no, lots of lighters happen to be orange.",
+						"I'd never take anything, how rude.",
+						"Sorry, I found it, so I'll keep it."
+					],
+					"right": 0,
+					"good": "Nah, mine's got a dent. Sorry.",
+					"bad": "Genius? Come here."
+				},
+				{
+					"line": "Fine, but someone's got mine.",
+					"q": "You say?",
+					"answers": [
+						"I'll keep an eye out for it.",
+						"Have you checked your pockets properly?",
+						"Don't worry, you can get a new one.",
+						"Sorry, but that isn't my problem."
+					],
+					"right": 0,
+					"good": "Appreciate that. Really.",
+					"bad": "It would NEVER leave me."
+				},
+				{
+					"line": "You're very calm. It's annoying.",
+					"q": "You say?",
+					"answers": [
+						"It's a party. I hope you have a good one.",
+						"Sorry, I'll try to look more worried.",
+						"Maybe you should try being calm too.",
+						"Thank you, I've been practising."
+					],
+					"right": 0,
+					"good": "...You too, I suppose.",
+					"bad": "Calm THIS."
+				}
+			]
+		}
+	],
+	"police": [
+		{
+			"intro": "Evening. We've had a noise complaint.",
+			"rounds": [
+				{
+					"line": "Are you aware what time it is?",
+					"q": "You answer:",
+					"answers": [
+						"It's late, I know. We'll turn it down now.",
+						"Yes, but it is the weekend, officer.",
+						"Sorry, the time really flew. Having a nice evening?",
+						"I think so. Is there a curfew tonight?"
+					],
+					"right": 0,
+					"good": "Good. Volume down, please.",
+					"bad": "Very philosophical. Very loud."
+				},
+				{
+					"line": "Who's in charge here?",
+					"q": "You answer:",
+					"answers": [
+						"I live here, so I can sort it out for you.",
+						"We're all sort of in charge, officer.",
+						"He's lovely, but he's busy right now.",
+						"Sorry, can you come back in an hour?"
+					],
+					"right": 0,
+					"good": "A responsible adult. Marvellous.",
+					"bad": "Anarchy. I'll write that down."
+				},
+				{
+					"line": "How many people are inside?",
+					"q": "You answer:",
+					"answers": [
+						"More than usual. All friends.",
+						"Only a few, officer, I promise.",
+						"Sorry, I'd rather not guess at that.",
+						"Just enough to make it a party, sir."
+					],
+					"right": 0,
+					"good": "An honest answer. Refreshing.",
+					"bad": "I can see forty through one window."
+				}
+			]
+		},
+		{
+			"intro": "Good evening. Can we have a quick word?",
+			"rounds": [
+				{
+					"line": "A neighbour says their windows are rattling.",
+					"q": "You answer:",
+					"answers": [
+						"Sorry. I'll take the bass down.",
+						"Sorry, their windows must be quite old.",
+						"I'll pop round later and explain it.",
+						"They're very welcome to join us, honest."
+					],
+					"right": 0,
+					"good": "See that you do.",
+					"bad": "Funny, the wind has a kick drum."
+				},
+				{
+					"line": "Is everyone here all right?",
+					"q": "You answer:",
+					"answers": [
+						"Yes, and there's water going round.",
+						"I think so, I haven't checked upstairs.",
+						"They're all grown ups, officer.",
+						"Of course, nobody has complained to me."
+					],
+					"right": 0,
+					"good": "Water. Good thinking.",
+					"bad": "That does not reassure me."
+				},
+				{
+					"line": "Will this happen again tonight?",
+					"q": "You answer:",
+					"answers": [
+						"No. Windows shut, volume down.",
+						"I really hope not, officer.",
+						"Sorry, that depends on the DJ.",
+						"Not unless someone very special asks."
+					],
+					"right": 0,
+					"good": "I'll hold you to that.",
+					"bad": "See us in an hour, then."
+				}
+			]
+		},
+		{
+			"intro": "Police. Nothing to panic about. Yet.",
+			"rounds": [
+				{
+					"line": "Someone was singing in the street. Know anything?",
+					"q": "You answer:",
+					"answers": [
+						"I'll ask them to come back inside.",
+						"Sorry, was it at least in tune?",
+						"Not our guest, I'm fairly sure.",
+						"They're only happy, officer, sorry."
+					],
+					"right": 0,
+					"good": "Please do. He was flat.",
+					"bad": "An artist. Without a licence to howl."
+				},
+				{
+					"line": "There's a traffic cone in your hallway.",
+					"q": "You answer:",
+					"answers": [
+						"I'll put it back where it belongs.",
+						"Sorry, a friend brought that as a gift.",
+						"We're just looking after it, officer.",
+						"It was on the pavement, we saved it."
+					],
+					"right": 0,
+					"good": "Tonight, ideally.",
+					"bad": "I'm looking right at the cone."
+				},
+				{
+					"line": "Do you have ID?",
+					"q": "You answer:",
+					"answers": [
+						"Sure, it's in my room. I'll get it.",
+						"I live here, so surely that's enough?",
+						"Sorry, do you really need it for noise?",
+						"I can tell you my birthday, if that helps."
+					],
+					"right": 0,
+					"good": "Take your time, but not all of it.",
+					"bad": "Mine's on my chest. Nice try."
+				}
+			]
+		},
+		{
+			"intro": "Hello there. Lively one tonight.",
+			"rounds": [
+				{
+					"line": "Are you the host?",
+					"q": "You answer:",
+					"answers": [
+						"One of the flatmates, yes.",
+						"Sort of, everyone here helps a bit.",
+						"No, but I can pass on a message.",
+						"Why, is somebody in trouble, officer?"
+					],
+					"right": 0,
+					"good": "Lovely. Then you can fix it.",
+					"bad": "Then why are you in slippers?"
+				},
+				{
+					"line": "We heard glass breaking.",
+					"q": "You answer:",
+					"answers": [
+						"A bottle slipped. It's swept up.",
+						"Sorry, it was only a cheap one.",
+						"Not that I heard, the music was on.",
+						"I'm sure nobody did it on purpose."
+					],
+					"right": 0,
+					"good": "Watch your feet, then.",
+					"bad": "There's glass in your sock."
+				},
+				{
+					"line": "Anything else we should know?",
+					"q": "You answer:",
+					"answers": [
+						"The toilet's blocked, but that's ours.",
+						"Nothing you need to worry about, sir.",
+						"Sorry, I'd rather not say any more.",
+						"Only that you're doing a lovely job."
+					],
+					"right": 0,
+					"good": "I'll leave that one with you.",
+					"bad": "That laugh is going in my notebook."
+				}
+			]
+		},
+		{
+			"intro": "Sorry to interrupt. Well, not very.",
+			"rounds": [
+				{
+					"line": "The music can be heard at the bus stop.",
+					"q": "You answer:",
+					"answers": [
+						"We'll close the balcony and lower it.",
+						"So sorry, sound really does carry at night, doesn't it?",
+						"The last bus has gone, so no worries.",
+						"We'll ask the bus people if they mind."
+					],
+					"right": 0,
+					"good": "That'll do nicely.",
+					"bad": "Physics is not paying the fine."
+				},
+				{
+					"line": "Who owns the car across the pavement?",
+					"q": "You answer:",
+					"answers": [
+						"I'll find the owner and get it moved.",
+						"Sorry, it's not mine, so I can't say.",
+						"I'm sure they'll be gone by morning.",
+						"Is it really bothering anybody, officer?"
+					],
+					"right": 0,
+					"good": "Within ten minutes, please.",
+					"bad": "It's resting on a lamp post."
+				},
+				{
+					"line": "Are you being straight with me?",
+					"q": "You answer:",
+					"answers": [
+						"Yes. Happy to show you round.",
+						"Mostly, officer, to the best of my memory.",
+						"Of course. Do you really need to ask?",
+						"I'm trying my very best, I promise."
+					],
+					"right": 0,
+					"good": "No need. I believe you.",
+					"bad": "Your lawyer is asleep in the crisps."
+				}
+			]
+		},
+		{
+			"intro": "Knock knock. No joke, it's the police.",
+			"rounds": [
+				{
+					"line": "Do you know why we're here?",
+					"q": "You answer:",
+					"answers": [
+						"The noise, I'd guess. Sorry.",
+						"A routine visit? Lovely to see you.",
+						"Sorry, did a neighbour just feel left out?",
+						"I'm not sure. Has something been stolen?"
+					],
+					"right": 0,
+					"good": "Spot on. Self-aware.",
+					"bad": "It is not your birthday."
+				},
+				{
+					"line": "Any trouble here tonight?",
+					"q": "You answer:",
+					"answers": [
+						"Some loud words. It's calmed down.",
+						"Nothing at all that I'd call trouble.",
+						"Sorry, only between old friends, officer.",
+						"Not in the rooms that I've been in."
+					],
+					"right": 0,
+					"good": "Keep it calm, then.",
+					"bad": "Define... right. Notebook."
+				},
+				{
+					"line": "What happens after we leave?",
+					"q": "You answer:",
+					"answers": [
+						"Music down, and people drift home.",
+						"We carry on, but very politely.",
+						"Sorry, we'll see how everyone feels.",
+						"We'll have a proper think about winding it down."
+					],
+					"right": 0,
+					"good": "That's what I like to hear.",
+					"bad": "Did you just say that out loud?"
+				}
+			]
+		}
+	],
+	"friend": [
+		{
+			"want": "beer",
+			"line": "Mate! My favourite host. My hand is tragically empty. Beer?",
+			"answers": [
+				"Coming right up",
+				"Get your own"
+			],
+			"good": "You're a saint. A wet saint.",
+			"bad": "Cold. Colder than the beer I didn't get."
+		},
+		{
+			"want": "beer",
+			"line": "I helped you move a sofa once. Up three floors. One beer?",
+			"answers": [
+				"The sofa debt is real. Yes",
+				"What sofa?"
+			],
+			"good": "Sofa debt cleared. Pleasure.",
+			"bad": "My back remembers, even if you don't."
+		},
+		{
+			"want": "beer",
+			"line": "I'm celebrating. I don't know what yet. Get me a beer?",
+			"answers": [
+				"To whatever it is!",
+				"Celebrate with water"
+			],
+			"good": "To the unknown! Legend.",
+			"bad": "Water. You absolute Tuesday."
+		},
+		{
+			"want": "beer",
+			"line": "I'd get it myself but I've finally found a comfy lean. Beer?",
+			"answers": [
+				"Guard that lean, I've got you",
+				"Lean over there yourself"
+			],
+			"good": "The lean survives. Thank you.",
+			"bad": "If I fall it's on your conscience."
+		},
+		{
+			"want": "cig",
+			"line": "Don't judge me. Got a cigarette? Last one, I swear.",
+			"answers": [
+				"No judging. Here",
+				"Nope, you swore last week"
+			],
+			"good": "Truly the last. Probably.",
+			"bad": "Keeping receipts, are we?"
+		},
+		{
+			"want": "cig",
+			"line": "I need a smoke and a deep chat. Start with the smoke?",
+			"answers": [
+				"Smoke first, chat after",
+				"I'm all out of both"
+			],
+			"good": "You're good people.",
+			"bad": "Fine. I'll be deep on my own."
+		},
+		{
+			"want": "cig",
+			"line": "My lighter has no friend. Cigarette for the lonely lighter?",
+			"answers": [
+				"Can't leave it lonely",
+				"It'll cope"
+			],
+			"good": "Look, they're so happy together.",
+			"bad": "It heard that."
+		},
+		{
+			"want": "cig",
+			"line": "You look like someone with a spare cigarette and a kind heart.",
+			"answers": [
+				"Guilty on both",
+				"Wrong on both"
+			],
+			"good": "I can read people. It's a gift.",
+			"bad": "Huh. I've lost my gift."
+		}
+	],
+	"drunk": [
+		{
+			"line": "YOU. Me. {game}. Right now. I've never been this ready.",
+			"answers": [
+				"You're on",
+				"Maybe lie down first"
+			],
+			"good": "YESSS. Prepare to weep!",
+			"bad": "Booo! Chicken! Bok bok!"
+		},
+		{
+			"line": "I am the king of {game}. Self crowned. Come take my crown.",
+			"rage": "I am the king of {game}. Self crowned. Here, my royal ball.",
+			"answers": [
+				"Hand it over",
+				"Long live the king"
+			],
+			"good": "A challenger! Trumpets! Doot doot!",
+			"bad": "Wise. Kneel anyway."
+		},
+		{
+			"line": "I bet you one sock I beat you at {game}.",
+			"rage": "I bet you one sock I stack you at {game}.",
+			"answers": [
+				"Put the sock on the table",
+				"Keep your sock"
+			],
+			"good": "High stakes! I love it!",
+			"bad": "It was a really good sock..."
+		},
+		{
+			"line": "My horoscope says tonight I win at {game}. Test it?",
+			"rage": "My horoscope says tonight I stack you at {game}. Test it?",
+			"answers": [
+				"Let's prove it wrong",
+				"Never argue with stars"
+			],
+			"good": "Mercury is in MY favour!",
+			"bad": "The stars said you'd chicken out."
+		},
+		{
+			"line": "I can see three tables but I'll beat you on all of them. {game}?",
+			"rage": "I can see three tables but I'll stack you at all of them. {game}?",
+			"answers": [
+				"I'll take the middle one",
+				"Sit down, champ"
+			],
+			"good": "The middle one is my best one!",
+			"bad": "Champ accepts your surrender."
+		},
+		{
+			"line": "Listen. Listen. Listen. {game}. That's it. That's the speech.",
+			"answers": [
+				"Great speech. I'm in",
+				"I was not moved"
+			],
+			"good": "I've still got it!",
+			"bad": "I practised that for an hour..."
+		},
+		{
+			"line": "You've got the face of someone who's bad at {game}. Prove me wrong.",
+			"answers": [
+				"Watch this",
+				"My face agrees"
+			],
+			"good": "Ooh, fire in the face!",
+			"bad": "Honest face. Sad face."
+		},
+		{
+			"line": "Loser does the washing up. {game}. Deal? Deal. Deal?",
+			"rage": "First one stacked does the washing up. {game}. Deal? Deal. Deal?",
+			"answers": [
+				"Deal",
+				"No deal, I've seen that sink"
+			],
+			"good": "No take-backs! Sponge time!",
+			"bad": "Coward's hands stay dry, eh?"
+		}
+	],
+	"acquaintance_game": [
+		{
+			"line": "Hi! We met once, very briefly. I've thought about {game} ever since. Play me?",
+			"answers": ["Let's settle it", "Not tonight, sorry"],
+			"good": "Wonderful. I did some stretches.",
+			"bad": "That's fine. I'll think about it more."
+		},
+		{
+			"line": "Good evening, familiar face. I'm completely sober. Fancy some {game}?",
+			"answers": ["Gladly", "I'll pass"],
+			"good": "Splendid. No excuses for either of us.",
+			"bad": "Very well. I shall return to the wall."
+		},
+		{
+			"line": "I need a partner for {game}, and you're the only one whose name I almost know.",
+			"answers": ["Almost is enough", "Ask someone closer"],
+			"good": "Great. After you, um... you.",
+			"bad": "Fair. I'll go and learn another name."
+		},
+		{
+			"line": "I've been watching the {game} table for an hour. I have a theory. Test it with me?",
+			"answers": ["For science", "Keep it a theory"],
+			"good": "Excellent. It's mostly about elbows.",
+			"bad": "Then it remains unpublished."
+		},
+		{
+			"line": "You sat behind me in one lecture. I feel that's grounds for {game}. Agreed?",
+			"answers": ["Agreed", "I don't think so"],
+			"good": "Best thing to come out of that module.",
+			"bad": "Understandable. I didn't pass it either."
+		},
+		{
+			"line": "I'm driving later, so I'm on apple juice and full aim. {game}?",
+			"answers": ["You're on", "Too risky for me"],
+			"good": "Good. The juice and I are ready.",
+			"bad": "A wise choice. The juice was strong."
+		},
+		{
+			"line": "My friends left and I don't know anyone else. One round of {game}?",
+			"answers": ["Of course", "Maybe later"],
+			"good": "Oh, good. I was about to read the fridge.",
+			"bad": "Sure. I'll be near the fridge, reading."
+		},
+		{
+			"line": "I practised {game} at home, with mugs. I'd like to try it on a person.",
+			"answers": ["Try it on me", "Mugs are safer"],
+			"good": "Thank you. You're bigger than a mug.",
+			"bad": "They never say no. That's true."
+		}
+	],
+	"ramble": [
+		{
+			"parts": [
+				"So I was watching the pigeons. Outside the bakery. And they walk. They've got WINGS. Free ones. Came with the bird.",
+				"And they WALK. To the bakery. Like they've got a bus to miss but, you know, politely...",
+				"So what I'm asking is. Why does a pigeon walk?"
+			],
+			"answers": ["Flying is a lot of admin", "They like the pavement", "It's doing its steps", "That wasn't a pigeon"],
+			"reactions": ["Admin. Yeah. Wow. I have to lie down.", "They DO like it. Good for them.", "Ten thousand. Little legend.", "Then who did I give my chips to?"]
+		},
+		{
+			"parts": [
+				"Soup. Right? Soup. You put it in a bowl, so it's food. Fine. But my uncle drinks it. Out of a mug. On a bus.",
+				"And if you cool it down it's a smoothie with onions, and nobody wants to talk about that...",
+				"So be honest with me. Is soup a drink?"
+			],
+			"answers": ["Only on a bus", "It's a meal that gave up", "If there's a straw", "Ask your uncle"],
+			"reactions": ["That's the rule. That's the LAW.", "Poor soup. Poor little soup.", "I've got a straw. I've got ideas.", "He won't say. He just slurps."]
+		},
+		{
+			"parts": [
+				"My cousin, yeah, he's got keys. So many keys. And every month people give him money and he says 'cheers'.",
+				"He says he's between jobs. He's been between them since spring. He owns a ladder now...",
+				"Do you think my cousin is a landlord?"
+			],
+			"answers": ["Does he ignore damp?", "The ladder says yes", "He might be a locksmith", "Have you asked him?"],
+			"reactions": ["He calls it 'character'. Oh no.", "The ladder. I KNEW the ladder.", "That's nicer. I'll go with that.", "He said he'd get back to me. OH NO."]
+		},
+		{
+			"parts": [
+				"There's a chair in my room. I don't sit on it. It's where the clothes live. Not clean, not dirty. Third thing.",
+				"Last night I moved one sock and the whole pile looked at me. Like I'd interrupted a meeting...",
+				"What do you call the third kind of clothes?"
+			],
+			"answers": ["Chair clean", "Resting", "Tuesday clothes", "That's just dirty"],
+			"reactions": ["CHAIR clean. I'm writing that on my hand.", "Resting. Shh. Don't wake them.", "It's been Tuesday in there for weeks.", "Wow. In front of the trousers."]
+		},
+		{
+			"parts": [
+				"I bought a plant. Little one. The label said 'thrives on neglect' and I thought, finally, something I'm good at.",
+				"So I neglected it. Really well. Professionally. And now it's gone sort of crunchy...",
+				"Did I neglect it too hard?"
+			],
+			"answers": ["You over-achieved", "It's only sleeping", "Crunchy is a stage", "Read it the label"],
+			"reactions": ["First time for everything, I guess.", "Yeah. Sleeping. Dramatically.", "Like me in second year. Okay.", "It can't read. I checked. Sort of."]
+		},
+		{
+			"parts": [
+				"Who decided the fridge light? Because it's on when you open it, sure, lovely. But I've never seen it go OFF.",
+				"I closed it really slowly. For twenty minutes. My flatmate came in and we don't speak about it...",
+				"What's the light doing when I'm not there?"
+			],
+			"answers": ["Waiting for you", "Its own thing", "It goes off, trust me", "Eating your cheese"],
+			"reactions": ["That's so loyal. I might cry.", "Good. It deserves a private life.", "Trust. Huge word. Big night for trust.", "I KNEW it wasn't me eating it."]
+		},
+		{
+			"parts": [
+				"I waved at someone today. They waved back. Great. Only they weren't waving at me. There was a guy behind me.",
+				"So I kept the wave going. Into a stretch. Then a bigger stretch. I did a whole class on the pavement...",
+				"How long do I have to keep doing yoga there now?"
+			],
+			"answers": ["Until they've moved away", "You can stop on Friday", "You're a teacher now", "Just the one term"],
+			"reactions": ["They signed a long lease. Oof.", "Friday. I can hold this till Friday.", "Namaste. That'll be five euros.", "With homework? I'm not doing homework."]
+		},
+		{
+			"parts": [
+				"The thing about ducks. Listen. You give them bread and they're your friend. You run out. Gone. No goodbye.",
+				"And there was this one, brown one, she looked at me like I owed her from before. Like, years before...",
+				"Do you think ducks remember faces?"
+			],
+			"answers": ["Only the stingy ones", "She's got your file", "All ducks look alike", "Bring peas next time"],
+			"reactions": ["I was stingy ONCE. In 2009.", "A file. With photos. Right.", "That's what they want you to think.", "Peas. A peace offering. Peas offering."]
+		},
+		{
+			"parts": [
+				"I had a dream I was at a party, this party, and you were there, and you were a wardrobe. Same face.",
+				"Very supportive wardrobe. Good hinges. I hung my coat in you and you said nothing, which I respected...",
+				"Is my coat still in there?"
+			],
+			"answers": ["It's safe with me", "I was never a wardrobe", "Check the left door", "What coat?"],
+			"reactions": ["Thank you. You've always been roomy.", "That's exactly what a wardrobe says.", "Creak. Ha. You did the creak.", "Oh. Then I've been cold for no reason."]
+		},
+		{
+			"parts": [
+				"Why is it called a building? It's built. It's finished. They've all gone home. It should be a built.",
+				"And a painting. Same scam. Dry for three hundred years, still 'painting'. Pick a tense, you know...",
+				"What do I do about this?"
+			],
+			"answers": ["Write to someone", "Live in a built", "Sit this one out", "Nothing. It's ongoing"],
+			"reactions": ["Dear Someone. Good start. Got a pen?", "I DO live in a built. Third floor.", "Sitting. Or is it satting. Oh no.", "Ongoing. Like me. Beautiful."]
+		},
+		{
+			"parts": [
+				"I put one earphone in and there's no music. So I put the other in. Still nothing. So I turned it up. Right up.",
+				"Turns out they weren't plugged into anything. I've had them in since the bus. I was nodding...",
+				"Was I still listening to something, though?"
+			],
+			"answers": ["The sound of the bus", "Your own greatest hits", "Absolutely nothing", "A very quiet album"],
+			"reactions": ["Banger. The bit with the doors.", "All one song. It's mostly humming.", "Best set I've heard all year.", "Shh. This is my favourite track."]
+		},
+		{
+			"parts": [
+				"My nan has a drawer. Batteries, takeaway menus, one key, a birthday candle shaped like a four, some string.",
+				"Every house has it. Nobody starts it. It just arrives. I moved in Monday and there's already a fuse...",
+				"Who is putting the fuse in my drawer?"
+			],
+			"answers": ["The drawer makes them", "Your nan, at night", "The last tenant", "You, sleepwalking"],
+			"reactions": ["A drawer that lays fuses. Wow.", "She does have the key. THE key.", "Kevin. Always Kevin. Classic Kevin.", "Asleep me is so organised. Who knew."]
+		},
+		{
+			"parts": [
+				"If you eat a biscuit over the sink it doesn't count. Science. No plate, no witness, no biscuit.",
+				"But I ate a whole lasagne over the sink on Sunday. Standing. In a coat. I wasn't even going anywhere...",
+				"Did the lasagne happen?"
+			],
+			"answers": ["Not without a plate", "The coat saw it", "Only the corners", "It happened to all of us"],
+			"reactions": ["Then I'm starving. That explains it.", "The coat won't talk. Good coat.", "I did leave the middle. No I didn't.", "Were you there? You were very quiet."]
+		},
+		{
+			"parts": [
+				"There's a man on my street who washes his car every day. It's clean. It was clean yesterday. It's never moved.",
+				"I think if he stops, something happens. To all of us. He looked tired this morning, is the thing...",
+				"Should someone be taking over?"
+			],
+			"answers": ["You've got a sponge", "Let the man rest", "It's not your car", "Start a rota"],
+			"reactions": ["I've got HALF a sponge. It'll do.", "And risk it? Brave. Very brave.", "It's not really his either. It's OURS.", "Bagsy Thursdays. Not early Thursdays."]
+		},
+		{
+			"parts": [
+				"The moon followed me home. Again. All the way. I took the long way and it took the long way.",
+				"I went in the shop and when I came out it was just there, pretending to look at a roof...",
+				"What do you think it wants?"
+			],
+			"answers": ["It's just being friendly", "Same kebab as you", "Your flat for the night", "It's a street lamp"],
+			"reactions": ["Aw. I never once waved. I'm awful.", "Extra sauce. Cheeky round boy.", "It can have the sofa. Not the bed.", "Then who have I been texting goodnight?"]
+		},
+		{
+			"parts": [
+				"When you say a word lots it stops being a word. Spoon. Spoon spoon. Spoooon. See? Gone. It's a noise now.",
+				"I did it with my own name on the way here and it hasn't come back yet. I've been answering to 'mate'...",
+				"Can I borrow your name till mine works?"
+			],
+			"answers": ["Bring it back by ten", "Get your own", "You can be Steve", "It's a bit worn out"],
+			"reactions": ["Ten. Sharp. Unwashed, but sharp.", "I HAD one. That's my whole point.", "Steve. Steve steve steve. Ah, gone.", "I like them soft. Already broken in."]
+		}
+	],
+	"ramble_ignored": [
+		"...Anyway. Is that a snack?",
+		"No, don't tell me. I've moved on.",
+		"Sorry, what? I was looking at the lamp.",
+		"Great chat. Bye. Or hello. One of them."
+	],
+	"cool": [
+		"Ok that was smooth. Fine.",
+		"Nah, you're alright.",
+		"Respect. Not worth it.",
+		"Heh. Can't even be mad at you.",
+		"Whatever, legend. Carry on."
+	],
+	"cool_bad": [
+		"Heh. Not your best, but I'll let it slide.",
+		"Ha. Somehow that's fine coming from you.",
+		"Weird answer. Cool though.",
+		"Nah, don't worry about it."
+	]
+}

@@ -1,0 +1,555 @@
+{
+	"bar": [
+		{
+			"line": "Quick memory test. What did I just order?",
+			"q": "What do you say?",
+			"answers": [
+				"{a_drink}",
+				"{an_other}",
+				"A glass of tap water",
+				"Nothing, you just stood there"
+			],
+			"good": "Correct. You're hired.",
+			"bad": "No. And you're holding the evidence.",
+			"easy": true
+		},
+		{
+			"line": "Hold on. What's in my hand right now?",
+			"q": "What do you say?",
+			"answers": [
+				"{a_drink}",
+				"{an_other}",
+				"A very small dog",
+				"My phone"
+			],
+			"good": "Spot on. Sharp eyes.",
+			"bad": "Look again. Slowly.",
+			"easy": true
+		},
+		{
+			"line": "How many people are still waiting behind me?",
+			"q": "Behind them:",
+			"answers": [
+				"{n}",
+				"{n1}",
+				"{n2}",
+				"{n3}"
+			],
+			"good": "You can count. At this hour!",
+			"bad": "Were you counting the ceiling?",
+			"needs": "count"
+		},
+		{
+			"line": "Who's running this bar tonight?",
+			"q": "What do you say?",
+			"answers": [
+				"Me. Ask the one holding the bottles.",
+				"The fridge, mostly.",
+				"Nobody, it's self service.",
+				"The police, from midnight."
+			],
+			"good": "A leader. Finally.",
+			"bad": "Great. So I'm in charge now.",
+			"easy": true
+		},
+		{
+			"line": "So who do I thank for this drink?",
+			"q": "What do you say?",
+			"answers": [
+				"Me. Applause is optional.",
+				"The neighbours, for their patience.",
+				"The toilet queue.",
+				"A man called Keg."
+			],
+			"good": "Thank you, bar person.",
+			"bad": "I'll thank the bottle instead."
+		},
+		{
+			"line": "Are you two running this bar together?",
+			"q": "What do you say?",
+			"answers": [
+				"Yes, me and {mate}. Dream team.",
+				"No, {mate} is just furniture.",
+				"Who is {mate}?",
+				"{mate} is my lawyer."
+			],
+			"good": "Adorable. Very efficient.",
+			"bad": "{mate} heard that, you know.",
+			"needs": "mate"
+		},
+		{
+			"line": "Same as last time, yeah? What was it again?",
+			"q": "Last time they had:",
+			"answers": [
+				"{a_last}",
+				"{a_lastother}",
+				"A warm orange juice",
+				"A shot of soup"
+			],
+			"good": "You remembered. I'm touched.",
+			"bad": "We had something. You forgot it.",
+			"needs": "last"
+		},
+		{
+			"line": "I've been here before tonight. What did you give me?",
+			"q": "Before this one:",
+			"answers": [
+				"{a_last}",
+				"{a_lastother}",
+				"A stern look and nothing",
+				"The wifi password"
+			],
+			"good": "A memory like a doorman.",
+			"bad": "Wow. I meant nothing to you.",
+			"needs": "last"
+		},
+		{
+			"line": "The one right before me. What did they have?",
+			"q": "Served before them:",
+			"answers": [
+				"{a_prev}",
+				"{a_prevother}",
+				"A cup of tea",
+				"Just a napkin"
+			],
+			"good": "Excellent surveillance.",
+			"bad": "Bartender discretion, or no clue?",
+			"needs": "prev"
+		},
+		{
+			"line": "I want whatever the last one had. What was that?",
+			"q": "The last drink was:",
+			"answers": [
+				"{a_prev}",
+				"{a_prevother}",
+				"A bowl of cereal",
+				"A firm handshake"
+			],
+			"good": "Good. I trust their taste.",
+			"bad": "That's not it. I watched them.",
+			"needs": "prev"
+		},
+		{
+			"line": "Is this a house party or a proper club?",
+			"q": "What do you say?",
+			"answers": [
+				"House party. Shoes are on their own.",
+				"Club. That'll be a cover charge.",
+				"Library. Keep it down.",
+				"It's a dentist, open wide."
+			],
+			"good": "Phew. I didn't dress up.",
+			"bad": "A club? I'm wearing socks."
+		},
+		{
+			"line": "Where's the toilet? Be honest.",
+			"q": "What do you say?",
+			"answers": [
+				"Follow the queue of sad faces.",
+				"Any houseplant will do.",
+				"We don't believe in those.",
+				"In the fridge, top shelf."
+			],
+			"good": "The queue. Of course.",
+			"bad": "I'm not asking that plant."
+		},
+		{
+			"line": "The music's loud. Think the neighbours mind?",
+			"q": "What do you say?",
+			"answers": [
+				"Probably. Let's not invite them to vote.",
+				"No, they love it at 3 am.",
+				"Neighbours are a myth.",
+				"Only the deaf ones."
+			],
+			"good": "Wise. Say nothing.",
+			"bad": "Somebody is at the door for you."
+		},
+		{
+			"line": "My ex is coming tonight. What do I do?",
+			"q": "What do you say?",
+			"answers": [
+				"Stay here. Water first, then dance.",
+				"Text them now, at length.",
+				"Order nine of these.",
+				"Climb out of the window."
+			],
+			"good": "Sensible. Annoyingly sensible.",
+			"bad": "That is how last year started."
+		},
+		{
+			"line": "Ninth shot, please. I'm totally fine.",
+			"q": "What do you say?",
+			"answers": [
+				"This one's water. In a tiny glass.",
+				"Sure, make it a double.",
+				"Only if you do it upside down.",
+				"Fine means fine. Ten it is."
+			],
+			"good": "Tiny water. I feel fancy.",
+			"bad": "I am not fine. I was testing you."
+		},
+		{
+			"line": "Do you need to see my ID?",
+			"q": "What do you say?",
+			"answers": [
+				"You've yawned twice. You're adult enough.",
+				"Yes, plus two utility bills.",
+				"Only your library card.",
+				"No, I'll just guess your PIN."
+			],
+			"good": "Ouch. But true.",
+			"bad": "I left my bills at home."
+		},
+		{
+			"line": "Is this drink vegan?",
+			"q": "What do you say?",
+			"answers": [
+				"No animals helped make it.",
+				"It has a little ham in it.",
+				"Only on Tuesdays.",
+				"I didn't ask its opinions."
+			],
+			"good": "Great. I can stop worrying.",
+			"bad": "Ham?! Where?"
+		},
+		{
+			"line": "I've lost my friends. All of them.",
+			"q": "What do you say?",
+			"answers": [
+				"Check the kitchen. Everyone ends up there.",
+				"Make new ones, quickly.",
+				"They were never real.",
+				"I'll keep them if I find them."
+			],
+			"good": "The kitchen! Of course.",
+			"bad": "That got dark fast."
+		},
+		{
+			"line": "Can you put it on my tab?",
+			"q": "What do you say?",
+			"answers": [
+				"There's no tab. There's barely a bar.",
+				"Sure, sign in blood.",
+				"Your tab is already four figures.",
+				"Yes, I'll mail it to your mum."
+			],
+			"good": "Free then. Lovely.",
+			"bad": "Not my mum. Anything but that."
+		},
+		{
+			"line": "Surprise me.",
+			"q": "What do you say?",
+			"answers": [
+				"Here's a drink with a drink in it.",
+				"Boo!",
+				"Your taxi has left.",
+				"I sold your jacket."
+			],
+			"good": "Bold. I love it.",
+			"bad": "That's not the fun kind."
+		},
+		{
+			"line": "I'm driving later. Thoughts?",
+			"q": "What do you say?",
+			"answers": [
+				"Then it's water and you hand me the keys.",
+				"Drive carefully with this one.",
+				"Drive now, drink after.",
+				"Which car? Can I come?"
+			],
+			"good": "Fine. Guard them well.",
+			"bad": "You are the worst friend here."
+		},
+		{
+			"line": "Should I text my boss right now?",
+			"q": "What do you say?",
+			"answers": [
+				"No. Give me the phone and sleep on it.",
+				"Yes, with many emojis.",
+				"Only a voice note, sung.",
+				"Call. It's more personal."
+			],
+			"good": "You saved my career.",
+			"bad": "Too late, I'm typing."
+		},
+		{
+			"line": "Someone ate my pizza. Was it you?",
+			"q": "What do you say?",
+			"answers": [
+				"I've been behind this bar all night.",
+				"Yes, and it was mediocre.",
+				"Define 'your'.",
+				"I only had the good half."
+			],
+			"good": "Solid alibi. Carry on.",
+			"bad": "So it WAS you."
+		},
+		{
+			"line": "I feel a bit wobbly. Advice?",
+			"q": "What do you say?",
+			"answers": [
+				"Sit down, drink water, eat bread.",
+				"Spin around to cancel it out.",
+				"Balance on a chair.",
+				"One more will level you out."
+			],
+			"good": "Bread. You genius.",
+			"bad": "The floor agrees to disagree."
+		},
+		{
+			"line": "Can I be the DJ for one song?",
+			"q": "What do you say?",
+			"answers": [
+				"One song. No whale noises.",
+				"Take all night, delete the rest.",
+				"The DJ bites.",
+				"Only if it's your ringtone."
+			],
+			"good": "Deal. Mostly no whales.",
+			"bad": "Rude. I had a playlist."
+		},
+		{
+			"line": "I just broke a glass. Don't tell anyone.",
+			"q": "What do you say?",
+			"answers": [
+				"Secret's safe. Point me at the shards.",
+				"ATTENTION EVERYONE!",
+				"Break another so it's not lonely.",
+				"Sweep it under a guest."
+			],
+			"good": "A true professional.",
+			"bad": "Everyone is looking now."
+		},
+		{
+			"line": "Riddle. What gets emptier the fuller the party gets?",
+			"q": "Your answer:",
+			"answers": [
+				"The fridge.",
+				"The toilet queue.",
+				"The noise.",
+				"The sticky floor."
+			],
+			"good": "Painfully correct.",
+			"bad": "No. Go look in the fridge."
+		},
+		{
+			"line": "Riddle. It has a neck but no head. What is it?",
+			"q": "Your answer:",
+			"answers": [
+				"A bottle.",
+				"My cousin.",
+				"A very shy giraffe.",
+				"The sofa."
+			],
+			"good": "Yes! Easy one, I know.",
+			"bad": "It was literally in your hand.",
+			"easy": true
+		},
+		{
+			"line": "Riddle. What goes up and never comes down?",
+			"q": "Your answer:",
+			"answers": [
+				"Your age.",
+				"The beer crate.",
+				"The last guest.",
+				"The rent, sometimes."
+			],
+			"good": "Deep. Too deep. Thanks.",
+			"bad": "No. It's age. Happy party."
+		},
+		{
+			"line": "Five cups, I drink two. How many are full?",
+			"q": "Your answer:",
+			"answers": [
+				"Three.",
+				"Five, I refill fast.",
+				"Two.",
+				"Zero, it's that kind of night."
+			],
+			"good": "Maths survives the night.",
+			"bad": "You failed cups."
+		},
+		{
+			"line": "If the last bus left at one, when's the next?",
+			"q": "You tell them:",
+			"answers": [
+				"Tomorrow. Enjoy the sofa.",
+				"In five minutes, run.",
+				"Buses never leave.",
+				"Whenever you clap."
+			],
+			"good": "The sofa and I are old friends.",
+			"bad": "I ran. There was nothing."
+		},
+		{
+			"line": "What do you bring to a party that already has everything?",
+			"q": "Your answer:",
+			"answers": [
+				"A bag of ice.",
+				"A second, smaller party.",
+				"Your tax forms.",
+				"A drum kit."
+			],
+			"good": "Ice. The only right answer.",
+			"bad": "Nobody has ever needed that."
+		},
+		{
+			"line": "It's 2 am and someone starts making pasta. Good or bad?",
+			"q": "What do you say?",
+			"answers": [
+				"Good, if they make enough for all.",
+				"Bad, pasta is a morning food.",
+				"Call the authorities.",
+				"Only if nobody eats it."
+			],
+			"good": "A diplomat of carbs.",
+			"bad": "You clearly aren't hungry."
+		},
+		{
+			"line": "How do you end a conga line?",
+			"q": "What do you say?",
+			"answers": [
+				"Lead it into the kitchen and offer crisps.",
+				"You can't. It's forever.",
+				"Turn off gravity.",
+				"Shout 'tax return!' and hide."
+			],
+			"good": "Crisps. Unbeatable tactics.",
+			"bad": "I've been in it since Tuesday."
+		},
+		{
+			"line": "Half a party is left. What do you call it?",
+			"q": "What do you say?",
+			"answers": [
+				"The good half.",
+				"A funeral.",
+				"Monday.",
+				"A meeting."
+			],
+			"good": "And I'm in it.",
+			"bad": "So you want me to leave."
+		},
+		{
+			"line": "Nice pouring. Did you train for this?",
+			"q": "What do you say?",
+			"answers": [
+				"Thanks. Years of spilling.",
+				"Yes, at a petrol station.",
+				"No, and it shows, right?",
+				"Stop flirting with the tap."
+			],
+			"good": "Humble. I like it.",
+			"bad": "I was being nice. Was.",
+			"easy": true
+		},
+		{
+			"line": "This is the best bar in the house.",
+			"q": "What do you say?",
+			"answers": [
+				"Also the only one. I'll take it.",
+				"There's a better one upstairs.",
+				"Don't get used to it.",
+				"I agree, you're lucky to be here."
+			],
+			"good": "Modest and accurate.",
+			"bad": "There is no upstairs bar. I looked."
+		},
+		{
+			"line": "My drink is too cold.",
+			"q": "What do you say?",
+			"answers": [
+				"Hold it in your hands for a minute.",
+				"I'll microwave it.",
+				"Complain to winter.",
+				"Drink it faster, problem solved."
+			],
+			"good": "Patience. What a concept.",
+			"bad": "Please don't microwave it."
+		},
+		{
+			"line": "The queue was ages. Ages!",
+			"q": "What do you say?",
+			"answers": [
+				"Sorry. Your patience was heroic.",
+				"You could've brewed your own.",
+				"What queue?",
+				"Good things come to... others."
+			],
+			"good": "Heroic. I'll tell my friends.",
+			"bad": "I'll remember this."
+		},
+		{
+			"line": "I love your hair... no, your bar.",
+			"q": "What do you say?",
+			"answers": [
+				"The bar thanks you. So do I, a bit.",
+				"Hands off the hair.",
+				"It's for sale.",
+				"Which one of me said thanks?"
+			],
+			"good": "You're both welcome.",
+			"bad": "Never mind. It's gone now."
+		},
+		{
+			"line": "You look busy. Want me to help?",
+			"q": "What do you say?",
+			"answers": [
+				"Yes: stand there and look thirsty.",
+				"Yes, take my whole shift.",
+				"No, I hate help and joy.",
+				"Can you do taxes?"
+			],
+			"good": "I was born for this role.",
+			"bad": "Fine. I'll help nobody."
+		},
+		{
+			"line": "Cheers! What are we toasting?",
+			"q": "What do you say?",
+			"answers": [
+				"To whoever cleans up tomorrow.",
+				"To the fire alarm.",
+				"To my invoice.",
+				"To silence, forever."
+			],
+			"good": "To them! Poor souls.",
+			"bad": "That's a weird thing to drink to."
+		},
+		{
+			"line": "Is it rude to leave without saying bye?",
+			"q": "What do you say?",
+			"answers": [
+				"At a party, it's an art form.",
+				"Yes, jail.",
+				"Only if you take the sofa.",
+				"You can't leave. Rules."
+			],
+			"good": "Then watch me vanish. Later.",
+			"bad": "So I'm trapped. Great."
+		},
+		{
+			"line": "I only came for the snacks. Is that bad?",
+			"q": "What do you say?",
+			"answers": [
+				"Honest. The crisps are flattered.",
+				"Yes, the crisps are judging you.",
+				"Snacks are for members.",
+				"You came for me. Admit it."
+			],
+			"good": "The crisps and I are very happy.",
+			"bad": "Now I feel watched by crisps."
+		},
+		{
+			"line": "Do you ever get a break?",
+			"q": "What do you say?",
+			"answers": [
+				"When the music stops. So, no.",
+				"I'm on one right now.",
+				"Breaks are for kegs.",
+				"Yes, I leave the bar to you."
+			],
+			"good": "Hang in there, hero.",
+			"bad": "So why am I still waiting?"
+		}
+	]
+}

@@ -1,0 +1,2067 @@
+[
+	{
+		"color": null,
+		"id": 100,
+		"level": 1,
+		"pos": [
+			1.6,
+			0.0,
+			10.085
+		],
+		"rot_y": 0.0,
+		"size": [
+			2.4,
+			0.95,
+			0.55
+		],
+		"type": "double_sink"
+	},
+	{
+		"color": null,
+		"id": 101,
+		"level": 1,
+		"pos": [
+			0.8,
+			1.25,
+			9.81
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "mirror"
+	},
+	{
+		"color": null,
+		"id": 102,
+		"level": 1,
+		"pos": [
+			1.6,
+			1.25,
+			9.81
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "mirror"
+	},
+	{
+		"color": null,
+		"id": 103,
+		"level": 1,
+		"pos": [
+			2.4,
+			1.25,
+			9.81
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "mirror"
+	},
+	{
+		"color": null,
+		"id": 104,
+		"level": 1,
+		"pos": [
+			0.775,
+			0.0,
+			14.225
+		],
+		"rot_y": 180.0,
+		"size": [
+			1.31,
+			2.81,
+			1.01
+		],
+		"type": "shower"
+	},
+	{
+		"color": null,
+		"id": 105,
+		"level": 1,
+		"pos": [
+			3.44,
+			0.0,
+			14.275
+		],
+		"rot_y": 180.0,
+		"size": [
+			4.07,
+			0.58,
+			0.92
+		],
+		"type": "bathtub"
+	},
+	{
+		"color": null,
+		"id": 106,
+		"level": 1,
+		"pos": [
+			4.74,
+			0.0,
+			12.3
+		],
+		"rot_y": -90.0,
+		"size": null,
+		"type": "toilet"
+	},
+	{
+		"color": null,
+		"id": 107,
+		"level": 1,
+		"pos": [
+			0.135,
+			0.0,
+			11.4
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "towel_radiator"
+	},
+	{
+		"color": null,
+		"id": 108,
+		"level": 1,
+		"pos": [
+			3.45,
+			0.0,
+			9.95
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "bath_shelf"
+	},
+	{
+		"color": null,
+		"id": 109,
+		"level": 1,
+		"pos": [
+			5.49,
+			1.2,
+			11.2
+		],
+		"rot_y": -90.0,
+		"size": null,
+		"type": "towel_rail"
+	},
+	{
+		"color": null,
+		"id": 300,
+		"level": 0,
+		"pos": [
+			9.1,
+			0.0,
+			5.98
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_sideboard"
+	},
+	{
+		"color": null,
+		"id": 301,
+		"level": 0,
+		"pos": [
+			9.1,
+			1.35,
+			5.76
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_whiteboard"
+	},
+	{
+		"color": null,
+		"id": 302,
+		"level": 0,
+		"pos": [
+			12.34,
+			1.15,
+			9.69
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "hall_wall_switch"
+	},
+	{
+		"color": null,
+		"id": 303,
+		"level": 0,
+		"pos": [
+			12.78,
+			0.0,
+			6.08
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_fridge"
+	},
+	{
+		"color": null,
+		"id": 304,
+		"level": 1,
+		"pos": [
+			12.84,
+			0.0,
+			6.37
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "hall_wardrobe"
+	},
+	{
+		"color": null,
+		"id": 305,
+		"level": 1,
+		"pos": [
+			8.05,
+			0.0,
+			9.69
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "hall_radiator"
+	},
+	{
+		"color": null,
+		"id": 306,
+		"level": 1,
+		"pos": [
+			8.55,
+			0.0,
+			7.7
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_rug"
+	},
+	{
+		"color": null,
+		"id": 307,
+		"level": 1,
+		"pos": [
+			8.2,
+			0.0,
+			6.15
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_plant_stool"
+	},
+	{
+		"color": null,
+		"id": 308,
+		"level": 1,
+		"pos": [
+			8.7,
+			0.0,
+			7.7
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_spot_bar"
+	},
+	{
+		"color": null,
+		"id": 309,
+		"level": 1,
+		"pos": [
+			11.9,
+			1.3,
+			9.69
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "hall_wall_poster"
+	},
+	{
+		"color": null,
+		"id": 310,
+		"level": 1,
+		"pos": [
+			8.2,
+			1.55,
+			5.76
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_wall_picture"
+	},
+	{
+		"color": null,
+		"id": 312,
+		"level": 0,
+		"pos": [
+			1.35,
+			0.0,
+			14.15
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "toilet"
+	},
+	{
+		"color": null,
+		"id": 313,
+		"level": 0,
+		"pos": [
+			2.3,
+			0.0,
+			14.4
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "bath_shelf"
+	},
+	{
+		"color": null,
+		"id": 314,
+		"level": 0,
+		"pos": [
+			1.6,
+			0.0,
+			12.6
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "double_sink"
+	},
+	{
+		"color": "#080807",
+		"id": 319,
+		"level": 1,
+		"pos": [
+			8.0,
+			0.0,
+			5.1
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": "#080807",
+		"id": 320,
+		"level": 1,
+		"pos": [
+			7.95,
+			0.0,
+			4.0
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": "#0b0b0a",
+		"id": 321,
+		"level": 1,
+		"pos": [
+			7.95,
+			0.0,
+			2.6
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "drawers"
+	},
+	{
+		"color": "#19151d",
+		"id": 322,
+		"level": 1,
+		"pos": [
+			12.65,
+			0.0,
+			-0.45
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "bed_double"
+	},
+	{
+		"color": null,
+		"id": 323,
+		"level": 1,
+		"pos": [
+			8.9,
+			0.0,
+			-0.95
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "table_dining"
+	},
+	{
+		"color": null,
+		"id": 324,
+		"level": 1,
+		"pos": [
+			8.7,
+			0.0,
+			0.0
+		],
+		"rot_y": 165.0,
+		"size": null,
+		"type": "chair_office"
+	},
+	{
+		"color": null,
+		"id": 325,
+		"level": 1,
+		"pos": [
+			8.05,
+			0.0,
+			3.3
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "ultima40"
+	},
+	{
+		"color": null,
+		"id": 326,
+		"level": 1,
+		"pos": [
+			8.0,
+			0.0,
+			1.9
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "ultima40"
+	},
+	{
+		"color": "#5e916c",
+		"id": 327,
+		"level": 0,
+		"pos": [
+			14.35,
+			0.0,
+			13.3
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "bed_double"
+	},
+	{
+		"color": null,
+		"id": 328,
+		"level": 0,
+		"pos": [
+			16.5,
+			0.0,
+			6.3
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": "#737373",
+		"id": 329,
+		"level": 0,
+		"pos": [
+			16.75,
+			0.0,
+			14.2
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "drawers"
+	},
+	{
+		"color": null,
+		"id": 330,
+		"level": 0,
+		"pos": [
+			16.75,
+			0.0,
+			13.15
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "drawers"
+	},
+	{
+		"color": null,
+		"id": 331,
+		"level": 0,
+		"pos": [
+			15.3,
+			0.0,
+			10.35
+		],
+		"rot_y": 90.0,
+		"size": [
+			2.0,
+			0.025000000372529,
+			2.59999990463257
+		],
+		"type": "hall_rug"
+	},
+	{
+		"color": null,
+		"id": 332,
+		"level": 0,
+		"pos": [
+			15.3,
+			0.0,
+			8.85
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "hall_rug"
+	},
+	{
+		"color": "#cbcbcb",
+		"id": 333,
+		"level": 0,
+		"pos": [
+			11.15,
+			0.0,
+			-0.1
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "bed_double"
+	},
+	{
+		"color": null,
+		"id": 334,
+		"level": 0,
+		"pos": [
+			10.55,
+			0.0,
+			1.75
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "drawers"
+	},
+	{
+		"color": null,
+		"id": 335,
+		"level": 0,
+		"pos": [
+			13.4,
+			0.0,
+			5.1
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": null,
+		"id": 336,
+		"level": 0,
+		"pos": [
+			12.3,
+			0.0,
+			5.15
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": null,
+		"id": 337,
+		"level": 0,
+		"pos": [
+			13.35,
+			0.0,
+			-0.4
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "table_dining"
+	},
+	{
+		"color": null,
+		"id": 338,
+		"level": 0,
+		"pos": [
+			12.8,
+			0.0,
+			-0.45
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "chair_wood"
+	},
+	{
+		"color": null,
+		"id": 339,
+		"level": 0,
+		"pos": [
+			12.4,
+			0.0,
+			1.15
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "hall_rug"
+	},
+	{
+		"color": null,
+		"id": 340,
+		"level": 0,
+		"pos": [
+			3.85,
+			0.0,
+			0.05
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "bed_double"
+	},
+	{
+		"color": "#f5f2ee",
+		"id": 341,
+		"level": 0,
+		"pos": [
+			7.2,
+			0.0,
+			0.4
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "table_dining"
+	},
+	{
+		"color": null,
+		"id": 342,
+		"level": 0,
+		"pos": [
+			6.4,
+			0.0,
+			0.4
+		],
+		"rot_y": 60.0,
+		"size": null,
+		"type": "chair_office"
+	},
+	{
+		"color": null,
+		"id": 343,
+		"level": 0,
+		"pos": [
+			5.45,
+			0.0,
+			0.45
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "hall_rug"
+	},
+	{
+		"color": null,
+		"id": 344,
+		"level": 0,
+		"pos": [
+			5.45,
+			0.0,
+			1.95
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "hall_rug"
+	},
+	{
+		"color": null,
+		"id": 345,
+		"level": 0,
+		"pos": [
+			3.65,
+			0.0,
+			5.2
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": null,
+		"id": 346,
+		"level": 0,
+		"pos": [
+			13.25,
+			1.5,
+			11.35
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "poster_stripes"
+	},
+	{
+		"color": null,
+		"id": 347,
+		"level": 0,
+		"pos": [
+			13.25,
+			1.5,
+			12.45
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "poster_sunset"
+	},
+	{
+		"color": null,
+		"id": 348,
+		"level": 0,
+		"pos": [
+			7.62,
+			0.0,
+			9.64
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "hall_radiator"
+	},
+	{
+		"color": null,
+		"id": 349,
+		"level": 1,
+		"pos": [
+			2.45,
+			0.0,
+			4.1
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "bed_single"
+	},
+	{
+		"color": null,
+		"id": 350,
+		"level": 1,
+		"pos": [
+			6.65,
+			0.0,
+			3.5
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": null,
+		"id": 351,
+		"level": 1,
+		"pos": [
+			6.7,
+			0.0,
+			2.4
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "wardrobe"
+	},
+	{
+		"color": "#7b31cd",
+		"id": 352,
+		"level": 1,
+		"pos": [
+			6.3,
+			0.0,
+			-0.95
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "armchair"
+	},
+	{
+		"color": null,
+		"id": 353,
+		"level": 1,
+		"pos": [
+			2.35,
+			0.0,
+			2.2
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "drawers"
+	},
+	{
+		"color": null,
+		"id": 354,
+		"level": 1,
+		"pos": [
+			3.4,
+			0.0,
+			2.2
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "drawers"
+	},
+	{
+		"color": null,
+		"id": 355,
+		"level": 1,
+		"pos": [
+			2.25,
+			0.0,
+			0.05
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "table_dining"
+	},
+	{
+		"color": null,
+		"id": 356,
+		"level": 1,
+		"pos": [
+			2.85,
+			0.0,
+			0.15
+		],
+		"rot_y": 300.0,
+		"size": null,
+		"type": "chair_office"
+	},
+	{
+		"color": null,
+		"id": 357,
+		"level": 1,
+		"pos": [
+			13.9,
+			0.0,
+			1.1
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "hall_radiator"
+	},
+	{
+		"color": null,
+		"id": 358,
+		"level": 1,
+		"pos": [
+			10.2,
+			0.0,
+			-1.1
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "hall_plant_stool"
+	},
+	{
+		"color": null,
+		"id": 359,
+		"level": 0,
+		"pos": [
+			7.62,
+			1.2,
+			9.64
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "hall_wg_board"
+	},
+	{
+		"color": null,
+		"id": 440,
+		"level": 0,
+		"pos": [
+			-2.8,
+			0.0,
+			-4.0
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "receiver_rack"
+	},
+	{
+		"color": null,
+		"id": 430,
+		"level": 0,
+		"pos": [
+			8.6,
+			0.0,
+			7.7
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "beer_pong"
+	},
+	{
+		"color": null,
+		"id": 431,
+		"level": 1,
+		"pos": [
+			6.4,
+			0.0,
+			7.7
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "rage_cage"
+	},
+	{
+		"color": null,
+		"id": 400,
+		"level": 2,
+		"pos": [
+			10.0,
+			0.3,
+			13.4
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dj_table"
+	},
+	{
+		"color": null,
+		"id": 401,
+		"level": 2,
+		"pos": [
+			10.0,
+			1.25,
+			13.4
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "dj_mixer"
+	},
+	{
+		"color": null,
+		"id": 402,
+		"level": 2,
+		"pos": [
+			8.95,
+			1.25,
+			13.4
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "dj_receiver"
+	},
+	{
+		"color": null,
+		"id": 403,
+		"level": 2,
+		"pos": [
+			11.05,
+			1.25,
+			13.4
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "pc_monitor"
+	},
+	{
+		"color": null,
+		"id": 404,
+		"level": 2,
+		"pos": [
+			7.55,
+			1.15,
+			14.0
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dj_speaker"
+	},
+	{
+		"color": null,
+		"id": 405,
+		"level": 2,
+		"pos": [
+			12.45,
+			1.15,
+			14.0
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dj_speaker"
+	},
+	{
+		"color": null,
+		"id": 406,
+		"level": 2,
+		"pos": [
+			7.55,
+			0.3,
+			14.0
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dj_subwoofer"
+	},
+	{
+		"color": null,
+		"id": 407,
+		"level": 2,
+		"pos": [
+			12.45,
+			0.3,
+			14.0
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dj_subwoofer"
+	},
+	{
+		"color": null,
+		"id": 410,
+		"level": 2,
+		"pos": [
+			10.0,
+			0.0,
+			13.675
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dj_stage"
+	},
+	{
+		"color": null,
+		"id": 411,
+		"level": 2,
+		"pos": [
+			10.0,
+			0.3,
+			14.58
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "led_wall"
+	},
+	{
+		"color": null,
+		"id": 412,
+		"level": 2,
+		"pos": [
+			10.0,
+			0.3,
+			14.3
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "truss_gate"
+	},
+	{
+		"color": null,
+		"id": 413,
+		"level": 2,
+		"pos": [
+			10.0,
+			0.0,
+			10.3
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "dance_floor"
+	},
+	{
+		"color": null,
+		"id": 420,
+		"level": 1,
+		"pos": [
+			7.95,
+			0.9,
+			2.55
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "av_receiver"
+	},
+	{
+		"color": null,
+		"id": 421,
+		"level": 1,
+		"pos": [
+			9.0,
+			0.75,
+			-0.95
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "pc_monitor"
+	},
+	{
+		"color": null,
+		"id": 441,
+		"level": 1,
+		"pos": [
+			15.34,
+			0.0,
+			4.71
+		],
+		"rot_y": 180.0,
+		"size": null,
+		"type": "bar_l"
+	},
+	{
+		"color": null,
+		"id": 450,
+		"level": 0,
+		"pos": [
+			-5.24,
+			0.0,
+			-2.9
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "shelf_beer"
+	},
+	{
+		"color": null,
+		"id": 451,
+		"level": 0,
+		"pos": [
+			-5.24,
+			0.0,
+			-1.6
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "shelf_bottles"
+	},
+	{
+		"color": null,
+		"id": 452,
+		"level": 0,
+		"pos": [
+			-5.215,
+			0.0,
+			-0.3
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 453,
+		"level": 0,
+		"pos": [
+			-5.24,
+			0.0,
+			1.0
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "shelf_beer"
+	},
+	{
+		"color": null,
+		"id": 454,
+		"level": 0,
+		"pos": [
+			-5.24,
+			0.0,
+			2.3
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "shelf_bottles"
+	},
+	{
+		"color": null,
+		"id": 455,
+		"level": 0,
+		"pos": [
+			-5.215,
+			0.0,
+			3.6
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 456,
+		"level": 0,
+		"pos": [
+			-0.535,
+			0.0,
+			-2.9
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 457,
+		"level": 0,
+		"pos": [
+			-0.535,
+			0.0,
+			-1.6
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 458,
+		"level": 0,
+		"pos": [
+			-0.51,
+			0.0,
+			-0.3
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "shelf_beer"
+	},
+	{
+		"color": null,
+		"id": 459,
+		"level": 0,
+		"pos": [
+			-0.51,
+			0.0,
+			1.0
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "shelf_bottles"
+	},
+	{
+		"color": null,
+		"id": 460,
+		"level": 0,
+		"pos": [
+			-0.535,
+			0.0,
+			2.3
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 461,
+		"level": 0,
+		"pos": [
+			-0.535,
+			0.0,
+			3.6
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 462,
+		"level": 0,
+		"pos": [
+			-4.6,
+			0.0,
+			-4.04
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 463,
+		"level": 0,
+		"pos": [
+			-1.3,
+			0.0,
+			-4.04
+		],
+		"rot_y": 0.0,
+		"size": null,
+		"type": "garage_cupboard"
+	},
+	{
+		"color": null,
+		"id": 464,
+		"level": 1,
+		"pos": [
+			14.66,
+			1.08,
+			4.25
+		],
+		"rot_y": 20.0,
+		"size": null,
+		"type": "cig_pack"
+	},
+	{
+		"color": null,
+		"id": 465,
+		"level": 0,
+		"pos": [
+			4.26,
+			0.0,
+			6.43
+		],
+		"rot_y": 90.0,
+		"size": [
+			1.3,
+			2.0,
+			0.55
+		],
+		"type": "wardrobe"
+	},
+	{
+		"color": null,
+		"id": 466,
+		"level": 0,
+		"pos": [
+			-1.35,
+			0.0,
+			13.6
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "table_dining"
+	},
+	{
+		"color": null,
+		"id": 467,
+		"level": 0,
+		"pos": [
+			-2.05,
+			0.0,
+			13.2
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "chair_wood"
+	},
+	{
+		"color": null,
+		"id": 468,
+		"level": 0,
+		"pos": [
+			-2.05,
+			0.0,
+			14.0
+		],
+		"rot_y": 90.0,
+		"size": null,
+		"type": "chair_wood"
+	},
+	{
+		"color": null,
+		"id": 469,
+		"level": 0,
+		"pos": [
+			-0.65,
+			0.0,
+			13.2
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "chair_wood"
+	},
+	{
+		"color": null,
+		"id": 470,
+		"level": 0,
+		"pos": [
+			-0.65,
+			0.0,
+			14.0
+		],
+		"rot_y": 270.0,
+		"size": null,
+		"type": "chair_wood"
+	},
+	{
+		"color": null,
+		"id": 471,
+		"level": 0,
+		"pos": [
+			-1.35,
+			0.75,
+			13.6
+		],
+		"rot_y": 10.0,
+		"size": null,
+		"type": "shots_tray"
+	},
+	{
+		"id": 700,
+		"type": "coat_rack",
+		"level": 0,
+		"pos": [
+			2.7,
+			0.8,
+			9.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 701,
+		"type": "wall_clock",
+		"level": 0,
+		"pos": [
+			1.3,
+			1.95,
+			9.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 702,
+		"type": "fuse_box",
+		"level": 0,
+		"pos": [
+			0.6,
+			1.35,
+			11.94
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 703,
+		"type": "road_sign",
+		"level": 0,
+		"pos": [
+			2.2,
+			1.55,
+			11.94
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 704,
+		"type": "poster_beer",
+		"level": 0,
+		"pos": [
+			5.5,
+			1.3,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 705,
+		"type": "poster_gig",
+		"level": 0,
+		"pos": [
+			12.05,
+			1.35,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": "#f0d040",
+		"size": null
+	},
+	{
+		"id": 706,
+		"type": "calendar",
+		"level": 0,
+		"pos": [
+			11.0,
+			1.4,
+			9.64
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 707,
+		"type": "poster_car",
+		"level": 0,
+		"pos": [
+			6.4,
+			1.45,
+			9.64
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 708,
+		"type": "wall_shelf",
+		"level": 0,
+		"pos": [
+			11.75,
+			1.95,
+			9.64
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 709,
+		"type": "poster_mountain",
+		"level": 0,
+		"pos": [
+			3.4,
+			1.75,
+			14.675
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 710,
+		"type": "poster_gig",
+		"level": 0,
+		"pos": [
+			0.125,
+			2.75,
+			6.5
+		],
+		"rot_y": 90.0,
+		"color": "#e05038",
+		"size": null
+	},
+	{
+		"id": 711,
+		"type": "painting_hills",
+		"level": 1,
+		"pos": [
+			0.125,
+			2.5,
+			6.5
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": [
+			0.9,
+			1.15,
+			0.04
+		]
+	},
+	{
+		"id": 712,
+		"type": "photo_wall",
+		"level": 1,
+		"pos": [
+			6.95,
+			1.4,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 713,
+		"type": "poster_beer",
+		"level": 1,
+		"pos": [
+			9.45,
+			1.35,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 714,
+		"type": "poster_gig",
+		"level": 1,
+		"pos": [
+			5.9,
+			1.35,
+			9.69
+		],
+		"rot_y": 180.0,
+		"color": "#58b8d8",
+		"size": null
+	},
+	{
+		"id": 715,
+		"type": "wall_clock",
+		"level": 1,
+		"pos": [
+			11.55,
+			1.95,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 716,
+		"type": "pennants",
+		"level": 1,
+		"pos": [
+			10.9,
+			2.25,
+			-1.57
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 717,
+		"type": "poster_car",
+		"level": 1,
+		"pos": [
+			9.3,
+			1.5,
+			5.64
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 718,
+		"type": "poster_gig",
+		"level": 1,
+		"pos": [
+			12.0,
+			1.35,
+			5.64
+		],
+		"rot_y": 180.0,
+		"color": "#ff7a2a",
+		"size": null
+	},
+	{
+		"id": 719,
+		"type": "poster_beer",
+		"level": 1,
+		"pos": [
+			12.9,
+			1.35,
+			5.64
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 720,
+		"type": "road_sign",
+		"level": 1,
+		"pos": [
+			11.0,
+			1.5,
+			-1.57
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 721,
+		"type": "wall_shelf",
+		"level": 1,
+		"pos": [
+			8.9,
+			1.75,
+			-1.57
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 722,
+		"type": "painting_hills",
+		"level": 2,
+		"pos": [
+			5.86,
+			1.1,
+			10.95
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 723,
+		"type": "photo_wall",
+		"level": 2,
+		"pos": [
+			6.75,
+			1.35,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 724,
+		"type": "poster_gig",
+		"level": 2,
+		"pos": [
+			10.4,
+			1.3,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": "#e04a8a",
+		"size": null
+	},
+	{
+		"id": 725,
+		"type": "pennants",
+		"level": 2,
+		"pos": [
+			13.0,
+			2.3,
+			5.76
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 730,
+		"type": "toilet",
+		"level": 2,
+		"pos": [
+			3.4,
+			0.0,
+			14.15
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 731,
+		"type": "double_sink",
+		"level": 2,
+		"pos": [
+			3.4,
+			0.0,
+			10.16
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 732,
+		"type": "mirror",
+		"level": 2,
+		"pos": [
+			2.8,
+			1.25,
+			9.875
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 733,
+		"type": "bath_shelf",
+		"level": 2,
+		"pos": [
+			2.4,
+			0.0,
+			14.4
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 740,
+		"type": "kitchen_door_unit",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.0,
+			14.45
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 741,
+		"type": "kitchen_sink",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.0,
+			13.73
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 742,
+		"type": "kitchen_dishwasher",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.0,
+			12.93
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 743,
+		"type": "kitchen_oven",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.0,
+			12.33
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 744,
+		"type": "kitchen_drawers",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.0,
+			11.73
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 745,
+		"type": "kitchen_drawers",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.0,
+			11.13
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 746,
+		"type": "kitchen_tall",
+		"level": 0,
+		"pos": [
+			12.25,
+			0.0,
+			14.375
+		],
+		"rot_y": 270.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 747,
+		"type": "kitchen_tall_oven",
+		"level": 0,
+		"pos": [
+			12.25,
+			0.0,
+			13.78
+		],
+		"rot_y": 270.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 748,
+		"type": "kitchen_hob",
+		"level": 0,
+		"pos": [
+			12.25,
+			0.0,
+			13.18
+		],
+		"rot_y": 270.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 749,
+		"type": "kitchen_drawers",
+		"level": 0,
+		"pos": [
+			12.25,
+			0.0,
+			12.58
+		],
+		"rot_y": 270.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 750,
+		"type": "kitchen_drawers",
+		"level": 0,
+		"pos": [
+			12.25,
+			0.0,
+			11.98
+		],
+		"rot_y": 270.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 751,
+		"type": "kitchen_drawers",
+		"level": 0,
+		"pos": [
+			12.25,
+			0.0,
+			11.38
+		],
+		"rot_y": 270.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 752,
+		"type": "kitchen_wall_cupboard",
+		"level": 0,
+		"pos": [
+			7.155,
+			1.53,
+			13.63
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 753,
+		"type": "kitchen_wall_cupboard",
+		"level": 0,
+		"pos": [
+			7.155,
+			1.53,
+			13.03
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 754,
+		"type": "kitchen_extractor",
+		"level": 0,
+		"pos": [
+			7.155,
+			1.375,
+			13.03
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 755,
+		"type": "kitchen_hood",
+		"level": 0,
+		"pos": [
+			7.155,
+			1.45,
+			12.33
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 756,
+		"type": "kitchen_knives",
+		"level": 0,
+		"pos": [
+			7.4,
+			0.9,
+			12.86
+		],
+		"rot_y": 90.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 757,
+		"type": "hall_radiator",
+		"level": 0,
+		"pos": [
+			10.2,
+			0.0,
+			14.68
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 758,
+		"type": "kitchen_pots",
+		"level": 0,
+		"pos": [
+			10.2,
+			0.8,
+			14.68
+		],
+		"rot_y": 180.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 759,
+		"type": "kitchen_key",
+		"level": 0,
+		"pos": [
+			12.78,
+			1.85,
+			6.36
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 760,
+		"type": "wheelie_bin",
+		"level": 0,
+		"pos": [
+			-5.33,
+			0.0,
+			6.46
+		],
+		"rot_y": 0.0,
+		"color": null,
+		"size": null
+	},
+	{
+		"id": 761,
+		"type": "cig_pack",
+		"level": 0,
+		"pos": [
+			7.45,
+			0.9,
+			11.4
+		],
+		"rot_y": 70.0,
+		"color": null,
+		"size": null
+	}
+]

@@ -1,0 +1,186 @@
+{
+  "lesson": [
+    {"say": ["Yo. Nico here. Press {phone}, that's your phone."], "until": "open"},
+    {"say": ["Look who can press a key. Up and Down pick an answer, Enter sends it.", "Teach me: I run you through every job. Done this before: you get the chore app and pick."], "answers": [{"text": "Teach me", "them": ["Wow. I'm almost impressed."]}, {"text": "I've done this before", "do": "sure"}]},
+    {"say": ["Listen, bozo. Tonight things break. Toilets, music, the bar. Usually all at once."], "answers": [{"text": "So what do I do?", "them": ["You get help. That's what the phone is for."]}, {"text": "I'll do it all myself", "them": ["Sure, hero. You'd last eight minutes. You get help."]}]},
+    {"say": ["Seven flatmates live here. Text them and they do the job for you.", "They're all in one group chat: The House. When something breaks, somebody writes there."], "answers": [{"text": "And how do I send them?", "them": ["Even a bot could do it. Two steps."]}]},
+    {"say": ["1. Pick WHAT needs doing. 2. Pick WHO does it. That's the whole thing.", "I just spread some empties around the house. Get somebody to collect them."], "answers": [{"text": "Open The House", "do": "house"}], "until": "sent"},
+    {"say": ["Look at that. They work, you drink.", "Green is free. Orange is tipsy: slower. Red is drunk: still goes, might mess it up. Busy ones aren't listed."], "answers": [{"text": "Can I still do it myself?", "them": ["Always. Walk there and do it. Good for your ego."]}, {"text": "So I never work again?", "them": ["Nice try, bum. Some jobs only you can do."]}]},
+    {"say": ["That's the phone. The rest: {forward}{left}{back}{right} walk, {run} run, click to use things, {bag} puts away or opens your pockets, Esc menu."], "answers": [{"text": "What else?"}]},
+    {"say": [
+      {"text": "Bottom left: your liver. It fills up as you drink.", "point": "drunk", "show": "liver"},
+      {"text": "The grey head is danger. Sending people away won't lower it: the wrong ones inside fill it.", "point": "danger", "show": "head"},
+      {"text": "The boombox is the fun. Music carries the party: louder is better.", "point": "fun", "show": "boombox"},
+      {"text": "Open jobs eat fun non-stop, more the longer they wait. Finishing one pays nothing. It just stops the bleeding.", "point": "fun"},
+      {"text": "Volume goes 0 to 10 and creeps up alone. From 5 the neighbours get grumpy. At 10 they ring: turn it down to 5.", "point": "danger"}], "answers": [{"text": "Got it"}]},
+    {"say": [
+      {"text": "Two things have no meter. Stress: too many open tasks. A smoke or a finished task helps.", "point": "danger", "show": "stress"},
+      {"text": "And aura. Do jobs yourself and fast, win games: you glow. Embarrass yourself: you stink.", "show": "aura"}], "answers": [{"text": "Stress bad, aura good"}]},
+    {"say": ["Now I run you through all of it, one by one. Green arrows show the way, green frames show what to click."]}
+  ],
+  "shows": {
+    "liver": {"key": "drunk", "states": [
+      {"value": 0, "name": "SOBER", "text": "Steady hands. Boring night.", "secs": 3.0},
+      {"value": 40, "name": "TIPSY", "text": "Aim starts to sway.", "secs": 2.5},
+      {"value": 84, "name": "WOOZY", "text": "Screen swims. Green isn't safe.", "secs": 2.5},
+      {"value": 100, "name": "BLACKOUT", "text": "Full. You wake up somewhere else.", "secs": 3.0}]},
+    "head": {"key": "danger", "states": [
+      {"value": 8, "name": "CALM", "text": "Nobody's calling anybody.", "secs": 3.0},
+      {"value": 62, "name": "HEATING UP", "text": "Trouble is piling up.", "secs": 2.5},
+      {"value": 97, "name": "STEAMING", "text": "One more idiot and it blows.", "secs": 2.5},
+      {"value": 100, "do": "explode", "name": "BOOM", "text": "Cops. Talk your way out.", "secs": 3.5}]},
+    "boombox": {"key": "fun", "states": [
+      {"value": 97, "name": "ON FIRE", "text": "Wild party. This is the goal.", "secs": 3.5},
+      {"value": 45, "name": "SO-SO", "text": "Just nodding. Do better.", "secs": 2.5},
+      {"value": 24, "name": "DYING", "text": "Sad box. Get the jobs done.", "secs": 2.5},
+      {"value": 4, "name": "BURNING", "text": "Nearly over. Empty ends the party.", "secs": 3.0}]},
+    "stress": {"key": "stress", "states": [
+      {"value": 0.0, "name": "CALM", "text": "Head sits still. So do you.", "secs": 3.0},
+      {"value": 0.7, "name": "STRESSED", "text": "Heart pounds, head bounces, hands shake.", "secs": 3.0},
+      {"value": 1.0, "name": "MAXED OUT", "text": "Smaller green zones, less answer time.", "secs": 3.5}]},
+    "aura": {"key": "aura", "states": [
+      {"value": 0, "name": "NEUTRAL", "text": "Just you. Normal odds.", "secs": 3.0},
+      {"value": 38, "name": "LIGHT GOLD", "text": "Bigger gains, smaller losses.", "secs": 2.5},
+      {"value": 100, "name": "FULL GOLD", "text": "People forgive you. Even cops.", "secs": 3.0},
+      {"value": -30, "name": "WHIFF", "text": "You smell. Luck turns on you.", "secs": 4.0},
+      {"value": -55, "name": "FLIES", "text": "Smaller gains, bigger losses.", "secs": 3.0},
+      {"value": -95, "name": "SKULLS", "text": "All backwards. Barely time to answer.", "secs": 4.0}]}
+  },
+  "lesson_sure": {"say": ["Really? No lesson, no Nico holding your hand. Sure?"], "answers": [{"text": "No. Teach me", "them": ["Thought so."]}, {"text": "Yes, I know it all", "do": "skip"}]},
+  "lesson_skip": ["Fine, professor. Pick your own. Green arrows show the way, green frames show what to click."],
+  "order": [
+    "door_shift", "bar_shift",
+    "tidy", "fridge", "restock_bar", "unclog", "puke", "fresh_air", "couple",
+    "dj_overheat", "room5_overheat", "calm",
+    "drink", "smoke", "mate",
+    "beer_pong", "rage_cage",
+    "talk_acquaintance", "talk_aggressive"
+  ],
+  "headings": {"door_shift": "Shifts", "tidy": "Cleaning and drinks", "dj_overheat": "Gear and neighbours", "drink": "Free stuff", "beer_pong": "Games", "talk_acquaintance": "Talking"},
+  "run": {
+    "first": "First up: %s (%d of %d). Esc if you want out.",
+    "next": "Next: %s (%d of %d)",
+    "redo": ["Again: %s.", "Once more: %s.", "We're not leaving until it works. %s, again."],
+    "easier": ["Okay. Slowly, for bozos. And I made it easier.", "Fine, baby version. I helped a little."],
+    "demo": ["Stop. Hands off. Watch and learn.", "I can't look at this. Watch and learn."],
+    "broken": ["Hang on, that one broke. Setting it up again.", "Not your fault, for once. Setting it up again."],
+    "never": "That one won't start in this house. Forget it. Even I have limits."
+  },
+  "remind": {
+    "soft": ["Hello? {what}.", "Any day now, bozo. {what}.", "Still waiting. {what}."],
+    "where": ["{what}. That's {where}. Follow the green arrows on the floor.", "Green arrows, bozo. It's {where}. {what}."],
+    "how": ["Slowly, just for you. Walk with {forward}{left}{back}{right} along the green arrows, {where}. Aim at the green frame, then {key}."],
+    "walk": ["Green arrows, bozo. {what}.", "One foot, then the other, along the green arrows. {what}."],
+    "key": ["{what}. Just {key}.", "One button, bozo: {key}. {what}."],
+    "answer": ["I asked you something. Up or Down to pick, Enter to send."],
+    "closed": ["{phone} opens your phone. I'm waiting for an answer, bozo.", "Your phone. The thing on {phone}. I wrote you."],
+    "house": ["Up or Down to the job, Enter. Then a name, Enter. That's it."],
+    "list": ["The House, bozo. Up or Down, then Enter."],
+    "back": ["I wrote you, bozo. In the chats, pick me.", "Not there. I wrote you. In the chats, the good looking one."],
+    "away": ["Phone away. Somebody wants something from you. Press {phone}."],
+    "wait": ["Hang on. It's coming.", "Patience. Stay around."]
+  },
+  "bozo": ["Wrong chat, bozo. The House.", "That's me again, bozo. Back to The House.", "I'm not the house, bozo. The House is the house."],
+  "bozo_last": "Hopeless, bozo. Look, I'm opening The House for you.",
+  "tasks": {
+    "dj_overheat": {"label": "DJ set overheated", "simple": ["Garage, left click the rack. Attic, left click the hot set. Garage, left click the rack again. Done."], "par": 120, "intro": [
+      "The DJ receiver is cooking. A dead set drains the fun. Fresh one from the garage rack: left click.",
+      "Click the hot set to swap, then park the burnt one back in the garage.", "Don't text anyone: only you can do receivers."]},
+    "room5_overheat": {"label": "Nico's room overheated", "simple": ["Garage, left click the rack. My room, left click the hot one. Back to the rack, left click. Done."], "par": 100, "intro": [
+      "Nico's room went quiet. A dead set doesn't just shut up, it drains the fun.",
+      "Garage rack, fresh receiver, swap it in, burnt one goes home. All left click. Only you can do it."]},
+    "calm": {"label": "Neighbours at the door", "simple": ["Front door, click the neighbours, be nice. Then click both music sets and turn each knob down to 5."], "par": 120, "intro": [
+      "I cranked both rooms to 10. The neighbours are coming. You're welcome.",
+      "Click them at the front door, then the mixer and the receiver: both down to 5."]},
+    "unclog": {"label": "Unclog the toilet", "simple": ["Click the toilet. When the pointer is in the green, click. Not before. Not after."], "par": 75, "intro": [
+      "Somebody destroyed a toilet. I'm naming no names. Kevin.",
+      "Left click the toilet and do the plunger thing."]},
+    "puke": {"label": "Clean up puke", "simple": ["Key from the hallway fridge. Kitchen door. Bag from the cupboard. Hold click on the puddle. Bag in the bin outside."], "par": 130, "intro": [
+      "My guy over there has had enough. Watch your shoes.",
+      "Key off the fridge, unlock the kitchen, trash bag from the cupboard.",
+      "HOLD left click on the puddle, then the bag goes in the wheelie bin."],
+      "key": ["Not done, bozo. The kitchen key goes back on the hallway fridge. Everybody needs that key."]},
+    "fresh_air": {"label": "Fresh air", "simple": ["Click the one on the floor. Walk along the green arrows, slowly. Stop at the green marker."], "par": 90, "intro": [
+      "Somebody had way too much and is lying on the floor. Not me, for once.",
+      "Click them, then walk them to the green marker: my balcony or outside. Air fixes everything."]},
+    "tidy": {"label": "Collect the empties", "simple": ["Left click every bottle. Then left click the crate. That's all of it."], "par": 75, "intro": [
+      "Bottles everywhere. Click every single one, then click the crate.",
+      "No hands needed. Barely any brain either."]},
+    "couple": {"label": "Bathroom blocked", "simple": ["Stand at the bathroom door and left click it. Again. And again. Until they come out."], "par": 60, "intro": [
+      "Two lovebirds, one bathroom, a queue of zero. Still rude.",
+      "Wait for the lock, then left click the door until they give up."]},
+    "restock_bar": {"label": "Restock the bar", "simple": ["Garage shelf, click, carry, click the bar. Then the other crate, same thing."], "par": 100, "intro": [
+      "Bar's dry. Garage shelves: one beer crate, one long drink crate.",
+      "Click the shelf, carry it up, click the counter. {drop} drops things."]},
+    "fridge": {"label": "Fill the hallway fridge", "simple": ["Garage, click the beer shelf. Hallway, click the fridge. Two clicks."], "par": 60, "intro": [
+      "Fridge is empty and people can tell.",
+      "Beer crate from the garage shelf, click the hallway fridge. That's it."]},
+    "bar_shift": {"label": "Bar shift", "simple": ["Look at the bubble. Bottle: click the beer crate. Glass: click a keg. Then click the customer."], "par": 90, "intro": [
+      "Bar shift: one minute. Click the counter to get behind it.",
+      "The bubble shows the drink. Crate for beer, keg for long drinks, then click the customer.", "Serve fast: each quick one in a row is worth more fun. Answer their questions. Nicely."]},
+    "door_shift": {"label": "Shot shift", "simple": ["Click the shot table. Nice ones: {right}. Trouble: {left}. Read the card first. Under 18 does not get in: {left}."], "par": 150, "intro": [
+      "Guests at the gate. Click the shot table. You only drink with the ones you let in.",
+      "Read the card, swipe them in or out. Somebody in that line has to go.",
+      "Read the age. Under 18 does not get in, no shot: {left}.",
+      "Let one slip in anyway, click them and send them home."]},
+    "beer_pong": {"label": "Beer pong", "simple": ["Aim at a cup, hold the left button, let go when it's green. Only two cups left for you."], "par": 150, "intro": [
+      "Click the beer pong table. Aim, hold, throw, don't cry.",
+      "Win and you get aura. Lose and I tell everyone."]},
+    "rage_cage": {"label": "Rage cage", "simple": ["Aim at your own cup, hold the left button, let go when it's green. The others are half asleep."], "par": 150, "intro": [
+      "Click the rage cage table. Bounce the ball in the cup, fast.",
+      "Hands like yours? Bring a helmet."]},
+    "talk_acquaintance": {"label": "A friendly chat", "simple": ["I put a * on the right answers. Click them. You have plenty of time."], "par": 60, "intro": [
+      "Someone you half know wants a chat. Close the phone, let them come.",
+      "Click the right answers. Pretend you remember their name."]},
+    "talk_aggressive": {"label": "A chat that ends in a fight", "simple": ["Say whatever, he swings anyway. Fist up: {left} or {right}. Then punch, left and right click. I softened him up."], "par": 120, "intro": [
+      "Incoming hothead. On a real night calm answers save you. This one wants smoke no matter what.",
+      "So: talk, then gloves up. Dodge, block, hit. A block only holds for a second. Keys are on screen. Phone away."]},
+    "drink": {"label": "Have a drink", "simple": ["Hallway fridge, left click. Then press {sip}. Wait. Press {sip} again."], "par": 60, "intro": [
+      "Hydration, party edition. Beer from the hallway fridge: left click.",
+      "Then {sip} (or right click) to sip. Two sips. Pace yourself, champ."]},
+    "smoke": {"label": "Have a smoke", "simple": ["Click the cigarette pack. Then press {smoke}. Wait. Press {smoke} again."], "par": 60, "intro": [
+      "Click a cigarette pack, then {smoke} to drag. Twice.",
+      "Calms you down. Indoors it gives you aura and costs the party fun. Your call."],
+      "key": ["That key fills your smoking hand, bozo. Back on the hallway fridge first, then smoke."]},
+    "mate": {"label": "Send a flatmate", "simple": ["Press {phone}. Open the chats, pick The House. Then the job. Then a name. Enter every time."], "par": 120, "intro": [
+      "Delegating. Your only real talent. Empties are lying around.",
+      "{phone}, The House, send somebody: first pick the job, then pick who."]}
+  },
+  "lines": {
+    "shown": ["Done. One hand. We never talk about this.", "See? Easy. For me.", "That's how it's done, bozo. Moving on."],
+    "great": ["Atta boy.", "Good girl.", "Wow. I'm almost impressed.", "Didn't think you had it in you.", "Atta boy. Who are you?", "Good girl. Frame this one.", "Wow. I'm almost impressed. Almost.", "Didn't think you had it in you. Still not sure."],
+    "ok": ["Atta boy. Barely.", "Good girl. Mostly.", "Didn't think you had it in you.", "Wow, I'm almost impressed.", "Atta boy. No parade though.", "Good girl. Acceptable chaos."],
+    "late": ["Slow ass.", "Almost acceptable.", "Slow ass. I aged.", "Almost acceptable. Tomorrow.", "Bum speed. It's done though.", "Did you crawl there, bozo?"],
+    "failed": ["Bozo.", "Bot.", "Bum.", "Bot behaviour.", "Bozo energy, pure.", "Bum. Run it again.", "Bot. Were you even holding the mouse?"],
+    "gave_up": ["Bum. You quit.", "Bot gave up.", "Bozo left the chat.", "Quitting. Very on brand, bum.", "Slow ass AND a quitter."],
+    "mate": ["Somebody else did it. Bum. Efficient, but bum.", "Delegation. Almost acceptable.", "Atta boy, future landlord.", "Good girl. Management material."]
+  },
+  "jokes": {
+    "dj_overheat": {"good": ["The attic has bass again.", "The DJ cried a little."], "bad": ["The DJ is beatboxing now.", "My nan swaps receivers faster."]},
+    "room5_overheat": {"good": ["Nico's room lives.", "Hot swap, literally."], "bad": ["Nico's room is now a library.", "That receiver had a family."]},
+    "calm": {"good": ["The neighbours went to bed.", "Diplomat."], "bad": ["The neighbours hate you specifically.", "Police have our address saved."]},
+    "unclog": {"good": ["The toilet salutes you.", "A gifted plunger."], "bad": ["The toilet won.", "It's a swimming pool now."]},
+    "puke": {"good": ["Spotless. Suspicious.", "You could do this for money."], "bad": ["The floor remembers.", "You stepped in it, didn't you?"]},
+    "fresh_air": {"good": ["They'll never remember you did that.", "Human taxi. Five stars."], "bad": ["The floor had them longer than you did.", "Air was free the whole time."]},
+    "tidy": {"good": ["Deposit money secured.", "Look, a floor."], "bad": ["Bowling with bottles, was it?", "One-handed snail."]},
+    "couple": {"good": ["Romance: cancelled.", "Knuckles of steel."], "bad": ["They named the baby already.", "You knock like a moth."]},
+    "restock_bar": {"good": ["The people drink again.", "Strong arms, who knew."], "bad": ["Everyone switched to tap water.", "Those crates were not that heavy."]},
+    "fridge": {"good": ["Cold ones restored.", "Fridge hero."], "bad": ["The fridge filed a complaint.", "Warm beer. Criminal."]},
+    "bar_shift": {"good": ["Tips? None. Respect? Some.", "A natural barkeeper."], "bad": ["They served themselves.", "That queue has a queue."]},
+    "door_shift": {"good": ["Bouncer of the month.", "Good nose for idiots."], "bad": ["You let the wrong ones in.", "The card had pictures, bozo."]},
+    "beer_pong": {"good": ["Cups: sunk.", "Your mum would be proud. Maybe."], "bad": ["The cups were right there.", "Air ball, repeatedly."]},
+    "rage_cage": {"good": ["Fastest wrist in the flat.", "Cup stacker supreme."], "bad": ["The ball has a restraining order.", "Drink up, slowpoke."]},
+    "brawl": {"good": ["Fists of a landlord.", "He'll remember that."], "bad": ["He barely noticed you.", "Ice that face."]},
+    "talk": {"good": ["Smooth talker.", "They think you like them."], "bad": ["Awkward. Painfully.", "Never speak again."]},
+    "drink": {"good": ["Liver: engaged.", "Textbook sipping."], "bad": ["It's a bottle, not a puzzle."]},
+    "smoke": {"good": ["Very mysterious. Very smelly.", "James Dean of the hallway."], "bad": ["It's one button."]},
+    "mate": {"good": ["They'll resent you forever."], "bad": ["You did it yourself. Control freak."]}
+  },
+  "drop": ["Dropping it. Bum.", "Fine. Next, bozo.", "Abandoned, like your gym plan."],
+  "busy_shift": "Finish what you're doing first, bozo.",
+  "cant": "Can't set that up right now. Even I have limits. Pick another.",
+  "final": [
+    "That's every single one. Wow. I'm almost impressed.",
+    "You're ready for a real night. God help us all. Stay and mess around, or go."
+  ]
+}

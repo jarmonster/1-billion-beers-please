@@ -1,0 +1,24 @@
+# Godot
+.godot/
+*.tmp
+/build/
+/builds/
+
+# Private originals, the game does not load them: real photos (location data), raw recordings
+/pictures/
+/sound_effects/
+
+# Big or generated
+/previews/
+/docs/designs/
+/graphify-out/
+/JoltPhysics/
+/jolt/
+/feedback/nights/
+__pycache__/
+.DS_Store
+.claude/*.lock
+
+# Your own music stays here
+/music/*
+!/music/README.txt
