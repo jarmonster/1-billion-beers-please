@@ -4,11 +4,13 @@
 
 A first-person house party in PS1 style. 320x240 pixels, wobbly polygons, a DJ in the attic, a bar on the balcony, and you in the middle of it, holding the only kitchen key and a phone that will not stop buzzing.
 
+Play it alone, with friends online, or **two on one screen with your phones as controllers**.
+
 Your job: **keep the party alive** without getting it shut down. Or getting carried out of it.
 
 ![The house at night](docs/readme/house.png)
 
-**Contents:** [A night](#a-night) · [Meters](#the-meters) · [The fun formula](#how-fun-is-calculated) · [Tasks](#tasks) · [Bar, shots, games and fights](#things-to-do) · [Flatmates](#the-flatmates) · [Guests](#the-guests) · [Rare events and secrets](#rare-events-and-secrets) · [Controls](#controls) · [Start the game](#how-to-start-it)
+**Contents:** [A night](#a-night) · [Meters](#the-meters) · [The fun formula](#how-fun-is-calculated) · [Tasks](#tasks) · [Bar, shots, games and fights](#things-to-do) · [Flatmates](#the-flatmates) · [Guests](#the-guests) · [Rare events and secrets](#rare-events-and-secrets) · [Controls](#controls) · [Start the game](#how-to-start-it) · [Co-op and duo jobs](#co-op-for-2-to-4-players) · [One screen, phones as controllers](#local-co-op-on-one-screen)
 
 ---
 
@@ -63,24 +65,65 @@ You can also give up from the Esc menu. After an ending, the next morning's grou
 
 ## The meters
 
+No bars, no numbers. Your party is a boombox, your liver and somebody else's head, and you can see how they are doing.
+
+![A night going wrong: the boombox burns out, the liver overflows, the head explodes](docs/readme/meters_sweep.gif)
+
+*One night going very wrong. The numbers are only here in the README, the game never shows them.*
+
+### Fun: the boombox
+
+![The boombox at five levels: burning, dying, so-so, good, on fire](docs/readme/meter_fun.gif)
+
+0 to 100, starts at 60. The lights between the speakers climb with the fun. From 82 it dances like nobody is watching, with notes flying off. When the fun drops, it droops and its lamps go out. Near 0 it is on fire, and the party is about to end.
+
+- **Up:** music, winning games and fights, good talks, serving at the bar, letting fun guests in
+- **Down:** open tasks, dead music, rude answers, lost fights, blackouts, smoke indoors
+
+### Danger: the head
+
+![The head at five levels: calm, filling, steaming, shaking, exploding](docs/readme/meter_danger.gif)
+
+0 to 100, starts at 10. A grey head fills with red. From 50 it steams at the ears and shakes, more and more. **At 100 the police come**: the top of the skull flies off and red shoots out until you have talked them into leaving.
+
+- **Up:** loud music (above volume 5), open windows, some open tasks, shoving people, lost fights, letting trouble in
+- **Down:** quiet time, calming the neighbours, winning a fight
+
+### Drunk: the liver
+
+![The liver at four levels and with the PRO line](docs/readme/meter_drunk.gif)
+
+A liver fills with yellow. Full means 110 drunk, and that is a **blackout**. From 77 it turns green and wobbles like jelly, and near the top it foams over and spits. On PRO a line shows how drunk you have to stay. Below it, the line blinks red.
+
+- **Up:** beer sip +4, long drink sip +5, cup +12, shot +14 (+9 for a shot at the door)
+- **Down:** 0.07 per second
+
+### Stress: hidden
+
+![Calm, stressed, maxed out](docs/readme/meter_stress.gif)
+
+Nobody tells you about this one. Watch for the signs: the head starts to bounce to the beat, your hands tremble, the edges of the screen go dark red, and you hear your own heartbeat.
+
+- **Up:** several tasks open at once, doing tasks yourself, texting, lost fights
+- **Down:** time, a cigarette, being drunk
+
+### Aura: hidden
+
+![Neutral, light gold, full gold, whiff, flies, skulls](docs/readme/meter_aura.gif)
+
+Good aura glows gold around your hands, the better the brighter. Bad aura **stinks**: first a whiff, then flies, then little skulls.
+
+- **Up:** winning, combos, close calls, smoking inside, doing tasks fast
+- **Down:** losing, bad talks, letting kids in, stress
+
+### In the game
+
 ![The HUD during a good moment](docs/readme/hud.png)
-
-Three meters sit bottom left, and two more are never shown as numbers.
-
-| Meter | How you see it | Goes up with | Goes down with |
-|---|---|---|---|
-| **Fun** (0 to 100, starts at 60) | A boombox. It goes wild from 82 and burns near 0 | Music, winning games and fights, good talks, serving at the bar | Open tasks, dead music, rude answers, lost fights, blackouts, smoke indoors |
-| **Danger** (0 to 100, starts at 10) | A grey head filling with red. It steams from half full | Loud music (above volume 5), open windows, some open tasks, shoving people, lost fights | Quiet time, calming the neighbours, winning a fight |
-| **Drunk** (blackout at 110) | A liver filling with yellow. It gets queasy from 70 | Beer sip +4, long drink sip +5, cup +12, shot +14 (+9 for a shot at the door) | 0.07 per second |
-| **Stress** (hidden) | The head bounces to the beat | Several tasks open at once, doing tasks yourself, texting, lost fights | Time, a cigarette, being drunk soothes it |
-| **Aura** (hidden) | A golden glow on your arms. Or a stink | Winning, combos, close calls, smoking inside, doing tasks fast | Losing, bad talks, letting kids in, stress |
 
 | | |
 |---|---|
 | ![A bad moment: red head, full liver, burning boombox](docs/readme/hud_bad.png) | ![Very drunk](docs/readme/drunk.png) |
 | Things are going badly | 96 drunk. Good luck walking |
-
-**Danger at 100 brings the police.** It stays at 100 until you have talked them out of it.
 
 **Drunk** bends the screen, makes you sway and, from roughly 67, stumble when you stop hard. In table games even a perfect throw can miss. At 110 you black out, wake up somewhere else and ask where you are. That costs a big chunk of fun and aura, but you lose 60 drunk.
 
@@ -145,7 +188,8 @@ Finishing a task only stops the bleeding. Fun comes from music and from the good
 | Guest served at the bar | +0.6, rising with fast serves in a row to +2.8 |
 | Right / wrong answer over the counter | +1.4 / -1.4 |
 | Guest walks off unserved | -2.1 (and danger) |
-| Nice guest let in / turned away at the door | +2.1 / -2.1 |
+| Nice guest let in at the door | +2.1, +2.8 if they love to dance, +3.6 for a party animal |
+| Nice guest turned away | -2.1 |
 | Playing rage cage | about +3.7 per minute (half if nobody challenged you) |
 
 </details>
@@ -212,7 +256,16 @@ Once a night (on PRO again and again) a **mandatory shift** is announced. Only y
 
 ![A guest's profile card at the shot table](docs/readme/shot_table.png)
 
-Guests queue at the table and you get their profile card, dating app style. Swipe them in (and share a shot) or send them home. Read carefully: troublemakers hide behind nice photos. Stare for more than 25 seconds and they simply walk in.
+Guests queue at the table and you get their profile card, dating app style. Swipe them in (and share a shot) or send them home. **Every fun guest you let in gives the party a little fun**, and party animals give the most.
+
+![Four profile cards: a party animal, a chain smoker and two troublemakers](docs/readme/cards.png)
+
+The photo gives nothing away, so read:
+
+- **The tags:** what stands out most, like *party animal*, *chatterbox*, *chain smoker* or *drinks a lot*. A **short fuse** is as bad as it sounds.
+- **The answers:** some nice people sound scary, and some scary people bring cake. Turn the page to read what your flatmate says about them.
+
+Whoever you let in behaves like that inside, too. Stare for more than 25 seconds and they simply walk in.
 
 Every shift also has at least one **underage** guest. Never a shot, never in. Sometimes the moustache is very convincing.
 
@@ -429,6 +482,101 @@ Want your own music? Drop `attic.ogg` and `room5.ogg` (or mp3, wav) into `music/
 
 ---
 
-## Coming: co-op for 2 to 4 players
+## Co-op for 2 to 4 players
 
-**In development, not playable yet.** The plan: one player hosts, friends join through a lobby, everybody keeps the same party alive together, each with their own drunkenness and nerves.
+Two ways to play: everybody on their own computer, or two of you [on one screen with phones](#local-co-op-on-one-screen). All duo jobs are in both. **Co-op is new and barely playtested, expect rough edges.**
+
+| Your own | Shared |
+|---|---|
+| Drunk, stress, aura | Fun, danger, the tasks, the ending |
+
+### Duo jobs
+
+These only turn up when there are at least two of you, and no flatmate can do them for you.
+
+#### The dance duet
+
+![Both players stand at the dance floor: one waits, the other is asked to join](docs/readme/dance_start.png)
+
+Two spots glow on the DJ room's dance floor. One of you steps up and presses use, the other one joins, and the crowd makes room. You get one of two dances, drawn at random:
+
+| | |
+|---|---|
+| ![Dance duet, lanes: arrows meet in the middle](docs/readme/dance_lanes.gif) | ![Dance duet, wall: strike the pose in the hole](docs/readme/dance_wall.gif) |
+| **Lanes:** your arrows come from one side, your partner's from the other. Hit them in the ring | **The wall:** walls of light fly at you. Strike the pose in the hole before they arrive |
+
+Twenty seconds, 23 moves, four directions. **A move only counts if you BOTH hit it.** Each one you hit together is aura for both. After eight misses the dance is over.
+
+#### The duo bar shift
+
+![Two bartenders and a crowd with orders over their heads](docs/readme/duo_bar.gif)
+
+90 seconds, two bartenders and about ten thirsty guests pushing in from both sides. Everybody serves everybody: beer from the crate, long drinks from the keg. Once per shift the beer or the long drinks **run out**, and somebody has to bring a new crate while the other one holds the bar. It replaces the mandatory solo shift.
+
+#### The brawl
+
+![Two guests fight, two others hold them back](docs/readme/brawl.gif)
+
+Two guests go for each other, and the danger climbs. Each of you grabs one and holds them back. If only one is held, it just climbs more slowly. Hold both for about two seconds and they give up.
+
+### Together in the house
+
+| | |
+|---|---|
+| ![Dragging somebody who has passed out](docs/readme/drag.gif) | ![Two bottles clink](docs/readme/clink.gif) |
+| Somebody blacked out? Drag them into the fresh air. This works on friends, too | Both holding a drink? Click your friend and clink |
+
+- Hand your friend whatever you are holding: a beer, a cigarette, the kitchen key.
+- Step into the back yard while a friend is fighting there and you are in it, too. You win those.
+- Play beer pong against each other, and rage cage with up to four of you.
+- The night opens with two lines at the shot table, one for each of you. A third player starts at the bar, a third and fourth work it together.
+- One flatmate fewer and 10% more tasks for every extra player.
+- PRO: together you have to stay at 35 drunk per player.
+
+### How to play together online
+
+One player hosts and runs the night, the others join. There is no chat in the game, so it is best while you are in a call.
+
+1. Everybody needs the same version of the game.
+2. One player picks **PLAY**, **TOGETHER**, then **HOST A NIGHT**. The others pick **PLAY**, **TOGETHER**, type the host's IP address and press **JOIN**.
+3. In the same Wi-Fi that is all. Over the internet the host forwards **UDP port 24642** in the router, or everybody uses a free VPN like Tailscale and joins with the host's address there.
+4. If the host leaves, the night is over. If somebody else leaves, it goes on.
+
+Alone? Host a lobby and press **+ TEST FRIEND**: a computer player joins, up to three of them.
+
+---
+
+## Local co-op on one screen
+
+![Split screen: both players judge their own line of guests](docs/readme/split_screen.png)
+
+Two players on one computer, side by side. Everybody plays with their own phone (iPhone or Android) as the controller, player 1 too. Each half has its own meters and its own view of the house: fun and danger are shared, the liver is yours.
+
+### Ring the bell
+
+1. Pick **PLAY**, **TOGETHER**, **ONE SCREEN**.
+2. No app: scan the QR code in the lobby with the phone's camera. A web page served by the game opens. Hold the phone sideways.
+3. On the phone, pick name and look and press **ready**. Your character turns up at the front door. Once both of you are ready, the door opens and you can see the party inside.
+4. Player 1 picks the difficulty and starts.
+
+![The lobby: both players at the open front door, the QR code on the doorbell panel](docs/readme/lobby.png)
+
+### The phone changes with the game
+
+![Six controllers: walking, dancing, fighting, throwing, talking, judging a card](docs/readme/controllers.png)
+
+Walk and look around, dance on a cross of arrows, punch and dodge, drag to aim and let go to throw, answer with big buttons, or swipe a card. The right controls appear by themselves.
+
+**Network**
+
+- Phone and computer must be on the same Wi-Fi.
+- No internet? One player's phone opens a **hotspot**, and the computer and the other phone join it. The hotspot way is not tested on real phones yet.
+- Networks that keep devices apart (eduroam, guest Wi-Fi) do not work: use a hotspot.
+- The computer may ask once to allow incoming connections: allow it.
+- **H** in the lobby shows help.
+
+**During the night**
+
+- If a phone drops out, the night goes on. It comes back by itself, or when you scan again.
+- The group chat, the police film, the ending and the recap are one big picture. All sound comes from the computer.
+- Not mixed with online players for now.
