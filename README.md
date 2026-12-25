@@ -107,14 +107,14 @@ Nobody tells you about this one. Watch for the signs: the head starts to bounce 
 - **Up:** several tasks open at once, doing tasks yourself, texting, lost fights
 - **Down:** time, a cigarette, being drunk
 
-### Aura: hidden
+### Aura, radiant or stinky: hidden
 
-![Neutral, light gold, full gold, whiff, flies, skulls](docs/readme/meter_aura.gif)
+![Aura from neutral to radiant (light gold, full gold) and to stinky (whiff, flies, skulls)](docs/readme/meter_aura.gif)
 
-Good aura glows gold around your hands, the better the brighter. Bad aura **stinks**: first a whiff, then flies, then little skulls.
+Good aura makes you **radiant**: your hands glow gold, the better the brighter. Bad aura makes you **stinky**: first a whiff, then flies, then little skulls.
 
-- **Up:** winning, combos, close calls, smoking inside, doing tasks fast
-- **Down:** losing, bad talks, letting kids in, stress
+- **More radiant:** winning, combos, close calls, smoking inside, doing tasks fast
+- **More stinky:** losing, bad talks, letting kids in, stress
 
 ### In the game
 
@@ -130,19 +130,19 @@ Good aura glows gold around your hands, the better the brighter. Bad aura **stin
 **Stress** makes your hands worse: green zones shrink (to 60% at worst), your hands react up to 0.09 seconds late, and you get less time to answer. Drunkenness cancels half a point of stress per point of drunk.
 
 <details>
-<summary>What aura really does (spoilers)</summary>
+<summary>What being radiant or stinky really does (spoilers)</summary>
 
-Aura runs from -100 to 100 and slowly drifts back to 0.
+Aura runs from -100 (as stinky as it gets) to 100 (fully radiant) and slowly drifts back to 0.
 
 ![Aura multiplier chart](docs/readme/chart_aura.svg)
 
-- At 40 and above you are officially cool: most guests no longer start fights with you, and the police forgive one wrong answer.
+- **Radiant**, at 40 and above, you are officially cool: most guests no longer start fights with you, and the police forgive one wrong answer.
 - From 40 to 100, deadlines stretch up to 1.75x.
-- Below 0 you have less time to answer and fights get likelier (up to 1.5x).
+- **Stinky**, below 0, you have less time to answer and fights get likelier (up to 1.5x).
 - Every point of stress you gain costs half a point of aura.
 - The "+10000 AURA" pop-ups are complete nonsense on purpose. They only get bigger when the real change is bigger.
 
-| Gains | | Losses | |
+| More radiant | | More stinky | |
 |---|---|---|---|
 | Fight won | +25 | Fight lost | -18 |
 | Game won | +15 | Blackout | -15 |
@@ -233,7 +233,7 @@ The percentages assume all ten random tasks are possible and have waited equally
 
 </details>
 
-**Do it yourself or send somebody?** Doing it yourself, quickly, earns aura but adds stress. Texting a flatmate costs a little stress, and an open task counts only 40% while somebody is on it.
+**Do it yourself or send somebody?** Doing it yourself, quickly, makes you more radiant but adds stress. Texting a flatmate costs a little stress, and an open task counts only 40% while somebody is on it.
 
 | | |
 |---|---|
@@ -331,7 +331,7 @@ Below 25 danger nobody starts a fight. From there the chance climbs in a straigh
 
 ![Fight chance over danger](docs/readme/chart_fight.svg)
 
-With 40 aura or more, only the most aggressive guests still try it.
+If you are radiant (40 aura or more), only the most aggressive guests still try it.
 
 ![Opponent mix over danger](docs/readme/chart_foes.svg)
 
@@ -343,7 +343,7 @@ The Champion never shows up below 70 danger. At 100 he is nearly one in three. V
 
 ![Lighting a cigarette](docs/readme/smoking.gif)
 
-A cigarette takes stress away. Smoking **inside** also gives aura, but every lit cigarette indoors, yours included, slowly drains fun. Tell indoor smokers to take it outside (most will be embarrassed, some will not).
+A cigarette takes stress away. Smoking **inside** also makes you more radiant, but every lit cigarette indoors, yours included, slowly drains fun. Tell indoor smokers to take it outside (most will be embarrassed, some will not).
 
 ---
 
@@ -394,14 +394,14 @@ Stop reading here if you want to find them yourself.
 
 ![The police arrive](docs/readme/police.png)
 
-Danger at 100. A patrol car pulls up, the head meter blows its lid off, and two officers walk up to you. First visit: **2 of 3** answers right. Every later visit: **all 3**. 40+ aura forgives one. Get it wrong and you watch yourself being driven away.
+Danger at 100. A patrol car pulls up, the head meter blows its lid off, and two officers walk up to you. First visit: **2 of 3** answers right. Every later visit: **all 3**. Being radiant (40+ aura) forgives one. Get it wrong and you watch yourself being driven away.
 
 </details>
 
 <details>
 <summary><b>The ambulance</b></summary>
 
-A guest too drunk lies down. The first one can happen after 2 to 4 minutes, then every 4 to 6 minutes. Leave them for 100 seconds (longer with good aura) and paramedics carry them out: +35 danger, less fun. You get a warning 25 seconds before. **The second visit of a night ends it.**
+A guest too drunk lies down. The first one can happen after 2 to 4 minutes, then every 4 to 6 minutes. Leave them for 100 seconds (longer if you are radiant) and paramedics carry them out: +35 danger, less fun. You get a warning 25 seconds before. **The second visit of a night ends it.**
 
 </details>
 
@@ -505,7 +505,7 @@ Two spots glow on the DJ room's dance floor. One of you steps up and presses use
 | ![Dance duet, lanes: arrows meet in the middle](docs/readme/dance_lanes.gif) | ![Dance duet, wall: strike the pose in the hole](docs/readme/dance_wall.gif) |
 | **Lanes:** your arrows come from one side, your partner's from the other. Hit them in the ring | **The wall:** walls of light fly at you. Strike the pose in the hole before they arrive |
 
-Twenty seconds, 23 moves, four directions. **A move only counts if you BOTH hit it.** Each one you hit together is aura for both. After eight misses the dance is over.
+Twenty seconds, 23 moves, four directions. **A move only counts if you BOTH hit it.** Each one you hit together makes you both more radiant. After eight misses the dance is over.
 
 #### The duo bar shift
 
