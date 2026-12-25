@@ -557,15 +557,58 @@ Two players on one computer, side by side. Everybody plays with their own phone 
 1. Pick **PLAY**, **TOGETHER**, **ONE SCREEN**.
 2. No app: scan the QR code in the lobby with the phone's camera. A web page served by the game opens. Hold the phone sideways.
 3. On the phone, pick name and look and press **ready**. Your character turns up at the front door. Once both of you are ready, the door opens and you can see the party inside.
-4. Player 1 picks the difficulty and starts.
+4. Player 1 picks the difficulty, or the [quick lobby](#quick-lobby), and starts.
 
 ![The lobby: both players at the open front door, the QR code on the doorbell panel](docs/readme/lobby.png)
 
 ### The phone changes with the game
 
-![Six controllers: walking, dancing, fighting, throwing, talking, judging a card](docs/readme/controllers.png)
+![Six controllers: the house, phone and pockets, a fight, dancing, throwing, talking](docs/readme/controllers.png)
 
-Walk and look around, dance on a cross of arrows, punch and dodge, drag to aim and let go to throw, answer with big buttons, or swipe a card. The right controls appear by themselves.
+The controls are gestures on two halves, so you can keep your eyes on the party.
+
+| In the house | |
+|---|---|
+| Left half: drag | Walk. All the way out: run |
+| Right half: drag, starting in the lower part | Look around |
+| Right half: tap anywhere | Use. With a drink or a cigarette in your hand: drink or smoke, or give it to whoever wants it |
+| Right half: hold still | For things that need holding, like scrubbing the puke |
+| Upper right: swipe up | Phone |
+| Upper right: swipe down | What you hold goes into your pocket, or down if it is full. Empty hands: open the pockets |
+
+You hold one thing at a time: a drink, a cigarette or the key.
+
+| Phone and pockets open | |
+|---|---|
+| Left half: the two big arrows | Up and down, hold to keep going |
+| Right half: tap | Choose |
+| Right half: swipe left | Back |
+| Upper right: swipe down | Put away |
+
+| In a fight | |
+|---|---|
+| Tap left / right | Body punch with that hand |
+| Swipe up left / right | Head punch with that hand |
+| Swipe to a side | Dodge |
+| Swipe down and stay | Block |
+| Both thumbs at once | Star punch |
+
+Dancing, throwing, talking and the shot cards have their own big buttons. The right controls appear by themselves.
+
+### The WG board
+
+![Three pages of the WG board: walking, opening the phone, head punch](docs/readme/wg_board.png)
+
+Forgot a gesture? Tap the **WG board** in the hallway. It shows every gesture on six pages, in your half only, while your friend plays on. Swipe to turn the page, swipe down to leave.
+
+### Quick lobby
+
+Player 1 can pick **QUICK LOBBY** instead of a difficulty: the empty house, to try everything out. Nothing burns, nobody calls the police, and there is no clock.
+
+- Receivers, crates, toilets, empties, the dance floor and the drinking games can be used at any time.
+- One of you taps the bar and guests come for a solo shift. If the other one taps it too, it becomes a duo shift.
+- **FLATTASTIC** on player 1's phone sends in trouble: a drunk, somebody who wants a fight, a brawl, puke, a burning receiver and more. **Everybody home** clears the house again.
+- Player 1 taps the shot table to start the real night for both of you.
 
 **Network**
 
