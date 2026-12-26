@@ -20,7 +20,7 @@ You start at the shot table with a queue of guests in front of you. After that t
 
 | | |
 |---|---|
-| ![The DJs in the attic](docs/readme/attic.png) | ![The phone with the house chat](docs/readme/phone.png) |
+| ![The DJs in the attic](docs/readme/attic.png) | ![The phone with the house chat](docs/readme/phone_chat.png) |
 | The attic: home of the DJs | The phone: what needs doing, and who does it |
 
 ### Three difficulties
@@ -462,8 +462,8 @@ All keys below except Esc and the mouse can be changed in Settings.
 | Space | Jump / action (star uppercut in fights) |
 | Tab | Phone |
 | E | Pockets |
-| C | Drink (or puff, if you hold only a cigarette) |
-| V | Smoke |
+| C | Drink (or puff, if you hold only a cigarette). Hold: until it is finished |
+| V | Smoke. Hold: until it is finished |
 | P | Put down |
 | Esc | Pause / give up |
 
@@ -563,7 +563,7 @@ Two players on one computer, side by side. Everybody plays with their own phone 
 
 ### The phone changes with the game
 
-![Six controllers: the house, phone and pockets, a fight, dancing, throwing, talking](docs/readme/controllers.png)
+![Six controllers: the house, phone and pockets, a fight, dancing, throwing, talking](docs/readme/phone_gestures.png)
 
 The controls are gestures on two halves, so you can keep your eyes on the party.
 
@@ -571,8 +571,8 @@ The controls are gestures on two halves, so you can keep your eyes on the party.
 |---|---|
 | Left half: drag | Walk. All the way out: run |
 | Right half: drag, starting in the lower part | Look around |
-| Right half: tap anywhere | Use. With a drink or a cigarette in your hand: drink or smoke, or give it to whoever wants it |
-| Right half: hold still | For things that need holding, like scrubbing the puke |
+| Right half: tap anywhere | Use. With a drink or a cigarette in your hand: one sip or puff, or give it to whoever wants it |
+| Right half: hold still | Keep drinking or smoking until it is finished or you let go. Also for things that need holding, like scrubbing the puke |
 | Upper right: swipe up | Phone |
 | Upper right: swipe down | What you hold goes into your pocket, or down if it is full. Empty hands: open the pockets |
 

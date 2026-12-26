@@ -12,7 +12,7 @@ png house_a house
 png attic_b attic
 png hud_attic hud
 png hud_bad hud_bad
-png phone phone
+png phone phone_chat
 png talk_a talk
 png door_card shot_table
 png kid_card kid_card
