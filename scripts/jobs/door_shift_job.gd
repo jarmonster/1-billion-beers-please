@@ -9,6 +9,9 @@
 # The game opens with this shift (scripts/intro/loader.gd): prepare_opening() puts OPENING guests in a line at the table,
 # open_night() starts it. A flatmate can take it over (helper_tasks) and judges most of them right; now and then an underage one gets past them (never in
 # the tutorial).
+# Co-op (host only): up to two "lanes" at the table, each a player with their own line, card and shots. A night opens with two
+# lines for two players (3rd / 4th: bar, duo_bar_job.open_for). Later shifts: the clicker alone, a second one may join and
+# takes every other waiting guest. Who passes out, gives up or leaves hands their line to the other, else everybody walks in.
 extends Node
 
 const Sfx = preload("res://scripts/sfx.gd")
@@ -30,6 +33,9 @@ const HELPER_RIGHT := 0.8
 const HELPER_KID_RIGHT := 0.75                 # a flatmate turns an underage guest away this often
 const SECOND_KID_P := 0.25                     # chance of a second underage guest in a line of four or more
 const KID_HEAD := 1.04                         # as kids_job.gd: a teenager's head is slightly bigger
+const SIDE := 0.75                              # co-op: the second line stands this far beside the first
+const SELF := "res://scripts/jobs/door_shift_job.gd"
+const PARTY_FUN := {4: 0.1, 5: 0.2}            # who comes to party is worth more fun (minutes, on top of party.gd "door_good_in")
 const BAD := 4                                 # aggressive meter from here on = troublemaker
 const EAGER := {4: 1.5, 5: 2.0}                # how badly a turned-away troublemaker wants a fight (party.fight_wanted)
 const SWEAR := ["Screw you and your shots.", "Your party is crap anyway.", "Up yours, doorman.",
@@ -42,12 +48,16 @@ static var _kid_bag: Array = []     # underage apart: they count for neither kin
 
 var random := true
 var jobs: Node
-var running := false          # the player is working the shot table
-var _out := false        # passed out during the shift
+var running := false          # somebody is working the shot table
+var _lanes: Array[Dictionary] = []   # {"p", "id", "k", "line", "off", "i", "on", "out", "started", "split"}
+var _total := 0               # guests of the running shift, both lines
+var _finished := false        # one lane has judged its line to the end
+var _join_spot: Node3D
 var stats := {}               # {"judged", "right", "unchecked"} of the last shift
 var _marker: Node3D
 var _spot := {}               # {"table", "player", "guest", "post", "centre", "size"} derived from the furniture
 var _line: Array[Dictionary] = []   # {"profile", "t", "h" (null: not spawned yet)} of the coming shift, in order
+var _line_b: Array[Dictionary] = []   # ... the second line (co-op)
 var _left := 0.0             # s of patience of the line
 var _fidget := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -66,7 +76,7 @@ func start(_id: String) -> void:
 	_offer()
 	if _line.is_empty() and _crowd() != null and _nav_ready():
 		_queue_up(COUNT)
-		_move_line(0)
+		_move_line(_line, Vector3.ZERO, 0)
 
 # ---------- the table ----------
 
@@ -115,7 +125,7 @@ func _walkable(p: Vector3) -> bool:
 
 # Room for the player's capsule at p.
 func _clear(p: Vector3) -> bool:
-	var pl := _player() as CollisionObject3D
+	var pl := (Net.local() if Net.local() != null else _player()) as CollisionObject3D
 	if pl == null:
 		return true
 	var shape := CapsuleShape3D.new()
@@ -190,17 +200,49 @@ func _offer() -> void:
 	get_tree().current_scene.add_child(_marker)
 	_marker.global_position = s.centre
 	_marker.global_rotation.y = t.global_rotation.y
+	_sign(_marker, "SHOT SHIFT")
+	Hotspot.make(_marker, Vector3(size.x + 0.1, 0.8, size.y + 0.1), Vector3(0, 1.18, 0), begin_shift, "Start the shot shift")
+	jobs.set_step("door_shift", _waiting_step(), s.centre)
+
+# The quick lobby: the table starts the real night (scripts/local/quick.gd).
+func _offer_night() -> void:
+	var s := _spots()
+	if s.is_empty():
+		return
+	var size: Vector2 = s.size
+	_marker = Node3D.new()
+	get_tree().current_scene.add_child(_marker)
+	_marker.global_position = s.centre
+	_marker.global_rotation.y = (s.table as Node3D).global_rotation.y
+	_sign(_marker, "START THE NIGHT")
+	Hotspot.make(_marker, Vector3(size.x + 0.1, 0.8, size.y + 0.1), Vector3(0, 1.18, 0), _ask_night, "Start the night")
+
+func _ask_night() -> void:
+	var quick := get_tree().get_first_node_in_group("quick")
+	if quick == null or jobs.busy:
+		return
+	if Net.is_local(Net.who()):
+		quick.ask()
+	else:
+		Net.flash(Net.who(), "%s starts the night" % Net.name_of(Net.local()), 2.5)
+
+func _sign(at: Node3D, text: String) -> void:
+	at.add_child(net_make({"text": text}))
+	if Net.going:   # the friends' copy of the sign
+		var n := Node3D.new()
+		at.add_child(n)
+		Net.mirror.add(n, SELF, {"text": text})
+
+static func net_make(data: Dictionary) -> Node3D:
 	var l := Label3D.new()
-	l.text = "SHOT SHIFT"
+	l.text = str(data.text)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.pixel_size = 0.006
 	l.font_size = 32
 	l.outline_size = 8
 	l.modulate = Color(1.0, 0.85, 0.3)
 	l.position.y = 2.15
-	_marker.add_child(l)
-	Hotspot.make(_marker, Vector3(size.x + 0.1, 0.8, size.y + 0.1), Vector3(0, 1.18, 0), begin_shift, "Start the shot shift")
-	jobs.set_step("door_shift", _waiting_step(), s.centre)
+	return l
 
 func _waiting_step() -> String:
 	if Settings.practice:
@@ -208,6 +250,26 @@ func _waiting_step() -> String:
 	var p := _party()
 	var secs := ceili(_left * (p.patience() if p != null else 1.0) / 5.0) * 5
 	return "Guests want in: shot table (%d s more waiting)" % secs
+
+# Co-op: one is at the table and guests are still waiting: the second may click.
+func _join_marker() -> void:
+	var open := Net.running and not Settings.practice and _lanes.size() == 1 and bool(_lanes[0].started) \
+		and (_lanes[0].line as Array).size() - int(_lanes[0].i) > 1 and not _spots().is_empty()
+	if not open:
+		if is_instance_valid(_join_spot):
+			_join_spot.queue_free()
+		_join_spot = null
+		return
+	if is_instance_valid(_join_spot):
+		return
+	var s := _spots()
+	var size: Vector2 = s.size
+	_join_spot = Node3D.new()
+	get_tree().current_scene.add_child(_join_spot)
+	_join_spot.global_position = s.centre
+	_join_spot.global_rotation.y = (s.table as Node3D).global_rotation.y
+	_sign(_join_spot, "SECOND LINE FREE")
+	Hotspot.make(_join_spot, Vector3(size.x + 0.1, 0.8, size.y + 0.1), Vector3(0, 1.18, 0), begin_shift, "Join the shot table")
 
 func _remove_marker() -> void:
 	if is_instance_valid(_marker):
@@ -239,7 +301,7 @@ func _ending() -> bool:
 
 # The guests of one shift, at least one to kick out and one to let in. The two bags are taken from in proportion,
 # so that they run out together and everybody has been at the door before the first one comes again.
-func _draw_profiles(count := COUNT) -> Array:
+func _draw_profiles(count := COUNT, taken: Array = []) -> Array:
 	if Settings.practice:   # the lesson: one of each kind, then an underage one
 		count = Vector2i(2, 2)
 	var all := Check.load_profiles().filter(func(p: Dictionary) -> bool: return not _is_kid(p))
@@ -270,7 +332,7 @@ func _draw_profiles(count := COUNT) -> Array:
 	for i in n:
 		var bad := i < k
 		if _bag[bad].is_empty():
-			_refill(all, bad, names)
+			_refill(all, bad, names + taken)
 		names.append(_bag[bad].pop_back())
 	var out: Array = all.filter(func(p: Dictionary) -> bool: return p.name in names)
 	out.shuffle()
@@ -320,25 +382,25 @@ func _refill(all: Array, bad: bool, here: Array) -> void:
 func _is_bad(p: Dictionary) -> bool:
 	return int(p.meters.aggressive) >= BAD
 
-# Draws the guests of the next shift and, with a crowd to walk in, spawns them at the street.
-func _queue_up(count: Vector2i) -> void:
-	_line.clear()
+# Draws the guests of the next shift and, with a crowd to walk in, spawns them at the street. `into` / `beside`: co-op's
+# second line, nobody from the first one.
+func _queue_up(count: Vector2i, into := _line, beside: Array = []) -> void:
+	into.clear()
 	var street := _crowd() != null and _nav_ready()
-	for profile: Dictionary in _draw_profiles(count):
+	for profile: Dictionary in _draw_profiles(count, beside.map(func(g: Dictionary) -> String: return g.profile.name)):
 		var t := _template(profile)
-		_line.append({"profile": profile, "t": t, "h": _spawn(profile, t) if street else null})
+		into.append({"profile": profile, "t": t, "h": _spawn(profile, t) if street else null})
 
-# Everybody from _line[from] on walks in unjudged: troublemakers are booked, the others are no credit to anybody.
-func _all_in(from: int) -> void:
-	for i in range(from, _line.size()):
-		var g: Dictionary = _line[i]
+# Everybody in `list` walks in unjudged: troublemakers are booked, the others are no credit to anybody.
+func _all_in(list: Array, p: Node = null) -> void:
+	for g: Dictionary in list:
 		var h: Node3D = g.h if is_instance_valid(g.h) else _spawn(g.profile, g.t)
 		if _is_kid(g.profile):
-			_book_kid(true)
+			_book_kid(true, p)
 		elif _is_bad(g.profile):
-			_book(true, true)
+			_book(true, true, p, g.profile)
 		_come_in(h)
-	_line.clear()
+	list.clear()
 
 # The look: for an underage guest Templates.kid, of the card's gender (its "girl"; "female" is false for all of them).
 func _template(p: Dictionary) -> Dictionary:
@@ -398,9 +460,44 @@ func _send_away(h: Node3D) -> void:
 	elif b.has_method("go_home"):
 		b.go_home()
 
-# Waits until the guest stands at the other end of the table. False: the party is ending or the guest is gone.
-func _arrive(h: Node3D) -> bool:
+# ---------- lanes ----------
+
+# The player of the lane is still there (a friend may have left).
+func _here(l: Dictionary) -> bool:
+	return is_instance_valid(l.p) and (not Net.running or Net.roster.has(int(l.id)))
+
+func _quit(l: Dictionary) -> bool:
+	return bool(l.out) or not _here(l)
+
+func _lane_of(p: Node) -> Dictionary:
+	for l: Dictionary in _lanes:
+		if int(l.id) == Net.id_of(p):
+			return l
+	return {}
+
+# Beside the first line: the side with room.
+func _side() -> Vector3:
 	var s := _spots()
+	if s.is_empty():
+		return Vector3.ZERO
+	var side: Vector3 = (s.axis as Vector3).cross(Vector3.UP) * SIDE
+	for o: Vector3 in [-side, side]:
+		if _walkable((s.guest as Vector3) + o) and _clear((s.player as Vector3) + o):
+			return o
+	return -side
+
+func _spots_of(l: Dictionary) -> Dictionary:
+	var s := _spots()
+	if s.is_empty() or l.off == Vector3.ZERO:
+		return s
+	var out := s.duplicate()
+	out.player += l.off
+	out.guest += l.off
+	return out
+
+# Waits until the guest stands at the other end of the table. False: the party is ending or the guest is gone.
+func _arrive(l: Dictionary, h: Node3D) -> bool:
+	var s := _spots_of(l)
 	if s.is_empty():
 		return is_instance_valid(h)
 	var at: Vector3 = s.guest
@@ -415,7 +512,7 @@ func _arrive(h: Node3D) -> bool:
 		state.there = true
 	var t := 0.0
 	while t < 1.0 or not state.there:
-		if _ending() or _out or not is_instance_valid(h):
+		if _ending() or not l.on or _quit(l) or not is_instance_valid(h):
 			return false
 		if t > WALK_T:
 			break
@@ -428,44 +525,59 @@ func _arrive(h: Node3D) -> bool:
 	return true
 
 # The player is free for the table (no other minigame, talk or police).
-func _free() -> bool:
-	var party := _party()
-	var p := _player()
-	return not jobs.busy and (party == null or party.hands_free()) and (p == null or (not p.frozen and p.get("_sitting") != true))
+func _free(l: Dictionary) -> bool:
+	if not _here(l):
+		return false
+	var p: Node3D = l.p
+	return Net.as_player(p, func() -> bool:
+		var party := _party()
+		return not jobs.busy and (party == null or party.hands_free()) and not p.frozen and p.get("_sitting") != true)
 
 # ---------- the opening ----------
 
-# Place k of the line: k * LINE metres from the guest's spot along the way to the street.
-func _line_place(k: int) -> Vector3:
+# Place k of the line: k * LINE metres from the guest's spot along the way to the street; `off`: the second line, beside it.
+func _line_place(k: int, off := Vector3.ZERO) -> Vector3:
 	var s := _spots()
 	var crowd := _crowd()
 	var at: Vector3 = s.guest
 	var left := k * LINE
 	var path := NavigationServer3D.map_get_path(crowd.get_world_3d().navigation_map, crowd.closest(at), crowd.closest(STREET), true)
+	var dir: Vector3 = s.axis
 	for p: Vector3 in path:
 		var d := at.distance_to(p)
+		if d > 0.05:
+			dir = Vector3(p.x - at.x, 0, p.z - at.z).normalized()
 		if d >= left:
-			return at.move_toward(p, left)
+			at = at.move_toward(p, left)
+			break
 		left -= d
 		at = p
-	return at
+	if off == Vector3.ZERO:
+		return at
+	if k == 0:
+		return (s.guest as Vector3) + off
+	var q := at + dir.cross(Vector3.UP) * SIDE * signf(off.dot((s.axis as Vector3).cross(Vector3.UP)))
+	return q if _walkable(q) else crowd.closest(q)
 
 # Puts the first guests of the night in line. Needs the crowd (ready_nav). False: no shot table.
 func prepare_opening() -> bool:
 	if _spots().is_empty() or not can_start("door_shift"):
 		return false
 	_queue_up(OPENING)
-	_move_line(0, true)
+	_move_line(_line, Vector3.ZERO, 0, true)
+	if Net.running and Net.count() >= 2:
+		_queue_up(OPENING, _line_b, _line)
+		_move_line(_line_b, _side(), 0, true)
 	return true
 
-# Everybody from _line[from] on to their place: _line[from] at the table.
-func _move_line(from: int, now := false) -> void:
-	for k in range(from, _line.size()):
-		if not is_instance_valid(_line[k].h):
+# line[from] at the table, everybody behind them in place; only those from `first` on get new orders.
+func _move_line(line: Array, off: Vector3, from: int, now := false, first := -1) -> void:
+	for k in range(maxi(from, first), line.size()):
+		if not is_instance_valid(line[k].h):
 			continue
-		var h: Node3D = _line[k].h
-		var at := _line_place(k - from)
-		var face: Vector3 = _line_place(k - from - 1) if k > from else (_spots().player as Vector3)
+		var h: Node3D = line[k].h
+		var at := _line_place(k - from, off)
+		var face: Vector3 = _line_place(k - from - 1, off) if k > from else (_spots().player as Vector3) + off
 		if now:
 			h.global_position = at + Vector3(0, 0.05, 0)
 			if h.has_method("face"):
@@ -475,47 +587,89 @@ func _move_line(from: int, now := false) -> void:
 			b.walk_to(at, Callable(), face)
 
 func open_night() -> void:
-	if jobs.start("door_shift"):
+	for a: String in OS.get_cmdline_user_args():   # tests: `--open=house` nothing to do yet, `--open=duo_bar` both at the bar, `--open=<job>`
+		if a.begins_with("--open="):
+			var id := a.get_slice("=", 1)
+			if id == "duo_bar":
+				jobs.modules[id].open_for(Net.players())
+			elif id != "house":
+				jobs.start(id)
+			return
+	if not jobs.start("door_shift"):
+		return
+	var all := Net.players()
+	if not Net.running or all.size() < 2:
 		begin_shift()
+		return
+	_new_shift()
+	_enter(all[0], 0)
+	_enter(all[1], 1)
+	Net.flash(all[0], "Shot table, right line. %s takes the left one." % Net.name_of(all[1]), 7.0)
+	Net.flash(all[1], "Shot table, left line. %s takes the right one." % Net.name_of(all[0]), 7.0)
+	var rest := all.slice(2)
+	var bar: Node = jobs.modules.get("duo_bar")
+	if not rest.is_empty() and bar != null and bar.has_method("open_for") and bar.open_for(rest):
+		for p: Node in rest:
+			Net.flash(p, "The others are on the door. You work the bar alone." if rest.size() == 1 else "The others are on the door. You two work the bar.", 7.0)
 
 # ---------- the shift ----------
 
 # Fixes the player to the spot (and puts them back there after a fight).
-func _pin() -> void:
-	jobs.locked = true
-	var p := _player()
-	var s := _spots()
-	if p == null or s.is_empty():
+func _pin(l: Dictionary, yaw := INF) -> void:
+	var s := _spots_of(l)
+	if not _here(l) or s.is_empty():
 		return
-	var at: Vector3 = s.player
-	p.global_position = at + Vector3(0, 0.02, 0)
-	p.set("velocity", Vector3.ZERO)
+	var p: Node3D = l.p
+	Net.as_player(p, func() -> void: jobs.locked = true)
+	var at: Vector3 = (s.player as Vector3) + Vector3(0, 0.02, 0)
+	if Net.is_local(p):
+		p.global_position = at
+		p.set("velocity", Vector3.ZERO)
+	else:
+		p.teleport(at, yaw)
 	p.set("pinned", true)
 
-# The one way out: always unlocks.
-func _release() -> void:
-	if not running:
+# The one way out: always unlocks. No lane: all of them (tutorial/coach.gd).
+func _release(l: Dictionary = {}) -> void:
+	if l.is_empty():
+		for each: Dictionary in _lanes.duplicate():
+			_release(each)
 		return
-	running = false
-	jobs.locked = false
-	var p := _player()
-	if p != null:
+	if not l.on:
+		return
+	l.on = false
+	_lanes.erase(l)
+	running = not _lanes.is_empty()
+	if _here(l):
+		var p: Node3D = l.p
+		Net.as_player(p, func() -> void: jobs.locked = false)
 		p.set("pinned", false)
 
 func _process(dt: float) -> void:
 	if running:
 		if _ending():
 			_release()
+			_join_marker()
+		return
+	if Settings.quick:
+		if not is_instance_valid(_marker) and _nav_ready():
+			_offer_night()
 		return
 	var party := _party()
-	if Settings.practice or not jobs.active.has("door_shift") or jobs.claimed.has("door_shift") or jobs.busy or jobs.locked \
-			or (party != null and party.stage != ""):
+	if Settings.practice or not jobs.active.has("door_shift") or jobs.claimed.has("door_shift"):
+		return
+	# the line's patience stands while nobody could come
+	if Net.running:
+		if party != null and party.free_players().is_empty():
+			return
+	elif jobs.busy or jobs.locked or (party != null and party.stage != ""):
 		return
 	_left -= dt / (party.patience() if party != null else 1.0)
 	if _left <= 0.0:
 		_remove_marker()
-		_all_in(0)
-		_flash("Too slow: everybody just walked in", 6.0)
+		_all_in(_line)
+		_all_in(_line_b)
+		Net.flash(null, "Too slow: everybody just walked in", 6.0)
 		jobs.complete("door_shift", false)
 		return
 	var step := _waiting_step()
@@ -532,151 +686,266 @@ func _process(dt: float) -> void:
 			elif h.has_method("shrug"):
 				h.shrug()
 
-func _look_guest(off := 0.0) -> void:
-	var p := _player()
-	var s := _spots()
-	if p == null or s.is_empty() or not p.has_method("look_at_point"):
+func _look_guest(l: Dictionary, off := 0.0) -> void:
+	var s := _spots_of(l)
+	if not _here(l) or s.is_empty() or not l.p.has_method("look_at_point"):
 		return
+	var p: Node3D = l.p
 	var eye: Vector3 = p.global_position + Vector3(0, 1.6, 0)
 	var to: Vector3 = (s.guest as Vector3) + Vector3(0, 1.4, 0) - eye
 	p.look_at_point(eye + to.rotated(Vector3.UP, off))
 
+# A click on the table (or the opening, solo).
 func begin_shift() -> void:
-	if running or not jobs.active.has("door_shift") or jobs.claimed.has("door_shift") or _spots().is_empty():
+	if not jobs.active.has("door_shift") or jobs.claimed.has("door_shift") or _spots().is_empty():
 		return
-	var p := _player()
-	if p != null and p.get("_mode") == "two":
-		_flash("Put that down first", 2.5)
+	if running:
+		if Net.running:
+			_join(_player())
 		return
-	running = true
-	_out = false
-	_remove_marker()
-	var where: Vector3 = _spots().centre
-	# a police visit or a talk that is already going on: finish that first, then you are tied to the table
-	if not _free():
-		jobs.set_step("door_shift", "Finish this first, then the shot table", where)
-		while running and not _free():
-			await _wait(0.3)
-	if running and not _ending():
-		await _run_shift(where)
-	_release()
+	_new_shift()
+	_enter(_player(), 0)
 
-func _run_shift(where: Vector3) -> void:
-	var inv: Node = jobs.get_node_or_null("inventory")
-	if inv != null and inv.has_method("close"):
-		inv.close()
-	_pin()
-	_look_guest()
-	if _line.is_empty():
-		_queue_up(COUNT)
+func _new_shift() -> void:
 	stats = {"judged": 0, "right": 0, "unchecked": 0}
-	var total := _line.size()
-	for i in total:
-		var profile: Dictionary = _line[i].profile
-		var t: Dictionary = _line[i].t
-		if _line[i].h == null:
-			_line[i].h = _spawn(profile, t)
-		_move_line(i)
-		var step := "Shot table: guest %d of %d" % [i + 1, total]
-		if Settings.practice and _is_kid(profile):
+	_total = 0
+	_finished = false
+
+# Takes lane k (0: the first line, 1: the second beside it). `split`: their guests are counted already.
+func _enter(p: Node3D, k: int, split := false) -> void:
+	if p != null and p.get("_mode") == "two":
+		Net.flash(p, "Put that down first", 2.5)
+		return
+	var line := _line if k == 0 else _line_b
+	var l := {"p": p, "id": Net.id_of(p), "k": k, "line": line, "off": Vector3.ZERO if k == 0 else _side(), "i": 0,
+		"on": true, "out": false, "started": false, "split": split}
+	if not split:
+		_total += line.size()
+	_lanes.append(l)
+	running = true
+	_remove_marker()
+	if _lanes.size() == 2:
+		_let_through(_line, _line_b)
+	_work(l)
+	_join_marker()
+
+# The guests of the two lines walk through each other: side by side at the table they would block one another's way.
+func _let_through(a: Array, b: Array) -> void:
+	for x: Dictionary in a:
+		for y: Dictionary in b:
+			if is_instance_valid(x.h) and is_instance_valid(y.h):
+				x.h.add_collision_exception_with(y.h)
+				y.h.add_collision_exception_with(x.h)
+
+# The second player: every other guest who is still waiting.
+func _join(p: Node3D) -> void:
+	if _lanes.size() != 1 or not _lane_of(p).is_empty() or p == null:
+		return
+	var other: Dictionary = _lanes[0]
+	var theirs: Array = other.line
+	if not other.started or theirs.size() - int(other.i) < 2:
+		return
+	if p.get("_mode") == "two" or not Net.as_player(p, func() -> bool: return not jobs.busy and not jobs.locked):
+		Net.flash(p, "Put that down first", 2.5)
+		return
+	var k := 1 - int(other.k)
+	var mine := _line if k == 0 else _line_b
+	var keep: Array = theirs.slice(0, int(other.i) + 1)
+	var rest: Array = theirs.slice(int(other.i) + 1)
+	mine.clear()
+	for j in rest.size():
+		if j % 2 == 0:
+			mine.append(rest[j])
+		else:
+			keep.append(rest[j])
+	theirs.assign(keep)
+	_move_line(theirs, other.off, other.i, false, int(other.i) + 1)
+	_enter(p, k, true)
+	_join_marker()
+	Net.flash(other.p if _here(other) else null, "%s takes a second line" % Net.name_of(p), 4.0)
+
+# One player at the table until their line is through.
+func _work(l: Dictionary) -> void:
+	var s := _spots()
+	var where: Vector3 = s.centre
+	# a police visit or a talk that is already going on: finish that first, then you are tied to the table
+	if not _free(l):
+		jobs.set_step("door_shift", "Finish this first, then the shot table", where)
+		while l.on and not _quit(l) and not _free(l):
+			await _wait(0.3)
+	if not l.on or _ending():
+		_release(l)
+		return
+	if _quit(l):
+		_end_lane(l, true)
+		return
+	var p: Node3D = l.p
+	if Net.is_local(p):
+		var inv: Node = jobs.get_node_or_null("inventory")
+		if inv != null and inv.has_method("close"):
+			inv.close()
+	_pin(l)
+	_look_guest(l)
+	var line: Array = l.line
+	if line.is_empty() and not l.split:
+		_queue_up(COUNT)
+		_total += line.size()
+	l.started = true
+	while int(l.i) < line.size():
+		var i := int(l.i)
+		var g: Dictionary = line[i]
+		var profile: Dictionary = g.profile
+		var t: Dictionary = g.t
+		if g.h == null:
+			g.h = _spawn(profile, t)
+		_move_line(line, l.off, i)
+		var step := "Shot table: guest %d of %d" % [i + 1, line.size()]
+		if _lanes.size() > 1:
+			step = "Shot table: %d of %d judged" % [stats.judged, _total]
+		elif Settings.practice and _is_kid(profile):
 			step = Settings.fill("Shot table: under 18. Turn them away: {left}")
 		jobs.set_step("door_shift", step, where)
-		if not is_instance_valid(_line[i].h):
+		_join_marker()
+		if not is_instance_valid(g.h):
+			l.i = i + 1
 			continue   # that guest vanished
-		var h: Node3D = _line[i].h
-		var here: bool = await _arrive(h)
-		if not here and not _out:
-			if _ending() or not running:
-				return
+		var h: Node3D = g.h
+		var here: bool = await _arrive(l, h)
+		if not here and not _quit(l):
+			if _ending() or not l.on:
+				break
+			l.i = i + 1
 			continue
-		while running and not _out and not _free():
+		while l.on and not _quit(l) and not _free(l):
 			await _wait(0.3)
-		if not running or _ending():
+		if not l.on or _ending():
+			break
+		if not _quit(l):
+			_pin(l)
+		if _quit(l) or not await _judge(l, profile, t, h, i + 1, line.size()):
+			if not l.on or _ending():
+				break
+			_end_lane(l, true)   # given up
 			return
-		if not _out:
-			_pin()
-		if _out or not await _judge(profile, t, h, i + 1, total):
-			if not running or _ending():
-				return
-			_release()   # given up
-			_all_in(i)
-			_flash("You passed out: everybody just walks in" if _out else "You walked off: everybody just walks in", 6.0)
-			jobs.complete("door_shift", false)
-			return
-		if not running or _ending():
-			return
+		l.i = i + 1
+		if not l.on or _ending():
+			break
 		await _wait(0.8)
-	_line.clear()
-	_release()
-	_flash("Shot shift over: %d of %d judged right" % [stats.right, stats.judged], 7.0)
-	jobs.complete("door_shift", stats.judged * 2 >= total)
+	if not l.on or _ending() or int(l.i) < line.size():
+		_release(l)
+		return
+	_end_lane(l, false)
 
-# Blackout in the middle of the shift (party/drunk_fx.gd): it is over.
+# A lane is over. quit: given up, passed out or gone: the rest goes to the other line, or walks in.
+func _end_lane(l: Dictionary, quit: bool) -> void:
+	var rest: Array = (l.line as Array).slice(int(l.i)) if quit else []
+	var here := _here(l)
+	var p: Node = l.p if here else null
+	(l.line as Array).clear()
+	_release(l)
+	_finished = _finished or not quit
+	if running:
+		var other: Dictionary = _lanes[0]
+		if not rest.is_empty():
+			var theirs: Array = other.line
+			var first := theirs.size()
+			theirs.append_array(rest)
+			if other.started:
+				_move_line(theirs, other.off, other.i, false, maxi(first, int(other.i) + 1))
+			if _here(other):
+				Net.flash(other.p, "The other line is yours now", 5.0)
+		if here:
+			Net.flash(p, "Your line goes over to the other one" if quit else "Your line is done: walk off, or help at the table", 5.0)
+	else:
+		if quit:
+			_all_in(rest, p)
+			if here:
+				Net.flash(p, "You passed out: everybody just walks in" if l.out else "You walked off: everybody just walks in", 6.0)
+		else:
+			Net.flash(null, "Shot shift over: %d of %d judged right" % [stats.right, stats.judged], 7.0)
+		jobs.complete("door_shift", _finished and stats.judged * 2 >= _total)
+	_join_marker()
+
+# Blackout in the middle of the shift (party/drunk_fx.gd): that line is over.
 func pass_out() -> void:
-	_out = true
+	var l := _lane_of(_player())
+	if not l.is_empty():
+		l.out = true
 
 # Card, decision, outcome.
 # False: given up at the card (or the shift is over).
-func _judge(profile: Dictionary, t: Dictionary, h: Node3D, i: int, n: int) -> bool:
-	var p := _player()
+func _judge(l: Dictionary, profile: Dictionary, t: Dictionary, h: Node3D, i: int, n: int) -> bool:
+	var p: Node3D = l.p
 	var party := _party()
-	if p != null:
-		p.frozen = true
-		_look_guest(-0.5)   # a bit right of the guest: they stay visible left of the card
-	if h.has_method("face") and p != null:
+	p.frozen = true
+	_look_guest(l, -0.5)   # a bit right of the guest: they stay visible left of the card
+	if h.has_method("face"):
 		h.face(p.global_position)
 	await _wait(0.5)
-	var mg: Node = null
-	while mg == null:
-		if not running or _ending() or _out:
+	var r := {}
+	while r.is_empty():
+		if not l.on or _ending() or _quit(l):
 			return false
-		mg = jobs.play("door_check", {"profile": profile, "template": t, "index": i, "count": n, "locked": true})
+		var mg: Node = jobs.play("door_check", {"profile": profile, "template": t, "index": i, "count": n, "locked": true}, p)
 		if mg == null:
 			await _wait(0.3)
-	await mg.finished
-	var r: Dictionary = mg.result
-	if r.get("quit", false):
+			continue
+		await mg.finished
+		r = mg.result
+		if not _here(l):
+			return false
+		if r.is_empty():   # their computer could not open the card yet
+			await _wait(1.0)
+	var far := not Net.is_local(p)
+	if far:
+		p.frozen = false   # their computer has let go already: keep our copy in step
+	if r.get("quit", false) or (far and l.out):
 		return false
 	var aggr := int(profile.meters.aggressive)
 	var bad := aggr >= BAD
 	var kid := _is_kid(profile)
 	var let_in := int(r.choice) == 0
 	var wrong := let_in == (bad or kid)
+	var got := 0.0
 	stats.judged += 1
 	stats.right += int(not wrong)
 	if kid:        # their own sounds: the growl would talk over them
 		Sfx.play_any(self, "kid_yes" if let_in else "kid_reject")
-		_book_kid(let_in)
+		_book_kid(let_in, p)
 	else:
 		if wrong:
 			Sfx.growl(self)
-		_book(bad, let_in)
+		got = _book(bad, let_in, p, profile)
 	if not is_instance_valid(h):
 		return true
 	if kid:
 		if let_in:     # no shot: they slip past in a hurry
-			_flash("You just let someone underage in.", 3.5)
+			Net.flash(p, "You just let someone underage in.", 3.5)
 			_come_in(h)
 		else:
-			_flash("%s: \"Seriously? It's one number!\"" % profile.name, 3.5)
+			Net.flash(p, "%s: \"Seriously? It's one number!\"" % profile.name, 3.5)
 			if h.has_method("shrug"):
 				h.shrug()
 			await _wait(1.2)
 			_send_away(h)
 	elif let_in:
-		await _toast(h)
+		await _toast(l, h)
+		if got >= 0.5 and _here(l):
+			Net.flash(p, "%s is in! +%d fun" % [profile.name, roundi(got)], 2.5)
 		if not is_instance_valid(h):
 			return true
 		if h.has_method("laugh"):
 			h.laugh()
 		_come_in(h)
-	elif bad and party != null and party.has_method("fight_wanted") and party.fight_wanted(float(EAGER.get(aggr, 1.0)), aggr):
-		await _fight(h)
+	elif bad and party != null and party.has_method("fight_wanted") and _here(l) \
+			and Net.as_player(p, func() -> bool: return party.fight_wanted(float(EAGER.get(aggr, 1.0)), aggr)):
+		await _fight(l, h)
 	else:
 		if bad:
 			if h.has_method("threaten"):
 				h.threaten()
-			_flash("%s: \"%s\"" % [profile.name, SWEAR[_rng.randi() % SWEAR.size()]], 3.5)
+			if _here(l):
+				Net.flash(p, "%s: \"%s\"" % [profile.name, SWEAR[_rng.randi() % SWEAR.size()]], 3.5)
 		elif h.has_method("shrug"):
 			h.shrug()
 		await _wait(1.2)
@@ -684,37 +953,49 @@ func _judge(profile: Dictionary, t: Dictionary, h: Node3D, i: int, n: int) -> bo
 	return true
 
 # A shot together with somebody just let in.
-func _toast(h: Node3D) -> void:
-	var p := _player()
+func _toast(l: Dictionary, h: Node3D) -> void:
+	if not _here(l):
+		return
+	var p: Node3D = l.p
 	var party := _party()
-	if p != null:
-		p.frozen = true
-		_look_guest()
+	p.frozen = true
+	_look_guest(l)
 	if h.has_method("shot"):
 		h.shot()
-	if p != null and p.has_method("drink_shot"):
+	if p.has_method("drink_shot"):
 		p.drink_shot()
 	var snd: Node = party.get_node_or_null("sound") if party != null else null
 	if snd != null and snd.has_method("sfx"):
 		snd.sfx("clink", h.global_position + Vector3(0, 1.3, 0))
 	if party != null:
-		party.event("door_shot")
+		party.event("door_shot", p)
 	await _wait(1.6)
-	if p != null and not _out and not _ending():   # passed out: party/drunk_fx.gd has the player now
-		p.frozen = false
+	if _here(l) and not l.out and not _ending():   # passed out: party/drunk_fx.gd has the player now
+		l.p.frozen = false
 
-func _book_kid(let_in: bool) -> void:
+func _book_kid(let_in: bool, p: Node = null) -> void:
 	var party := _party()
 	if party != null:
-		party.event("kid_in" if let_in else "kid_out")
+		party.event("kid_in" if let_in else "kid_out", p)
 
-func _book(bad: bool, let_in: bool) -> void:
+# Returns the fun a nice guest brings in.
+func _book(bad: bool, let_in: bool, p: Node, profile: Dictionary) -> float:
 	var party := _party()
-	if party != null:
-		party.event("door_%s_%s" % ["bad" if bad else "good", "in" if let_in else "out"])
+	if party == null:
+		return 0.0
+	var before: float = party.fun
+	party.event("door_%s_%s" % ["bad" if bad else "good", "in" if let_in else "out"], p)
+	var more := float(PARTY_FUN.get(int(profile.meters.party), 0.0))
+	if let_in and not bad and more > 0.0:
+		var give := func() -> void: party.give_fun(more, "door_fun")
+		if p != null:
+			Net.as_player(p, give)
+		else:
+			give.call()
+	return party.fun - before
 
 # Turned away and not having it.
-func _fight(h: Node3D) -> void:
+func _fight(l: Dictionary, h: Node3D) -> void:
 	var talk: Node = jobs.get_node_or_null("talk_job")
 	var b := h.get_node_or_null("Brain")
 	if talk == null or b == null or not talk.has_method("confront"):
@@ -724,16 +1005,18 @@ func _fight(h: Node3D) -> void:
 	if b.has_method("free_mind"):
 		b.free_mind()
 	h.set_meta("confront_intro", "Not tonight?! Say that to my face.")
-	var p := _player()
-	var yaw: float = p.rotation.y if p != null else 0.0
-	if talk.confront(h):
-		while talk.confronting(h) and running and not _ending():
+	var p: Node3D = l.p
+	var yaw: float = p.rotation.y
+	if not Net.is_local(p):
+		p.set("pinned", false)   # talk_job leaves a pinned friend alone
+	if Net.as_player(p, talk.confront.bind(h)):
+		while _here(l) and talk.confronting(h) and l.on and not _ending():
 			await _wait(0.3)
-	if running and not _ending():
-		_pin()   # the fight is out in the garden: back to the table afterwards
-		if p != null:
-			p.rotation.y = yaw
-		_look_guest()
+	if l.on and not _ending() and _here(l):
+		_pin(l, yaw)   # the fight is out in the garden: back to the table afterwards
+		if Net.is_local(l.p):
+			l.p.rotation.y = yaw
+		_look_guest(l)
 	_send_away(h)
 
 # ---------- flatmates ----------
@@ -751,6 +1034,8 @@ func helper_begin(id: String) -> void:
 	jobs.set_step(id, "%s is at the shot table" % jobs.claimed[id], post_spot().get("at", Vector3.INF))
 
 func helper_finish(_id: String) -> void:
+	_line.append_array(_line_b)
+	_line_b.clear()
 	if _line.is_empty():
 		_queue_up(COUNT)
 	stats = {"judged": _line.size(), "right": 0, "unchecked": 0}
@@ -767,7 +1052,7 @@ func helper_finish(_id: String) -> void:
 			_book_kid(let_in)
 			slipped = slipped or let_in
 		else:
-			_book(bad, let_in)
+			_book(bad, let_in, null, g.profile)
 		var h: Node3D = g.h if is_instance_valid(g.h) else null
 		if let_in:
 			_come_in(h if h != null else _spawn(g.profile, g.t))

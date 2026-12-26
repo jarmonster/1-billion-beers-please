@@ -4,12 +4,17 @@
 # group chat recaps the night (recap.gd) and offers "Play again" / "Menu".
 # show_ending("SURVIVED"): the night is won (party.survived): the music and the people stay, the picture keeps its colours.
 # A PRO night that was longer than the player's best is a new record (only nights that are recorded, night_log.gd: no tests).
+# Co-op: the host decides and tells everybody (net_show), so all see the same screen, word and chat at the same moment; the
+# card has the team's figures and each one's own drunkenness and nerves. Afterwards the host takes everybody back to the lobby
+# or ends it; a client may leave for the menu. A friend leaving gets a line, the host leaving ends the night on the clients.
+# Command line (tests): `-- --end=SURVIVED|WACK|...[@s]`, `--to-lobby` presses "Lobby" on the host a moment later.
 extends Node
 
 const Sfx = preload("res://scripts/sfx.gd")
 const Chat = preload("res://scripts/intro/group_chat.gd")
 const Recap = preload("res://scripts/party/recap.gd")
 const Clock = preload("res://scripts/party/clock.gd")
+const Together = preload("res://scripts/menu/together.gd")
 const Splash = preload("res://scripts/party/splash/kit.gd")
 
 const Rooms = preload("res://scripts/rooms.gd")
@@ -37,12 +42,34 @@ var record := false
 var _coming := {}         # kind -> variant chosen for tonight
 var variant := 0          # of the splash screen
 var picture: Texture2D    # what it shows of the night; the arrest film sets its own
+var _test := -1.0
+var _test_kind := ""
+
+const NET := ["net_show", "net_lobby"]
 
 func setup(p: Node) -> void:
 	party = p
 	party.limit.connect(func(m: String) -> void:
 		if m == "fun":
 			show_ending(lame_word()))
+	if Net.running:
+		Net.friend_left.connect(_friend_left)
+		Net.host_lost.connect(_host_lost)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--end="):
+			_test_kind = a.get_slice("=", 1).get_slice("@", 0)
+			_test = float(a.get_slice("@", 1)) if "@" in a else 2.0
+	set_process(_test > 0.0)
+
+func _process(dt: float) -> void:
+	if not Net.client() and (not Net.running or Net.going):
+		_test -= dt
+		if _test <= 0.0:
+			set_process(false)
+			party.survived = _test_kind == "SURVIVED"
+			if party.survived:
+				party.lost_by = "survived"
+			show_ending(_test_kind)
 
 func lame_word() -> String:
 	var w := WORDS.duplicate()
@@ -55,21 +82,54 @@ func _sleep(secs: float) -> void:
 	await get_tree().create_timer(secs, true, false, true).timeout
 
 func show_ending(kind: String) -> void:
+	if shown != "" or Net.client():   # (co-op: the host says so, net_show)
+		return
+	shown = kind
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	if Net.running:
+		party.seize("ending")   # closes everybody's games
+		var t := 0.0
+		while jobs != null and t < 8.0 and Net.players().any(func(p: Node) -> bool: return Net.as_player(p, func() -> bool: return jobs.busy)):
+			t += 0.2
+			await _sleep(0.2)
+	while jobs != null and jobs.busy:
+		await _sleep(0.2)
+	if party.lost_by == "":
+		party.lost_by = "fun" if WORDS.has(kind) else "police"
+	party.stage = "ending"   # nothing else may take over any more
+	var open_jobs: Array = jobs.active.keys() if jobs != null else []   # for the recap
+	var key_at: String = jobs.key_at if jobs != null else "fridge"
+	var data := {}
+	if Net.running:
+		data = Recap.team(party, open_jobs, party.get_node("night_log").deeds)
+		data.merge({"lost_by": party.lost_by, "time": party.stats["time"], "variant": _pick(kind), "level": Settings.difficulty, "team": party.get_node("clock").team})
+		Net.tell(null, "ending", "net_show", [kind, data])
+	await _show(kind, data, open_jobs, key_at)
+
+# Client: the host's ending.
+func net_show(kind: String, data: Dictionary) -> void:
 	if shown != "":
 		return
 	shown = kind
 	var jobs := get_tree().get_first_node_in_group("jobs")
 	while jobs != null and jobs.busy:
 		await _sleep(0.2)
-	if party.lost_by == "":
-		party.lost_by = "fun" if WORDS.has(kind) else "police"
-	party.stage = "ending"   # nothing else may take over any more
+	party.lost_by = data.lost_by
+	party.stats["time"] = data.time
+	party.everybody = "ending"
+	await _show(kind, data, [], "fridge")
+
+# The screen itself, on every computer. data = {} alone, else what the host put together.
+func _show(kind: String, data: Dictionary, open_jobs: Array, key_at: String) -> void:
+	var jobs := get_tree().get_first_node_in_group("jobs")
 	var won := kind == "SURVIVED"
-	if Settings.difficulty == 2 and not Settings.practice and str(party.get_node("night_log").path) != "":
-		record = Settings.record(party.stats["time"])
-	var open_jobs: Array = jobs.active.keys() if jobs != null else []   # for the recap
-	var key_at: String = jobs.key_at if jobs != null else "fridge"
-	var player := Net.who()
+	var team: int = data.get("team", 1)
+	if Settings.difficulty == 2 and party.get_node("night_log").real:
+		record = Clock.record(party.stats["time"], team)
+	if Net.running:
+		party.get_node("drunk_fx").clear()
+		get_tree().call_group("pause_menu", "queue_free")
+	var player := Net.local() if Net.running else Net.who()
 	if player != null:
 		if bool(player.get("_sitting")):
 			player.stand()
@@ -89,7 +149,7 @@ func show_ending(kind: String) -> void:
 			crowd.set_party(key, false)
 
 	Feedback.layer.visible = false   # its crosshair lies above everything
-	if picture == null:
+	if picture == null and DisplayServer.get_name() != "headless":   # (nothing is drawn there)
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		if img != null and not img.is_empty():
@@ -106,7 +166,7 @@ func show_ending(kind: String) -> void:
 	grey.material = m
 	layer.add_child(grey)
 
-	variant = _pick(kind)
+	variant = data.variant if data.has("variant") else _pick(kind)
 	var splash := _make_splash(kind)
 	var secs := 0.0 if kind == "BUSTED" else (1.5 if won else 2.6)   # (the arrest film has had its time)
 	if WORDS.has(kind):
@@ -125,8 +185,8 @@ func show_ending(kind: String) -> void:
 	if record:
 		_new_record()
 	await _sleep(float(splash.HOLD))
-	_recap(Recap.build(party, open_jobs, key_at))
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_recap(_own(data) if not data.is_empty() else Recap.build(party, open_jobs, key_at))
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # Which design comes next: never the one of the last time (Settings.splash; only recorded nights save it).
 func _next(kind: String) -> int:
@@ -140,7 +200,7 @@ func _pick(kind: String) -> int:
 	var n := _next(kind)
 	_coming.erase(kind)
 	Settings.splash[kind] = n
-	if not Settings.practice and str(party.get_node("night_log").path) != "":
+	if party.get_node("night_log").real:
 		Settings.save()
 	return n
 
@@ -193,18 +253,93 @@ func _recap(recap: Dictionary) -> void:
 	chat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chat.picked.connect(func(action: String) -> void:
 		_reset()
+		if Settings.pane:   # local co-op: the shell has the lobby (scripts/local/shell.gd)
+			get_tree().quit()
+			return
+		if Net.running and action == "again":   # the host: everybody back to the lobby
+			Net.tell(null, "ending", "net_lobby")
+			net_lobby()
+			return
+		if Net.running:
+			Net.leave()
 		get_tree().change_scene_to_file(MAIN if action == "again" else MENU))
 	chat.start_recap(recap)
+	if Net.running and Net.quick:   # (tests)
+		print("probe recap ", "HOST" if Net.is_host() else "CLIENT", " ", party.lost_by, " card=", recap.card.slice(recap.card.size() - 2), " ", recap.messages.map(func(m: Array) -> String: return m[1]))
+		if Net.is_host() and "--to-lobby" in OS.get_cmdline_user_args():
+			get_tree().create_timer(2.0).timeout.connect(func() -> void: chat.picked.emit("again"))
 	chat.position.y = 240.0
 	var tw := create_tween().set_parallel()
 	tw.tween_property(dim, "color:a", 0.65, 0.5)
 	tw.tween_property(chat, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
+# This computer's recap: the team's card plus one's own two figures.
+func _own(data: Dictionary) -> Dictionary:
+	var card: Array = (data.card as Array).duplicate()
+	var mine: Array = data.own.get(Net.me(), [0, 0])
+	if Settings.pane:   # everybody looks at this one
+		for id: int in data.own:
+			card.append(["%s: drunk / nerves" % str(Net.roster.get(id, {}).get("name", "?")), "%s / %s" % [data.own[id][0], data.own[id][1]]])
+	else:
+		card.append_array([["Your drunk", str(mine[0])], ["Your nerves", str(mine[1])]])
+	var most := Clock.best(int(data.team))
+	var mode: String = ["BABY", "NORMAL", "PRO"][clampi(int(data.level), 0, 2)]
+	return {"messages": data.messages, "card": card,
+		"card_title": "LAST NIGHT - " + mode + (", best " + Clock.text(most) if int(data.level) == 2 and most > 0.0 else ""),
+		"buttons": [["Back to the lobby", "again"]] if Settings.pane else [["Lobby", "again"], ["Menu", "menu"]] if Net.is_host() else [["Menu (the host picks the next night)", "menu"]]}
+
+# The same people, another night: the connection stays, the night is over.
+func net_lobby() -> void:
+	_reset()
+	Net.to_lobby()
+	Net.add_child(Back.new())
+	get_tree().change_scene_to_file(MENU)
+
+# Waits for the menu and opens its lobby page.
+class Back extends Node:
+	func _process(_dt: float) -> void:
+		var menu := get_tree().current_scene
+		if menu == null or menu.get("together") == null:
+			return
+		Net.returning = false
+		if Net.on:
+			menu.skip_boot = true
+			if menu.fade_tw != null:
+				menu.fade_tw.kill()
+			menu.fade.color.a = 0.0
+			menu.together.level = Settings.difficulty
+			menu.together._enter()
+			if Net.is_host():
+				Net._send_roster()
+			print("probe lobby %s %s" % ["HOST" if Net.is_host() else "CLIENT", menu.page])
+		queue_free()
+
+func _friend_left(_id: int, friend: String) -> void:
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	var hud: Node = jobs.get_node_or_null("hud") if jobs != null else null
+	if hud != null and shown == "":
+		hud.flash("%s has left the night" % friend, 4.0)
+
+# Net goes to the menu by itself; this says why there, and clears what would stay on top of it.
+func _host_lost() -> void:
+	Together.note = "The host has left"
+	party.stage = "ending"   # no rules may run here in the frame before the menu comes
+	get_tree().current_scene.process_mode = Node.PROCESS_MODE_DISABLED
+	if Net.quick:
+		print("probe host gone: the menu says so")
+	_reset()
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	if jobs != null and jobs.current != null:
+		jobs.current.get_parent().queue_free()
+		jobs.call("_music_through_the_wall", false)
+	get_tree().call_group("pause_menu", "queue_free")
+	Feedback.minigame = null
+
 func _reset() -> void:
 	Engine.time_scale = 1.0
 	get_tree().root.disable_3d = false
 	Feedback.layer.visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _exit_tree() -> void:
 	if shown != "":

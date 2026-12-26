@@ -5,6 +5,7 @@ extends Node
 const Hotspot := preload("res://scripts/jobs/hotspot.gd")
 const Rooms := preload("res://scripts/rooms.gd")
 const L := preload("res://scripts/house_layout.gd")
+const Garage := preload("res://scripts/garage.gd")
 const ID := "couple"
 const KNOCK_T := 1.1   # s one knock takes
 const GIVE_UP := 300.0 # s after locking: they come out on their own
@@ -115,15 +116,10 @@ func _drop() -> void:
 	_spot = null
 
 func _knock_sound() -> void:
-	var party := get_tree().get_first_node_in_group("party")
-	var snd: Node = party.get_node_or_null("sound") if party != null else null
-	if snd != null:
-		snd.sfx("knock", _door + Vector3(0, 1.2, 0))
+	Garage.sfx(get_tree(), "knock", _door + Vector3(0, 1.2, 0))
 
 func _say(text: String, secs := 2.2) -> void:
-	var hud: Node = jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.flash(text, secs)
+	Net.flash(Net.who(), text, secs)
 
 func _line() -> String:
 	var i := randi() % LINES.size()
@@ -162,7 +158,11 @@ func _clear() -> void:
 func _process(dt: float) -> void:
 	if is_instance_valid(_hint):   # no hint while a knock is still going: a click does nothing then
 		_hint.set("hint", "" if _time - _last < KNOCK_T else "Knock")
-	if _hunt and not jobs.busy:
+	var party := get_tree().get_first_node_in_group("party")
+	if party != null:
+		dt *= party.time_k
+	var tied: bool = Garage.all_busy()
+	if _hunt and not tied:
 		_time += dt
 		_try_t -= dt
 		if _time > NO_SHOW:
@@ -170,7 +170,7 @@ func _process(dt: float) -> void:
 		elif _try_t <= 0.0:
 			_try_t = 0.3
 			_seek()
-	if _key == "" or jobs.busy:
+	if _key == "" or tied:
 		return
 	_time += dt
 	if not _locked:

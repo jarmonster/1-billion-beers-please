@@ -16,6 +16,12 @@ const RIGHT := 314.0
 const BOTTOM := 208.0
 const ROW := 13.0
 const TEAL := Color(0.10, 0.36, 0.40)
+const Friend = preload("res://scripts/net/friend.gd")
+# Co-op: everybody's pockets are on their own computer. The host keeps what each friend says is in theirs (_far), and tells
+# them what one of its modules put in or used up.
+const NET := ["net_pockets", "net_hold", "use_up", "pack", "close", "net_leave_bar"]
+var _far := {}          # host: peer id -> {"beer": count, "cig": count, "items": [item]}
+var _told: Array = []   # client: what the host was told last
 
 var random := false
 var jobs: Node
@@ -46,6 +52,25 @@ func start(_id: String) -> void:
 func _player() -> Node:
 	return Net.who()
 
+# The one being served is on another computer.
+func _away() -> bool:
+	return Net.running and not Net.is_local(Net.who())
+
+func _pockets_of() -> Dictionary:
+	var id := Net.id_of(Net.who())
+	if not _far.has(id):
+		_far[id] = {"beer": 0, "cig": 0, "items": []}
+	return _far[id]
+
+func net_pockets(beer: int, cig: int, items: Array) -> void:
+	if _away():
+		_far[Net.id_of(Net.who())] = {"beer": beer, "cig": cig, "items": items}
+
+# They took something out of their pockets into the right hand: the real thing is here.
+func net_hold(what: Dictionary) -> void:
+	if _away():
+		Net.who().hold(Friend.unpack(what))
+
 # ---------- contents ----------
 
 # n is a `kind` nobody has started on (never a bar shift drink).
@@ -61,15 +86,24 @@ func _in_hand(kind: String) -> bool:
 
 # How many the player has: pockets plus an unopened one in the hand.
 func count(kind: String) -> int:
+	if _away():   # their count, the one in their hand included
+		return int(_pockets_of()[kind])
 	return (cigs if kind == "cig" else beers) + int(_in_hand(kind))
 
 # Removes one, the one in the hand first.
 func use_up(kind: String) -> bool:
+	if _away():
+		if count(kind) <= 0:
+			return false
+		_pockets_of()[kind] -= 1
+		Net.tell(Net.who(), "inventory", "use_up", [kind])
+		return true
 	if _in_hand(kind):
 		if kind == "cig":
 			_player()._drop_cig()
 		else:
 			_player().take().queue_free()
+			_gone()
 	elif kind == "cig" and cigs > 0:
 		cigs -= 1
 	elif kind == "beer" and beers > 0:
@@ -80,6 +114,8 @@ func use_up(kind: String) -> bool:
 
 # A thing with meta "item" `item` is in the pockets (the puke job's bags).
 func pocketed(item: String) -> bool:
+	if _away():
+		return item in (_pockets_of().items as Array)
 	return things.any(func(n: Node3D) -> bool: return str(n.get_meta("item", "")) == item)
 
 func _exit_tree() -> void:
@@ -88,6 +124,11 @@ func _exit_tree() -> void:
 	things.clear()
 
 # ---------- putting away ----------
+
+# Co-op client: the drink that left the hand is gone on the host too.
+func _gone() -> void:
+	if Net.client():
+		Net.ask_put(Vector3.INF)
 
 # What the bag key does now: "put away", "pockets" (the panel) or "" (nothing to do: full arms, a bar shift drink).
 func action() -> String:
@@ -118,6 +159,57 @@ func _put_away() -> bool:
 		return full   # a drink of the bar shift: it stays
 	return true
 
+# Local co-op, swipe down: out of the bar (quick lobby), what is in a hand into the pocket or, without room there, down; empty hands: the panel.
+func swipe_down() -> void:
+	var p := _player()
+	if p == null:
+		return
+	if Settings.quick and (p.pinned and jobs.locked or _behind_bar(p)):   # (the quick lobby's solo shift does not tie)
+		if Net.client():
+			Net.ask("inventory", "net_leave_bar")
+		else:
+			net_leave_bar()
+		return
+	if open or not _usable():
+		return
+	if p.held != null and is_instance_valid(p.held):
+		if str(p.held.get_meta("item", "")).begins_with("crate_"):
+			p._put_down()
+		elif str(p._mode) == "two":
+			_flash("Too big for your pocket")
+		elif not p.held.has_meta("shift"):
+			stow("right")
+	elif p.cig != null:
+		stow("cig")
+	elif not _put_away():
+		_show()
+
+# In a shift of this computer's player (the meters are up) and standing behind the bar.
+func _behind_bar(p: Node) -> bool:
+	var hud := jobs.get_node_or_null("hud")
+	if hud == null or (hud.get("_bar") as Dictionary).is_empty():
+		return false
+	var at_bar: GDScript = load("res://scripts/jobs/bar_shift_job.gd")
+	return get_tree().get_nodes_in_group("furniture").any(func(n: Node) -> bool: return n.get_meta("type", "") == "bar_l" and at_bar.at_bar(n, p))
+
+func net_leave_bar() -> void:
+	var bar: Node = jobs.modules.get("bar_shift")
+	if Settings.quick and bar != null and bar.has_method("leave_bar"):
+		bar.leave_bar()
+
+# Into the pocket; an empty bottle or no room: put down (a cigarette: gone). which: "right" or "cig".
+func stow(which: String) -> void:
+	var p := _player()
+	if which == "cig":
+		if p.cig != null and not _stow_cig():
+			p._drop_cig()
+		return
+	var n: Node3D = p.held
+	if str(n.get_meta("item", "")) not in ["beer", "long"] or int(n.get_meta("sips", 1)) > 0:
+		_stow_right()
+	if p.held == n:
+		p._put_down()
+
 func _stow_right() -> void:
 	var p := _player()
 	if _fresh(p.held, "beer"):
@@ -125,12 +217,14 @@ func _stow_right() -> void:
 			_flash("Pockets full")
 		else:
 			p.take().queue_free()
+			_gone()
 			beers += 1
 			_flash("Beer put away (%d/%d)" % [beers, MAX.beer])
 	elif things.size() >= MAX_THINGS:
 		_flash("Pockets full")
 	else:
 		var n: Node3D = p.take()
+		_gone()
 		things.append(n)
 		_flash("%s put away" % _name(n))
 
@@ -168,6 +262,13 @@ func _name(n: Node3D) -> String:
 
 # A new one into the pocket; false when it is full.
 func pack(kind: String) -> bool:
+	if _away():
+		if count(kind) >= int(MAX[kind]):
+			Net.flash(Net.who(), "Pockets full", 1.5)
+			return false
+		_pockets_of()[kind] += 1
+		Net.tell(Net.who(), "inventory", "pack", [kind])
+		return true
 	var n := cigs if kind == "cig" else beers
 	if n >= int(MAX[kind]):
 		_flash("Pockets full")
@@ -246,6 +347,8 @@ func _take_out() -> void:
 		cigs -= 1
 	n.set_meta("item", id)
 	p.hold(n)
+	if Net.client() and id != "cig":
+		Net.ask("inventory", "net_hold", [Friend._what(n)])
 	close()
 
 # Nothing else has the player's attention.
@@ -257,6 +360,9 @@ func _usable() -> bool:
 		and (phone == null or phone.get("open") != true) and (party == null or party.hands_free())
 
 func close() -> void:
+	if _away():   # a module of the host shuts theirs
+		Net.tell(Net.who(), "inventory", "close")
+		return
 	open = false
 	_panel.visible = false
 
@@ -307,6 +413,11 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _process(_dt: float) -> void:
+	if Net.client() and Net.going:
+		var now := [count("beer"), count("cig"), things.map(func(n: Node3D) -> String: return str(n.get_meta("item", "")))]
+		if now != _told:
+			_told = now
+			Net.ask("inventory", "net_pockets", now)
 	if not open:
 		return
 	if not _usable():
@@ -332,7 +443,7 @@ func _draw() -> void:
 			_panel.draw_rect(Rect2(o.x, y, W, ROW), Color(0.78, 0.90, 0.88))
 		var none: bool = (rows[i] is String and rows[i] == "beer" and beers == 0) or (rows[i] is String and rows[i] == "cig" and cigs == 0)
 		_text(Vector2(o.x + 6, y + 10), _label(rows[i]), Color(0.55, 0.57, 0.6) if none else Color(0.07, 0.08, 0.09))
-	var hint := "Click take    %s close" % Settings.key_name("bag")
+	var hint := Settings.pad("Click take    %s close" % Settings.key_name("bag"), "Tap: take    Swipe down: close")
 	if ThemeDB.fallback_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > W - 8:
-		hint = "%s close" % Settings.key_name("bag")
+		hint = Settings.pad("%s close" % Settings.key_name("bag"), "Tap: take")
 	_text(Vector2(o.x + 5, o.y + h - 3), hint, Color(0.45, 0.47, 0.5))

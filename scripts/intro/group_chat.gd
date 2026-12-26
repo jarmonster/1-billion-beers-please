@@ -4,6 +4,7 @@
 # Second mode, the morning after (ending.gd): start_recap(recap.gd build()) instead of start(); no backdrop (the grey
 # world shows through), a card with the night's figures, then "Play again" / "Menu" (signal picked "again" / "menu").
 # A key/click shows the next message, Esc or holding one shows all; afterwards wheel / arrows / forward / back scroll.
+# The recap may bring its own "buttons": [[text, action], ...] (co-op, ending.gd).
 extends Control
 
 signal closed
@@ -54,6 +55,7 @@ var _blip: AudioStreamPlayer
 var _recap := false
 var _card: Array = []       # [[label, value], ...]
 var _card_title := ""
+var _choices: Array = [["Play again", "again"], ["Menu", "menu"]]
 var _held := -1.0           # recap: s the last press has been held, -1 = nothing held
 var _quiet := 0.0           # recap: s since the last press, once all is shown
 var _scroll := 0.0          # recap: px scrolled back
@@ -105,6 +107,7 @@ func start_recap(recap: Dictionary) -> void:
 	_queue = (recap.get("messages", []) as Array).duplicate()
 	_card = recap.get("card", [])
 	_card_title = str(recap.get("card_title", ""))
+	_choices = recap.get("buttons", _choices)
 	if not _card.is_empty():
 		_queue.insert(mini(1, _queue.size()), ["", ""])   # the card follows the opener
 	_running = true
@@ -147,14 +150,14 @@ func _post() -> void:
 	if _next.is_empty():
 		return
 	var m := {"who": _next[0], "text": _next[1], "t": _time()}
-	m.size = CARD if m.who == "" else _bubble(m.who, m.text, m.t)
+	m.size = Vector2(CARD.x, 15.0 + 13.0 * ((_card.size() + 1) / 2)) if m.who == "" else _bubble(m.who, m.text, m.t)
 	_msgs.append(m)
 	if _scroll > 0.0:
 		_scroll += m.size.y + 3
 	if _msgs.size() > KEEP and not _recap:
 		var old: Dictionary = _msgs.pop_front()
 		_height -= old.size.y + 3
-	if _blip.is_inside_tree():
+	if _blip.is_inside_tree() and not Settings.own_sound_only():
 		_blip.play()
 	_line_up()
 
@@ -224,14 +227,15 @@ func _recap_tick(dt: float) -> void:
 		_buttons[0].grab_focus()
 
 func _add_buttons() -> void:
-	var w := (SCREEN.size.x - 9.0) * 0.5
-	for i in 2:
+	var count := _choices.size()
+	var w := (SCREEN.size.x - 3.0 * (count + 1)) / count
+	for i in count:
 		var b := Button.new()
-		b.text = ["Play again", "Menu"][i]
+		b.text = _choices[i][0]
 		b.position = Vector2(SCREEN.position.x + 3 + i * (w + 3), CHAT.end.y + 2)
 		b.size = Vector2(w, 16)
 		b.disabled = true
-		var col: Color = [GREEN, TEAL][i]
+		var col: Color = [GREEN, TEAL][i] if count > 1 else TEAL
 		for st: String in ["normal", "disabled", "hover", "pressed", "focus"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = col.lightened(0.15) if st == "hover" else (col.darkened(0.2) if st == "pressed" else col)
@@ -251,12 +255,12 @@ func _add_buttons() -> void:
 		b.pressed.connect(func() -> void:
 			if not _done:
 				_done = true
-				picked.emit(["again", "menu"][i]))
+				picked.emit(_choices[i][1]))
 		add_child(b)
 		b.size = Vector2(w, 16)   # again: in the tree the small font counts, not the theme's
 		_buttons.append(b)
-	for i in 2:
-		var other := _buttons[i].get_path_to(_buttons[1 - i])
+	for i in count:
+		var other := _buttons[i].get_path_to(_buttons[(i + 1) % count])
 		_buttons[i].focus_neighbor_left = other
 		_buttons[i].focus_neighbor_right = other
 		_buttons[i].focus_next = other
@@ -302,7 +306,7 @@ func _recap_input(e: InputEvent) -> void:
 			_scroll_by(-14.0)
 		elif not _buttons.is_empty() and not _buttons[0].disabled:
 			if code in [Settings.code("left"), Settings.code("right")]:
-				_buttons[0 if code == Settings.code("left") else 1].grab_focus()
+				_buttons[0 if code == Settings.code("left") else _buttons.size() - 1].grab_focus()
 			elif code == Settings.code("bag") and fresh:
 				for b: Button in _buttons:
 					if b.has_focus():
@@ -515,7 +519,7 @@ func _draw_list() -> void:
 # Recap: the night in figures, two columns of three.
 func _draw_card(y: float) -> void:
 	var x := roundf((CHAT.size.x - CARD.x) * 0.5)
-	_box(_list, Rect2(x, y, CARD.x, CARD.y), Color(1.0, 0.95, 0.75), 4)
+	_box(_list, Rect2(x, y, CARD.x, 15.0 + 13.0 * ((_card.size() + 1) / 2)), Color(1.0, 0.95, 0.75), 4)
 	_put(_list, x + roundf((CARD.x - _width(_card_title)) * 0.5), y + 10, _card_title, TEAL)
 	_list.draw_rect(Rect2(x + 6, y + 13, CARD.x - 12, 1), TEAL)
 	for i in _card.size():

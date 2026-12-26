@@ -59,9 +59,9 @@ uniform float t = 0.0;
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
-float seg_dist(vec2 p, vec4 s) {
-	vec2 a = s.xy * vec2(320.0, 240.0);
-	vec2 ab = s.zw * vec2(320.0, 240.0) - a;
+float seg_dist(vec2 p, vec4 s, vec2 size) {
+	vec2 a = s.xy * size;
+	vec2 ab = s.zw * size - a;
 	return length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0));
 }
 float hash(vec2 p) {
@@ -74,8 +74,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 void fragment() {
-	vec2 p = floor(SCREEN_UV * vec2(320.0, 240.0)) + 0.5;
-	float away = min(seg_dist(p, seg_l), seg_dist(p, seg_r));
+	vec2 p = floor(SCREEN_UV * VIEWPORT_SIZE) + 0.5;
+	float away = min(seg_dist(p, seg_l, VIEWPORT_SIZE), seg_dist(p, seg_r, VIEWPORT_SIZE));
 	float room = reach * 1.6 + 22.0;
 	if (away > room) {
 		discard;
@@ -93,7 +93,7 @@ void fragment() {
 		float a = float(i) * 2.39996 + dither * 6.2832;
 		vec2 off = vec2(cos(a), sin(a)) * reach * pow(f, 1.3);
 		off += (curl * 22.0 + vec2(0.0, reach * 0.45)) * f;   // looking lower down: the mist stands up from the arms
-		sum += step(0.9, texture(depth_tex, (p + off) / vec2(320.0, 240.0)).r);
+		sum += step(0.9, texture(depth_tex, (p + off) / VIEWPORT_SIZE).r);
 	}
 	float g = clamp(sum / 32.0 * 2.1, 0.0, 1.0);
 	g *= mix(0.35 + 1.3 * wisp, 1.0, smoothstep(0.1, 0.75, g));   // solid light at the skin, wisps further out
@@ -113,8 +113,9 @@ render_mode blend_mix;
 uniform float k = 0.0;
 uniform float t = 0.0;
 void fragment() {
-	vec2 px = floor(UV * vec2(320.0, 240.0));
-	vec2 q = vec2(min(px.x, 320.0 - px.x) / 120.0, (240.0 - px.y) / 100.0);
+	vec2 size = round(1.0 / SCREEN_PIXEL_SIZE);
+	vec2 px = floor(UV * size);
+	vec2 q = vec2(min(px.x, size.x - px.x) / 120.0, (size.y - px.y) / 100.0);
 	float a = pow(max(1.0 - length(q), 0.0), 1.6);
 	a *= 0.85 + 0.15 * sin(px.y * 0.09 + t * 1.3 + sin(px.x * 0.05 + t * 0.7) * 2.0);   // slow ripple
 	vec2 c = mod(px, 2.0);
@@ -310,7 +311,7 @@ func _arm_line(cam: Camera3D, arm: Node3D) -> Vector4:
 		var at := arm.global_transform * Vector3(0.0, 0.0, z)
 		if (cam.global_transform.affine_inverse() * at).z > -0.06:   # the elbow can be behind the lens
 			at = cam.global_transform * ((cam.global_transform.affine_inverse() * at) * Vector3(1, 1, 0) + Vector3(0, 0, -0.06))
-		ends.append(cam.unproject_position(at) / size)
+		ends.append(Settings.on_frame(cam.unproject_position(at), 11) / size)
 	return Vector4(ends[0].x, ends[0].y, ends[1].x, ends[1].y)
 
 func _sparkle(player: Node, dt: float, x: float, on: float) -> void:
@@ -332,8 +333,8 @@ func _sparkle(player: Node, dt: float, x: float, on: float) -> void:
 		var cam: Camera3D = player.cam
 		if cam.is_position_behind(at):
 			continue
-		var p := cam.unproject_position(at)
-		if p.y > 250.0 or p.x < 0.0 or p.x > 320.0:   # that hand is out of view
+		var p := Settings.on_frame(cam.unproject_position(at), 11)
+		if p.y > Settings.picture(11).size.y + 10.0 or p.x < 0.0 or p.x > 320.0:   # that hand is out of view
 			continue
 		sparks.append({"p": p, "v": Vector2(randf_range(-2.5, 2.5), -randf_range(7.0, 15.0)), "age": 0.0,
 			"life": randf_range(1.5, 2.8), "col": [GOLD, WHITE, WHITE, AMBER, CREAM].pick_random(), "phase": randf() * TAU,

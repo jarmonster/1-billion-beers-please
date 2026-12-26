@@ -584,11 +584,13 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef GHOST   // character.gd ghost_shader(): a discard, even one never reached, makes the chip paint people who stand behind others
 	if (ghost > 0.0) {
 		const float BAYER[16] = {0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0};
 		ivec2 g = ivec2(FRAGCOORD.xy) & ivec2(3);
 		if ((BAYER[g.y * 4 + g.x] + 0.5) / 16.0 < ghost) discard;
 	}
+#endif
 	vec3 p = mix(lp, lp_aff.xyz / lp_aff.w, affine_amount);
 	int pt = int(part + 0.5);
 	float tx = pt == HEAD ? 0.005 : 0.009;        // texel size in metres: finer on the face

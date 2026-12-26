@@ -18,6 +18,11 @@
 # from the garage shelves to the counter (or send a flatmate: helper tasks restock_beer / restock_long).
 # restock_job.gd reuses the counter hotspots, the shelf code (_shelf_spots, _shelf) and the stock look (_look);
 # fridge_job.gd the shelf code, posts_job.gd step_behind / step_out.
+# Quick lobby (Settings.quick, an empty house): a tap always starts the solo shift; the other player's tap turns it into
+# the duo shift. Its guests come for it (field.bar_summon) and go home with it. Nobody behind the bar for AWAY s (and no
+# restock run): closed. leave_bar() / leave_all() for quick_list.gd and the swipe.
+# Co-op: the shift belongs to one player (_worker), who may be a friend; the mandatory one is duo_bar_job.gd's then, and the
+# counter goes to it while its ticket is open.
 extends Node
 
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
@@ -26,6 +31,8 @@ const Rooms = preload("res://scripts/rooms.gd")
 const L = preload("res://scripts/house_layout.gd")
 const Bubble = preload("res://scripts/jobs/thought_bubble.gd")
 const WarmUp = preload("res://scripts/warm_up.gd")
+const Sign = preload("res://scripts/minigames/pour/bar_sign.gd")
+const Board = preload("res://scripts/minigames/pour/bar_board.gd")
 
 const QUESTIONS := "res://data/bar_talk.json"
 const QUICK_T := 5.5                       # s from first in line: quick enough for the streak (beer ~3 s, pouring ~5 s)
@@ -70,6 +77,9 @@ const MATE_AT := Vector3(0.78, 0.0, -0.25) # bar-local: the helping flatmate, ne
 const SHELF_ITEMS := {"shelf_beer": ["beer_crate", "crate_beer", "Take a crate of beer"],
 	"shelf_bottles": ["bottle_box", "crate_long", "Take a long drink crate"]}
 const CARRY_AT := Vector3(0.28, -0.22, -0.5)
+const AWAY := 2.0                          # quick lobby: s with nobody behind the bar until the shift closes
+const QUICK_GUESTS := MAX_QUEUE + 2        # ... and the guests who come for a solo shift
+const BRING_GAP := 0.6                     # ... one more every so many s
 
 static var _questions := []              # data/bar_talk.json, read once
 
@@ -117,7 +127,7 @@ var _on := false
 var _scan := 0.0
 var _gather_t := 0.0
 var _views := {}                         # the bubbles' drink viewports
-var _talk: Control = null                # the question being asked
+var _talk: Node = null                   # the question being asked (a friend's: net/remote_game.gd)
 var _serial := 0                         # a closed shift forgets its question
 var _streak := 0                         # fast serves in a row
 var _best := 0
@@ -127,7 +137,13 @@ var _asked := 0
 var _used := {}                          # question index -> true: none twice a night
 var _history := {}                       # guest -> the drink they had last
 var _prev := ""                          # the last drink that went over the counter
-var _tip_label: Label
+var _worker: Node = null                  # who works the running shift
+var _away_t := 0.0                        # quick lobby: how long nobody has been behind the bar
+var _bring_t := 0.0                       # ... until the next guest of the shift appears
+var _keep := false                        # ... solo turns duo: the guests stay
+var _board: Node3D                        # co-op: what the other computers show of it
+var _acts := 0
+var _act: Array = []
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -137,8 +153,11 @@ func setup(j: Node) -> void:
 		if id != ID:
 			return
 		if _on:   # closed from outside (F6)
-			_close()
+			Net.as_player(_worker, _close)
 		_duty = false)
+	Net.friend_left.connect(func(peer: int, _name: String) -> void:
+		if _on and _worker == Net.player(peer):   # the ticket stays open
+			Net.as_player(_worker, _close))
 	_bank()
 	_views = Bubble.studio(self)
 	_draw_studio(true)   # a few frames, see warm_up.gd
@@ -157,10 +176,30 @@ func _find_bar() -> Node3D:
 	return null
 
 func can_start(_id: String) -> bool:
-	return _find_bar() != null and not _on and (_duty or (_break_t <= 0.0 and not _soon()))
+	return _find_bar() != null and not _on and not _duo_open() and (_duty or (_break_t <= 0.0 and not _soon()))
 
 func _player() -> Node:
-	return Net.who()
+	return _worker if _on and is_instance_valid(_worker) else Net.who()
+
+func _duo() -> Node:
+	return jobs.modules.get("duo_bar")
+
+func _duo_open() -> bool:
+	var d := _duo()
+	return d != null and d.wants_counter()
+
+# A shift at once for one player of a co-op night (duo_bar_job.open_for: the opening).
+func open_for(p: Node) -> bool:
+	if _on or _duo_open() or _find_bar() == null:
+		return false
+	return Net.as_player(p, func() -> bool:
+		_duty = true
+		var ok: bool = jobs.active.has(ID) or jobs.start(ID)
+		if ok:
+			_begin()
+		else:
+			_duty = false
+		return ok)
 
 func _field():
 	var crowd := get_tree().get_first_node_in_group("crowd")
@@ -178,7 +217,7 @@ func _ticket_step() -> void:
 
 # Starts the shift, opening the ticket first if there is none. A dry bar has to be restocked before.
 func _open() -> bool:
-	if not _duty and (_break_t > 0.0 or _soon()):
+	if (not _duty and not Settings.quick and (_break_t > 0.0 or _soon())) or _duo_open():
 		return false
 	var p := _player()
 	if _duty and p != null and p.get("_mode") == "two":
@@ -191,19 +230,21 @@ func _open() -> bool:
 
 # ---------- the mandatory shift ----------
 
-func on_duty() -> bool:   # the mandatory shift is open or running
-	return _duty and jobs.active.has(ID)
+func on_duty() -> bool:   # the mandatory shift is open or running (co-op: the duo shift)
+	return (_duty and jobs.active.has(ID)) or (_duo() != null and _duo().on_duty())
 
 func missed() -> bool:   # ... and nobody is behind the bar: costs as much fun as a dead receiver (party.gd fun_rate)
-	return on_duty() and not _on
+	return (_duty and jobs.active.has(ID) and not _on) or (_duo() != null and _duo().missed())
 
 # Announced or due, not opened yet: no optional shift from here on.
 func _soon() -> bool:
+	if Net.count() > 1:
+		return _duo() != null and _duo().soon()
 	return jobs.events and not Settings.practice and jobs._clock >= _slot - WARN
 
 # The mandatory shift is open and the bar empty: say so again and again, it costs as much as a dead receiver.
 func _remind() -> void:
-	if not missed():
+	if not (_duty and jobs.active.has(ID) and not _on):
 		_remind_at = jobs._clock + REMIND
 		return
 	var party := get_tree().get_first_node_in_group("party")
@@ -216,6 +257,10 @@ func _remind() -> void:
 func _tick_slot() -> void:
 	_remind()
 	if not jobs.events or Settings.practice:
+		return
+	if Net.count() > 1:   # the duo shift takes its place (duo_bar_job.gd)
+		if jobs._clock >= _slot - WARN:
+			_slot = _slot + PRO_SLOT if Settings.difficulty == 2 else INF
 		return
 	var left: float = _slot - jobs._clock
 	if left > 0.0:
@@ -275,6 +320,7 @@ func _unpin() -> void:
 func _begin() -> void:
 	_bar = _find_bar()
 	_ensure_counter()
+	_worker = Net.who()
 	_on = true
 	_shown = ""
 	jobs.renew(ID)   # the ticket turns fresh again
@@ -293,7 +339,14 @@ func _begin() -> void:
 	_asked = 0
 	_history.clear()
 	_prev = ""
+	_away_t = 0.0
+	_bring_t = 0.0
 	_draw_studio(true)
+	if Net.running:
+		_act = []
+		_board = Node3D.new()
+		_bar.get_parent().add_child(_board)
+		Net.mirror.add(_board, Board.PATH, {})
 	_build_line()
 	# one hotspot over the crates against the back wall, a bit larger than their colliders
 	_spots.append(Hotspot.make(_bar, Vector3(1.1, 0.62, 0.4), Vector3(-0.02, 0.31, -0.69), _crate, "Take a beer"))
@@ -353,7 +406,7 @@ const HELP := {"restock_beer": ["shelf_beer", "crate_beer", "Get beer"],
 
 func helper_tasks() -> Array:
 	var out := []
-	if jobs.active.has("restock_bar"):
+	if jobs.active.has("restock_bar") or (_duo() != null and _duo()._on):
 		return out
 	var bar := _find_bar()
 	if bar == null:
@@ -419,7 +472,7 @@ func _mate_char() -> CharacterBody3D:
 
 # Not the mandatory one, and none about to begin.
 func can_help() -> bool:
-	return not _duty and (_on or not _soon())
+	return not _duty and not _duo_open() and (_on or not _soon())
 
 # mode "help" (next to the player), "takeover" (the shift runs without the player) or "stop".
 func bar_help(who: String, mode: String) -> bool:
@@ -428,7 +481,7 @@ func bar_help(who: String, mode: String) -> bool:
 		if _on:
 			_step()
 		return true
-	if _duty or not HELP_T.has(mode):
+	if _duty or _duo_open() or not HELP_T.has(mode):
 		return false
 	if not _on:
 		_remote = true
@@ -563,6 +616,9 @@ func _place(local: Vector3, look_local: Vector3, pitch: float) -> void:
 	if p == null or not is_instance_valid(_bar):
 		return
 	var d := _bar.global_basis * look_local
+	if not Net.is_local(p):
+		p.teleport(_bar.to_global(local) + Vector3(0, 0.02, 0), atan2(-d.x, -d.z))
+		return
 	p.global_position = _bar.to_global(local) + Vector3(0, 0.02, 0)
 	p.rotation.y = atan2(-d.x, -d.z)
 	p.cam.rotation.x = pitch
@@ -577,9 +633,11 @@ func _in_front() -> void:
 
 func _inside() -> bool:
 	var p := _player()
-	if p == null:
-		return false
-	var l := _bar.to_local(p.global_position)
+	return p != null and at_bar(_bar, p)
+
+# p stands behind `bar` (static: a co-op client has no bar module, inventory.gd's swipe down asks here).
+static func at_bar(bar: Node3D, p: Node) -> bool:
+	var l := bar.to_local(p.global_position)
 	return l.x > -0.55 and l.x < 1.1 and l.z > -0.885 and l.z < 0.33 and absf(l.y) < 1.0
 
 # ---------- the counter ----------
@@ -604,8 +662,34 @@ func _counter() -> void:
 	if jobs.active.has("restock_bar"):
 		jobs.modules["restock_bar"].counter()
 		return
+	if Settings.quick and _duo() != null and not _duo()._on and jobs.active.has("duo_bar"):
+		_duo().drop_ticket()   # quick lobby: the solo shift comes first
+	if _duo_open():
+		_duo().counter()
+		return
+	if _on and Net.who() != _worker:
+		var other := Net.who()
+		var crate: String = str(other.held.get_meta("item", "")) if other.held != null and is_instance_valid(other.held) else ""
+		if crate.begins_with("crate_"):   # somebody else brings it
+			other.take().queue_free()
+			_refill(crate)
+		elif Settings.quick:
+			_join_duo(other)
+		elif not _tied and (_mode == "takeover" or not Net.as_player(_worker, _inside)):
+			_worker = other   # nobody there: theirs now
+			_behind()
+		else:
+			Net.flash(other, "%s is working the bar" % Net.name_of(_worker), 1.5)
+		return
 	if not _on:
-		if not _duty and _soon():
+		if Settings.quick:
+			var full := _held_item()
+			if full.begins_with("crate_"):   # filling up without a shift
+				_player().take().queue_free()
+				_refill(full)
+			else:
+				_open()
+		elif not _duty and _soon():
 			_say_why("Your bar shift starts in a moment")
 		elif not _duty and _break_t > 0.0:
 			_say_why("Bar's on a break, %d s" % ceili(_break_t))
@@ -615,11 +699,7 @@ func _counter() -> void:
 	var item := _held_item()
 	if item.begins_with("crate_"):
 		_player().take().queue_free()
-		if item == "crate_beer":
-			_beer = STOCK
-		else:
-			_long = STOCK
-		_stock_changed()
+		_refill(item)
 		_behind()
 	elif _tied:
 		return
@@ -627,6 +707,88 @@ func _counter() -> void:
 		_in_front()
 	else:
 		_behind()
+
+# ---------- quick lobby ----------
+
+# The second one at the counter: the solo shift closes without a word, the duo shift opens for both; who waited, waits on.
+func _join_duo(other: Node) -> void:
+	var first := _worker
+	var waiting: Array = _orders.filter(func(o: Dictionary) -> bool: return o.i >= 0).map(func(o: Dictionary) -> int: return o.i)
+	_keep = true
+	_stop()
+	_keep = false
+	var d := _duo()
+	if d == null or not d.open_for([first, other]):
+		return
+	var field = _field()
+	if field != null:
+		for i: int in waiting:
+			if field.at_party(i):
+				d._add(field, i)
+
+# Close the solo shift and its ticket silently: no result, no "shift over".
+func _stop() -> void:
+	if _on:
+		Net.as_player(_worker, _close)
+	_duty = false
+	if jobs.active.erase(ID):
+		jobs.changed.emit()
+
+# The guests of the running shift (solo and duo): `need` of them in the house.
+func bring(dt: float, need: int) -> void:
+	_bring_t -= dt
+	var field = _field()
+	if _bring_t > 0.0 or field == null:
+		return
+	_bring_t = BRING_GAP
+	field.bar_summon(_bar.to_global(FRONT), need, Net.players(), 2 if field.bar_count() < 2 else 1)
+
+func _send_home() -> void:
+	var field = _field()
+	if field != null and not _keep:
+		field.bar_dismiss()
+
+# Somebody is behind the bar, or the shift is left alone for a reason (a crate to be fetched, a flatmate, a game).
+func _manned() -> bool:
+	if _inside() or _mate != "" or jobs.busy or _beer <= 0 or _long <= 0 or jobs.active.has("restock_bar"):
+		return true
+	return Net.players().any(func(p: Node) -> bool:
+		return p.held != null and is_instance_valid(p.held) and str(p.held.get_meta("item", "")).begins_with("crate_"))
+
+# Host, for the player being served: out from behind the bar, whichever shift it is. True if they were behind it.
+func leave_bar() -> bool:
+	var p := Net.who()
+	var d := _duo()
+	if d != null and d._on:
+		return d.leave(p)
+	if not _on or p != _worker or not _inside():
+		return false
+	if _mate != "":   # the flatmate carries on
+		_end_pour()
+		if p.held != null and is_instance_valid(p.held) and p.held.has_meta("shift"):
+			p.take().queue_free()
+		_in_front()
+	else:
+		_stop()
+	return true
+
+# Out of the bar while pouring: the glass goes with it (else the game stays open behind a shift that is gone).
+func _end_pour() -> void:
+	if jobs.busy and jobs.current != null and str(jobs.current.id) == "pour":
+		jobs.current.end(false)
+
+# "Everybody home": every shift closes, its guests leave.
+func leave_all() -> void:
+	_stop()
+	if _duo() != null:
+		_duo().stop()
+
+func _refill(crate: String) -> void:
+	if crate == "crate_beer":
+		_beer = STOCK
+	else:
+		_long = STOCK
+	_stock_changed()
 
 func _process(dt: float) -> void:
 	_tick_slot()
@@ -641,10 +803,17 @@ func _process(dt: float) -> void:
 		if jobs.active.has(ID):
 			_gather(dt)
 		return
+	if not is_instance_valid(_worker):
+		_close()
+		return
+	Net.as_player(_worker, _work.bind(dt))
+
+func _work(dt: float) -> void:
 	if not is_instance_valid(_bar):
 		_finish(false)
 		return
-	var crate := _held_item().begins_with("crate_")
+	var crate: bool = Net.players().any(func(p: Node) -> bool:
+		return p.held != null and is_instance_valid(p.held) and str(p.held.get_meta("item", "")).begins_with("crate_"))
 	var hint := "Get behind the bar"
 	if crate:
 		hint = "Restock the bar"
@@ -665,6 +834,12 @@ func _process(dt: float) -> void:
 		# after a confrontation or a fight: back behind the bar
 		if p != null and not jobs.busy and not p.frozen and (party == null or party.hands_free()) and not _inside():
 			_behind()
+	if Settings.quick:
+		_away_t = 0.0 if _manned() else _away_t + dt
+		if _away_t >= AWAY:
+			_stop()
+			return
+		bring(dt, QUICK_GUESTS)
 	if _talk == null:   # a question costs no shift time
 		_left = maxf(_left - dt, 0.0)
 	if _left <= 0.0 and _talk == null:   # a question at closing time is heard out
@@ -731,6 +906,7 @@ func _tick_line(field, dt: float) -> void:
 			_drop(o)
 			continue
 		o.anchor.global_position = field.extra_pos(o.i) if o.i >= 0 else o.hero.global_position
+		_tell_sign(o)
 		if _talk != null:   # patience stands still during a question
 			continue
 		o.wait += dt * (1.0 if is_same(o, _orders[0]) else BEHIND_K)
@@ -804,11 +980,13 @@ func _next_gap() -> float:
 func _join(i: int, hero: CharacterBody3D, angry := false) -> void:
 	var want := "long" if _next_long else "beer"
 	_next_long = not _next_long
-	var a := Node3D.new()
+	var a: Node3D = Sign.new()
+	a.data = {"want": want, "rank": _orders.size(), "urgency": 0.0}
 	_bar.get_parent().add_child(a)
 	var o := {"i": i, "hero": hero, "want": want, "wait": 0.0, "front": -1.0, "anchor": a, "bubble": null, "spot": null,
 		"slot": -1, "angry": angry, "got": false}
 	a.global_position = _field().extra_pos(i) if i >= 0 else hero.global_position
+	Net.mirror.add(a, Sign.PATH, a.data)
 	var bubble := Bubble.new()
 	bubble.rank = _orders.size()
 	_bar.get_parent().add_child(bubble)
@@ -821,6 +999,17 @@ func _join(i: int, hero: CharacterBody3D, angry := false) -> void:
 		_lull_in = randi_range(LULL_AFTER.x, LULL_AFTER.y)
 		_lull = true
 		_wave_t = randf_range(LULL.x, LULL.y)
+
+# Co-op: the guest's cloud on the other computers.
+func _tell_sign(o: Dictionary) -> void:
+	if not Net.running or not is_instance_valid(o.bubble):
+		return
+	var data := {"want": o.want, "rank": o.bubble.rank, "urgency": snappedf(o.bubble.urgency, 0.1)}
+	var now := [data, o.anchor.global_position.snapped(Vector3.ONE * 0.1)]
+	if now != o.get("sent"):
+		o["sent"] = now
+		o.anchor.data = data
+		Net.mirror.update(o.anchor, data)
 
 # Everyone to their place; only the first can be served.
 func _line_up() -> void:
@@ -930,6 +1119,9 @@ func _angry(o: Dictionary) -> void:
 
 # Only drinks from the shift's own stock count (the free ones on the counter would bypass the meters).
 func _serve(o: Dictionary) -> void:
+	if _on and Net.who() != _worker:
+		Net.flash(Net.who(), "%s is working the bar" % Net.name_of(_worker), 1.5)
+		return
 	if _held_item().begins_with("crate_"):
 		_counter()
 		return
@@ -941,11 +1133,10 @@ func _serve(o: Dictionary) -> void:
 	if _held_item() != o.want or not p.held.has_meta("shift"):
 		if _held_item() in ["beer", "long"] and _held_item() != o.want:
 			_streak_break()
-		var hud := jobs.get_node_or_null("hud")
-		if hud != null:
-			hud.flash("Take one from the bar" if _held_item() == o.want else "They want " + ("a beer" if o.want == "beer" else "a long drink"), 1.5)
+		_say_why("Take one from the bar" if _held_item() == o.want else "They want " + ("a beer" if o.want == "beer" else "a long drink"))
 		return
 	p.take().queue_free()
+	_perform("give", o.anchor.global_position)
 	var quick: bool = o.wait - o.front <= QUICK_T
 	_served += 1
 	_event("served")
@@ -969,13 +1160,11 @@ func _pay(quick: bool) -> void:
 	_best = maxi(_best, _streak)
 	var tip := (2 if _streak >= 3 else 1) if quick else 0
 	_tips += tip
-	var hud := jobs.get_node_or_null("hud")
-	if hud != null:
-		var text := "+%.1f fun" % got
-		if _streak > 0:
-			text = "x%d  %s" % [_streak, text]
-		text = text + "  +%d tip%s" % [tip, "" if tip == 1 else "s"] if quick else "Slow!  " + text
-		hud.flash(text, 1.5)
+	var text := "+%.1f fun" % got
+	if _streak > 0:
+		text = "x%d  %s" % [_streak, text]
+	text = text + "  +%d tip%s" % [tip, "" if tip == 1 else "s"] if quick else "Slow!  " + text
+	_say_why(text)
 	_hud()
 
 func _streak_break() -> void:
@@ -1058,7 +1247,7 @@ func _ask(o: Dictionary, last: String, prev: String) -> void:
 		var talk_job: Node = jobs.get_node_or_null("talk_job")
 		if talk_job != null:
 			ctx["name"] = talk_job._name_of(hero)
-	var g: Control = jobs.play("talk", ctx) if not quiz.is_empty() else null
+	var g: Node = jobs.play("talk", ctx) if not quiz.is_empty() else null
 	if g == null:
 		_done(o)
 		return
@@ -1071,16 +1260,16 @@ func _ask(o: Dictionary, last: String, prev: String) -> void:
 		o.spot.queue_free()
 	var serial := _serial
 	await g.finished   # walking away (result.quit) or passing out counts as wrong
-	if serial != _serial:
-		return
+	if serial == _serial:
+		Net.as_player(_worker, _answered.bind(g, o, hero))
+
+func _answered(g: Node, o: Dictionary, hero: CharacterBody3D) -> void:
 	_talk = null
 	var right: bool = int(g.result.get("right", 0)) > 0
 	_event("bar_good" if right else "bar_bad")
 	if right:
 		_tips += 2
-		var hud := jobs.get_node_or_null("hud")
-		if hud != null:
-			hud.flash("+2 tips", 1.5)
+		_say_why("+2 tips")
 		_hud()
 	else:
 		_streak_break()
@@ -1114,9 +1303,16 @@ func _free_hands() -> bool:
 	return p.held == null
 
 func _say_why(text: String, secs := 1.5) -> void:
-	var hud := jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.flash(text, secs)
+	Net.flash(_player(), text, secs)
+
+# Pouring and handing over, seen by the others: here at once, on their computers through the board.
+func _perform(kind: String, at: Vector3) -> void:
+	if not Net.running:
+		return
+	Board.act(get_tree(), kind, Net.id_of(_worker), at)
+	_acts += 1
+	_act = [_acts, kind, Net.id_of(_worker), at]
+	_hud()
 
 func _give(n: Node3D, item: String) -> void:
 	n.set_meta("item", item)
@@ -1124,6 +1320,8 @@ func _give(n: Node3D, item: String) -> void:
 	_player().hold(n, CARRY_AT)
 
 func _crate() -> void:
+	if _on and Net.who() != _worker:
+		return
 	var p := _player()
 	if p != null and _held_item() == "beer" and p.held.has_meta("shift"):   # put it back
 		p.take().queue_free()
@@ -1141,6 +1339,8 @@ func _crate() -> void:
 	_stock_changed()
 
 func _keg(k: Node) -> void:
+	if _on and Net.who() != _worker:
+		return
 	var p := _player()
 	if p != null and _held_item() == "long" and p.held.has_meta("shift"):   # pour it away
 		p.take().queue_free()
@@ -1154,14 +1354,26 @@ func _keg(k: Node) -> void:
 	var g: Node = jobs.play("pour", {"colour": k.colour})
 	if g == null:
 		return
+	_perform("pour", (k as Node3D).global_position)
+	var who := p
 	var ok: bool = await g.finished
-	if not _on or not is_instance_valid(k):
+	if not _on or not is_instance_valid(k) or who != _worker:
 		return
 	if ok or float(g.result.get("amount", 0.0)) > 0.0:   # a spill costs a serving too
 		_long -= 1
 		_stock_changed()
 	if ok and p.held == null:
 		_give(Catalog.make("long_drink", k.colour), "long")
+
+# A crate of that shelf straight into the hands (duo_bar_job: taken off a flatmate).
+func _give_two(type: String) -> void:
+	var p := _player()
+	if p == null or (p.held != null and is_instance_valid(p.held)):
+		return
+	var n := Catalog.make(SHELF_ITEMS[type][0])
+	n.set_meta("item", SHELF_ITEMS[type][1])
+	n.set_meta("shift", true)
+	p.hold_two_handed(n)
 
 func _shelf(type: String) -> void:
 	var p := _player()
@@ -1245,29 +1457,24 @@ func guide_targets(_id: String) -> Array:
 
 # party.long_scene(): the player themself is busy behind the bar.
 func working() -> bool:
-	return _on and _mode != "takeover" and is_instance_valid(_bar) and _inside()
+	if _duo() != null and _duo().working():
+		return true
+	return _on and _mode != "takeover" and is_instance_valid(_bar) and _inside() and (not Net.running or Net.who() == _worker)
 
 func _hud() -> void:
+	var meters := {"job": ID, "beer": _shown_stock(_beer), "long": _shown_stock(_long), "max": STOCK, "served": _served,
+		"time": _left, "tips": _tips, "streak": _streak} if _on else {}
+	var mine := not Net.running or Net.is_local(_worker)
 	var hud := jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.set_bar({"beer": _shown_stock(_beer), "long": _shown_stock(_long), "max": STOCK, "served": _served, "time": _left} if _on else {})
-		_show_tips(hud)
-
-# Under the shift's meters: the streak (from x2) and the tip jar.
-func _show_tips(hud: Node) -> void:
-	if not is_instance_valid(_tip_label):
-		var meters: Variant = hud.get("_meters")
-		if not (meters is Control):
-			return
-		_tip_label = Label.new()
-		_tip_label.position = Vector2(0, 31)
-		_tip_label.add_theme_font_size_override("font_size", 8)
-		_tip_label.add_theme_color_override("font_outline_color", Color.BLACK)
-		_tip_label.add_theme_constant_override("outline_size", 3)
-		meters.add_child(_tip_label)
-	_tip_label.visible = _on and (_tips > 0 or _streak >= 2)
-	_tip_label.text = "TIPS %d" % _tips + ("   x%d" % _streak if _streak >= 2 else "")
-	_tip_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3) if _streak >= 2 else Color.WHITE)
+	if hud != null and not (_duo() != null and _duo()._on):
+		hud.set_bar(meters if mine else {})
+	if _on and is_instance_valid(_board):
+		meters.time = ceilf(_left)
+		var data := {"ids": [Net.id_of(_worker)], "bar": meters,
+			"look": [float(meters.beer) / STOCK, float(meters.long) / STOCK], "act": _act}
+		if data != _board.get_meta("sent", {}):
+			_board.set_meta("sent", data)
+			Net.mirror.update(_board, data)
 
 # Time is up (or the bar is gone). A shift the flatmate took over counts as their work.
 func _finish(ok: bool) -> void:
@@ -1277,10 +1484,8 @@ func _finish(ok: bool) -> void:
 	if free and _slot < INF:   # not straight from one into the next
 		_slot = maxf(_slot, jobs._clock + REST)
 		_warned = false
-	var hud := jobs.get_node_or_null("hud")
-	if hud != null:
-		var extra := "" if _best < 2 else ", best streak x%d" % _best
-		hud.flash("SHIFT OVER - %d drinks, %d tips%s" % [_served, _tips, extra], 3.5)
+	var extra := "" if _best < 2 else ", best streak x%d" % _best
+	_say_why("SHIFT OVER - %d drinks, %d tips%s" % [_served, _tips, extra], 3.5)
 	jobs.by_helper = by_mate
 	jobs.complete(ID, ok)
 	jobs.by_helper = false
@@ -1300,12 +1505,16 @@ func _close() -> void:
 	_talk = null
 	if is_instance_valid(talk):   # cut short in the middle of a question: it goes with the shift
 		talk.end(false)
+	if Settings.quick:
+		_end_pour()
 	_send_off()
 	for o: Dictionary in _orders.duplicate():
 		_done(o)
 	if _coming != null:
 		_let_go(-1, _coming)
 		_coming = null
+	if Settings.quick:
+		_send_home()
 	for n: Node in _spots:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -1325,4 +1534,7 @@ func _close() -> void:
 			_in_front()
 	_draw_studio(false)
 	_hud()
+	if is_instance_valid(_board):
+		_board.queue_free()
+	_board = null
 	_scan = 0.0

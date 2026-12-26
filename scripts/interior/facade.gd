@@ -8,6 +8,7 @@ const Merge = preload("res://scripts/merge.gd")
 const L = preload("res://scripts/house_layout.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 const Bake = preload("res://scripts/interior/bake.gd")
+const Garden = preload("res://scripts/garden/garden.gd")
 const Trim = preload("res://scripts/interior/trim.gd")
 
 const ZINC := Color(3.0, 3.1, 3.2)   # x "metal" (dark): weathered zinc
@@ -143,22 +144,11 @@ static func _fence(h) -> void:
 			var x: float = lerpf(r[0], r[1], float(i) / n)
 			h._box(Vector3(x - 0.06, -0.05, 20.65), Vector3(x + 0.06, 1.52, 20.84), "metal", false)
 
-# A shrub: squashed low-poly ball.
-static func _shrub(h, x: float, z: float, r: float, hgt: float, mat: String) -> void:
-	var sm := SphereMesh.new()
-	sm.radius = r
-	sm.height = hgt * 2.0
-	sm.radial_segments = 6
-	sm.rings = 3
-	h.add_mesh(sm.get_mesh_arrays(), mat, Transform3D(Basis(Vector3.UP, x * 3.7 + z), Vector3(x, hgt * 0.45, z)), false)
-
 static func _beds(h) -> void:
 	var soil: String = h.tint("bark", Color(0.6, 0.5, 0.45))
-	var bush: String = h.tint("leaves", Color(0.8, 1.0, 0.75))
-	var bush2: String = h.tint("leaves", Color(1.15, 1.1, 0.7))
 	var edge: String = h.tint("concrete", Color(0.8, 0.78, 0.72))
-	# [x0, x1, z wall, direction away from the wall]
-	var runs := [[0.4, 12.0, L.D + 0.15, 1.0], [0.4, 13.6, L.N - 0.15, -1.0]]
+	# [x0, x1, z wall, direction away from the wall, windows above it (x)]
+	var runs := [[0.4, 12.0, L.D + 0.15, 1.0, [10.2]], [0.4, 13.6, L.N - 0.15, -1.0, [5.4, 12.75]]]
 	for r: Array in runs:
 		var z0: float = r[2]
 		var z1: float = z0 + r[3] * 0.62
@@ -168,7 +158,7 @@ static func _beds(h) -> void:
 		for i in n:
 			var x: float = r[0] + (i + 0.5) * (r[1] - r[0]) / n
 			var k := fposmod(sin(i * 12.9 + z0) * 437.5, 1.0)
-			_shrub(h, x, z0 + r[3] * 0.32, 0.26 + 0.1 * k, 0.24 + 0.24 * k, "flowers" if i % 3 == 1 else (bush if i % 2 == 0 else bush2))
+			Garden.bed_bush(x, z0 + r[3] * 0.32, i, k, r[4].any(func(w: float) -> bool: return absf(x - w) < 1.2))
 	# stepping stones from the driveway round the north side to the garden, and across the front lawn
 	for i in 9:
 		var k := fposmod(sin(i * 7.7) * 91.3, 1.0)
@@ -178,6 +168,7 @@ static func _beds(h) -> void:
 		_stone(h, 13.2 - i * 1.2, L.N - 1.5 - 0.3 * k, 0.3 + 0.07 * k)
 
 static func _stone(h, x: float, z: float, r: float) -> void:
+	Garden.stepping_stone(x, z)
 	h._box(Vector3(x - r, -0.05, z - r * 0.8), Vector3(x + r, 0.004, z + r * 0.8), h.tint("concrete", Color(0.95, 0.92, 0.85)), false)
 
 static func _street(h) -> void:

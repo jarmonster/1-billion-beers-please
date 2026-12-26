@@ -5,6 +5,9 @@
 # for the player that ends when the car is out of the picture, then ending.show_ending("BUSTED"). While the ambulance is there (ambulance.on_site) they park on the street.
 # The driveway around the car is kept empty meanwhile (crowd.keep_clear). No camera of the film is fixed: _find_shot() and
 # _find_view() test places against everything solid and against the paths of the shot.
+# Co-op: they go to the nearest free player, who answers for everybody; if that one leaves or blacks out, on to the next.
+# A wrong answer holds everybody: the host plays the film and sends its camera, every computer shows it.
+# Command line (tests): `-- --raid[=s]` danger is full after s s, `--answer=right|wrong` settles the talk without questions.
 extends Node
 
 const Catalog = preload("res://scripts/props/catalog.gd")
@@ -47,6 +50,7 @@ const CAR_BIT := 1 << 19    # the parked car, only while _find_view() looks
 const NAG := 20.0           # s between two warnings about loud music after a visit ...
 const NAG_FOR := 120.0      # ... for this long
 const SIT_T := 8.0          # s the officers let a sitting player sit
+const NET := ["net_siren", "net_put_away", "net_film", "net_cam", "net_photo"]
 
 const CalmJob := preload("res://scripts/jobs/calm_job.gd")
 
@@ -59,12 +63,30 @@ var _visiting := false
 var _skip := false
 var _cine := false
 var _space := false
+var _target: Node = null    # co-op: who they are after
+var _test := -1.0
+var _answer := ""
+var _cam: Camera3D          # co-op client: the film's camera ...
+var _film: CanvasLayer      # ... and its bars
 
 func setup(p: Node) -> void:
 	party = p
 	party.limit.connect(func(m: String) -> void:
 		if m == "danger":
 			visit())
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--raid"):
+			_test = float(a.get_slice("=", 1)) if a.contains("=") else 1.0
+		elif a.begins_with("--answer="):
+			_answer = a.get_slice("=", 1)
+	set_process(_test > 0.0)
+
+func _process(dt: float) -> void:
+	if not Net.client() and (not Net.running or Net.going):
+		_test -= dt
+		if _test <= 0.0:
+			set_process(false)
+			party.add("danger", 200.0)
 
 func _world() -> Node:
 	return party.get_parent()
@@ -73,20 +95,38 @@ func _jobs() -> Node:
 	return get_tree().get_first_node_in_group("jobs")
 
 func _player() -> CharacterBody3D:
-	return Net.who()
+	return _target if _target != null and is_instance_valid(_target) else Net.who()
+
+# f with Net.who() = the one they are after.
+func _as_target(f: Callable) -> Variant:
+	return Net.as_player(_player(), f)
 
 func _flash(text: String, secs := 5.0) -> void:
-	var j := _jobs()
-	var hud: Node = j.get_node_or_null("hud") if j != null else null
-	if hud != null:
-		hud.flash(text, secs)
+	Net.flash(null, text, secs)
 
 # Not in a minigame, the shot shift, a table game, or otherwise held.
-func _free_to_act() -> bool:
+func _free_to_act(pl: Node = null) -> bool:
 	var j := _jobs()
-	var pl := _player()
-	return pl != null and (j == null or not (j.busy or j.locked)) and not bool(pl.get("_sitting")) and not pl.frozen \
-		and pl.get("_mode") != "two"
+	if pl == null:
+		pl = _player()
+	return pl != null and (j == null or not Net.as_player(pl, func() -> bool: return j.busy or j.locked)) \
+		and not bool(pl.get("_sitting")) and not pl.frozen and pl.get("_mode") != "two"
+
+# Co-op: the one they were after is gone, or their blackout came in between (drunk_fx.gd).
+func _lost() -> bool:
+	if not Net.running or _ended():
+		return false
+	return _target == null or not is_instance_valid(_target) or not Net.roster.has(Net.id_of(_target)) \
+		or Net.state(_target).stage != "police"
+
+func _drop_target() -> void:
+	if _target != null and is_instance_valid(_target) and Net.roster.has(Net.id_of(_target)):
+		if Net.state(_target).stage == "police":
+			_target.frozen = false
+			party.leave_stage("police", _target)
+	_target = null
+	for c: CharacterBody3D in officers:
+		c.move_dir = Vector3.ZERO
 
 func _sleep(secs: float) -> void:
 	await get_tree().create_timer(secs, false).timeout
@@ -94,19 +134,40 @@ func _sleep(secs: float) -> void:
 func _ended() -> bool:
 	return party.stage == "ending"
 
-# Waits until the player can be talked to; with `claim` also for the stage, taken in the same frame.
-func _wait_free(claim := false) -> void:
+# Waits until the player can be talked to; with `claim` also for the stage, taken in the same frame. False: lost (co-op).
+func _wait_free(claim := false) -> bool:
 	var sat := 0.0
 	while not _ended():
-		if _free_to_act() and (not claim or party.take_stage("police")):
-			return
-		var pl := _player()
+		if claim and Net.running:
+			if _pick_target():
+				return true
+		elif _lost():
+			return false
+		elif _free_to_act() and (not claim or party.take_stage("police")):
+			return true
 		var j := _jobs()
-		if pl != null and bool(pl.get("_sitting")) and not (j != null and (j.busy or j.locked)) and not get_tree().paused:
-			sat += get_process_delta_time()
-			if sat > SIT_T and pl.has_method("stand"):
-				pl.call("stand")
+		for pl: Node in (Net.players() if claim and Net.running else [_player()]):
+			if pl != null and bool(pl.get("_sitting")) and not get_tree().paused \
+					and not (j != null and Net.as_player(pl, func() -> bool: return j.busy or j.locked)):
+				sat += get_process_delta_time()
+				if sat > SIT_T and pl.has_method("stand"):
+					pl.call("stand")
 		await get_tree().process_frame
+	return false
+
+# The free player nearest to the officers, whose stage is theirs from now on.
+func _pick_target() -> bool:
+	var at: Vector3 = officers[0].global_position
+	var free: Array = party.free_players().filter(func(p: Node) -> bool: return _free_to_act(p))
+	free.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
+	for p: Node in free:
+		if party.take_stage("police", p):
+			_target = p
+			return true
+	return false
+
+func net_put_away() -> void:
+	_put_away()
 
 func _put_away() -> void:
 	var j := _jobs()
@@ -130,33 +191,49 @@ func visit() -> void:
 	while crowd != null and not bool(crowd.get("ready_nav")) and crowd.is_inside_tree() and int(crowd.get("HEROES")) > 0:
 		await _sleep(0.5)
 	_get_out()
-	await _wait_free(true)   # until then they wait by the car
-	if _ended():
-		return
-	party.easy = true
-	await _approach()
-	await _wait_free()
-	if _ended():
-		return
-	party.easy = false
-	_put_away()
+	_target = null
+	var passed: Variant = null
+	while passed == null:
+		if not await _wait_free(true):   # until then they wait by the car
+			return
+		passed = await _call_on()
+		if _ended():
+			return
+		if passed == null:
+			_drop_target()
+	if passed:
+		await _goodbye()
+	else:
+		await _arrest()
+
+# Over to the one whose stage was just taken, and the questions: passed or not, null = lost them (co-op).
+func _call_on() -> Variant:
+	_as_target(func() -> void: party.easy = true)
+	if not await _approach() or not await _wait_free():
+		return null
+	_as_target(func() -> void: party.easy = false)
 	var pl := _player()
+	if Net.is_local(pl):
+		_put_away()
+	else:
+		Net.tell(pl, "police", "net_put_away")
 	for i in 2:   # the player wandered off in the meantime
 		if officers[i].global_position.distance_to(pl.global_position) > 3.5:
 			_fade_in(officers[i], i)
 	pl.frozen = true
+	if Net.running:
+		for other: Node in Net.players():
+			if other != pl:
+				Net.flash(other, "The police are questioning %s" % Net.name_of(pl), 5.0)
 	var stage := TalkStage.stage(pl, officers[0])   # in view, and the player stands
 	if visits > 1:
 		officers[0].set_talking(true)
 		_flash("Officer: You again. Better get every answer right.", 3.0)
 		await _sleep(2.0)
 		officers[0].set_talking(false)
-	var passed: bool = await _questions()
+	var passed: Variant = null if _lost() else await _questions()
 	TalkStage.release(stage)
-	if passed:
-		await _goodbye()
-	else:
-		await _arrest()
+	return null if _lost() else passed
 
 # ---------- arriving ----------
 
@@ -222,9 +299,30 @@ func _siren() -> AudioStreamPlayer3D:
 	a.unit_size = 14.0
 	a.volume_db = -6.0
 	a.process_mode = Node.PROCESS_MODE_ALWAYS   # heard through a full-screen game, too
-	a.autoplay = true
+	a.autoplay = not Settings.own_sound_only()
 	car.add_child(a)
 	return a
+
+# Co-op client: the siren on the copy of the car (it comes with the mirror a moment later).
+func net_siren(secs: float) -> void:
+	for i in 120:
+		car = _copy("police_car")
+		if car != null:
+			break
+		await get_tree().process_frame
+	if car == null:
+		return
+	var a := _siren()
+	await _sleep(secs)
+	if is_instance_valid(a):
+		a.queue_free()
+
+func _copy(type: String) -> Node3D:
+	for n: Node in get_tree().get_nodes_in_group("catalog"):
+		var made: Array = n.get_meta("made", [])
+		if not n.is_in_group("furniture") and made.size() == 3 and str(made[0]) == type:
+			return n
+	return null
 
 func _arrive() -> void:
 	var amb: Node = party.get_node_or_null("ambulance")
@@ -239,10 +337,12 @@ func _arrive() -> void:
 		car.visible = false
 		await _clear_yard(YARD, ASIDE_T)
 		car.visible = true
+	Net.tell(null, "police", "net_siren", [(0.0 if on_street else ASIDE_T) + 4.5])
 	await _drive(curve, 4.5, false, 1.0)
 	siren.queue_free()
-	var d: Vector3 = car.global_basis.inverse() * (_player().global_position - car.global_position)
-	_car_solid(absf(d.x) > 1.3 or absf(d.z) > 2.7 or d.y > 2.0)
+	_car_solid(Net.players().all(func(p: Node3D) -> bool:
+		var d: Vector3 = car.global_basis.inverse() * (p.global_position - car.global_position)
+		return absf(d.x) > 1.3 or absf(d.z) > 2.7 or d.y > 2.0))
 
 func _rects(list: Array) -> Array:
 	return list.map(func(r: Array) -> PackedVector2Array:
@@ -303,15 +403,17 @@ func _follow(c: CharacterBody3D, path: PackedVector3Array) -> bool:
 	return true
 
 # Both officers walk to the player; after WALK_LIMIT the first one (at least) fades in beside them.
-func _approach() -> void:
+func _approach() -> bool:
 	var t := 0.0
 	var repath := 0.0
 	var paths := [PackedVector3Array(), PackedVector3Array()]
 	var there := [false, false]
 	while not there[0] and t < WALK_LIMIT:
 		await get_tree().physics_frame
+		if _lost():
+			return false
 		var j := _jobs()
-		if (j != null and j.busy) or get_tree().paused:
+		if (j != null and _as_target(func() -> bool: return j.busy)) or get_tree().paused:
 			continue
 		var dt := get_physics_process_delta_time()
 		t += dt
@@ -336,6 +438,7 @@ func _approach() -> void:
 		officers[i].move_dir = Vector3.ZERO
 		if not there[i]:
 			_fade_in(officers[i], i)
+	return true
 
 func _fade_in(c: CharacterBody3D, i: int) -> void:
 	var pl := _player()
@@ -356,30 +459,33 @@ func _fade_in(c: CharacterBody3D, i: int) -> void:
 # ---------- questions ----------
 
 func _questions() -> bool:
-	if not ResourceLoader.exists(TALK):
-		return true
+	if not ResourceLoader.exists(TALK) or _answer != "":
+		if _answer != "":
+			await _sleep(1.0)
+		return _answer != "wrong"
 	var talk = load(TALK)
-	var cool: bool = party.has_aura()   # settled here: it may fade below the line while they ask
+	var cool: bool = _as_target(party.has_aura)   # settled here: it may fade below the line while they ask
 	var need := (2 if visits == 1 else 3) - int(cool)
 	var ctx: Dictionary = talk.pick_set("police").duplicate()
 	ctx["npc"] = officers[0]
 	ctx["name"] = "Officer"
 	ctx["stop_on_wrong"] = need == 3
-	ctx["time"] = float(ctx.get("time", talk.POLICE_T)) * (1.0 + 0.5 * party.aura_k())
+	ctx["time"] = float(ctx.get("time", talk.POLICE_T)) * (1.0 + 0.5 * float(_as_target(party.aura_k)))
 	ctx["cool"] = cool
-	var g: Node = _jobs().play("talk", ctx)
+	var g: Node = _jobs().play("talk", ctx, _player())
 	while g == null:   # something else got in first: ask after it
 		await _sleep(0.5)
-		await _wait_free()
-		g = _jobs().play("talk", ctx)
+		if not await _wait_free():
+			return false
+		g = _jobs().play("talk", ctx, _player())
 	await g.finished
 	var res: Dictionary = g.result
 	return not res.get("quit", false) and int(res.get("right", 0)) >= need
 
 func _goodbye() -> void:
-	party.event("police_left")
-	party.easy = true   # the player goes on, the stage stays theirs until the car is gone
 	var pl := _player()
+	party.event("police_left", pl)
+	_as_target(func() -> void: party.easy = true)   # the player goes on, the stage stays theirs until the car is gone
 	pl.frozen = false
 	_flash("Officer: Keep it down. Good night.", 5.0)
 	_watch_music()
@@ -407,7 +513,9 @@ func _goodbye() -> void:
 	car.queue_free()
 	car = null
 	_yard_free()
-	party.leave_stage("police")
+	if _target == null or is_instance_valid(_target):
+		party.leave_stage("police", _target)
+	_target = null
 	_visiting = false
 	if party.raided:   # full again while they were still leaving
 		visit()
@@ -423,7 +531,7 @@ func _watch_music() -> void:
 		left -= 1.0
 		wait -= 1.0
 		var jobs := _jobs()
-		if wait > 0.0 or jobs == null or jobs.busy:
+		if wait > 0.0 or jobs == null or (jobs.busy and not Net.running):
 			continue
 		var snd: Node = party.get_node_or_null("sound")
 		if snd == null or snd.nuisance() <= 0.0:
@@ -472,6 +580,8 @@ func _in_picture(cam: Camera3D) -> bool:
 
 # The arrest as a picture for the ending (the newspaper prints it), without the black bars.
 func _photo() -> void:
+	if DisplayServer.get_name() == "headless":   # (nothing is drawn there, the signal never comes)
+		return
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	if img != null and not img.is_empty():
@@ -768,11 +878,8 @@ func _clear_shot(eye: Vector3, people: Array) -> void:
 	crowd.keep_clear([Geometry2D.convex_hull(pts)], L.level_at((people[0] as Vector3).y + 0.1))
 	crowd.clear_now(true)
 
-func _arrest() -> void:
-	var pl := _player()
-	pl.frozen = true
-	_cine = true
-	_skip = false
+# No HUD, no hands, no bodies of the players: what every computer does before the film (the letterbox, too).
+func _film_on() -> CanvasLayer:
 	var j := _jobs()
 	var hud: Node = j.get_node_or_null("hud") if j != null else null
 	if hud != null:   # no meters or hints over the film (the ending keeps it that way)
@@ -782,22 +889,50 @@ func _arrest() -> void:
 	for n: Node in get_tree().get_nodes_in_group("thought_bubbles"):
 		n.set_process(false)
 		n._layer.visible = false
+	var pl := Net.local()
 	if pl.has_method("show_arms"):
 		pl.call("show_arms", false)
+	pl.cam.visible = false   # first-person arms and anything carried
+	for p: Node in Net.players():
+		if p.get("body") != null:
+			p.body.visible = false
+	return _bars()
+
+func _arrest() -> void:
+	var pl := _player()
+	if Net.running:
+		party.seize("police")   # everybody watches
+		for p: Node in Net.players():
+			p.frozen = true
+		Net.as_player(pl, func() -> void: party.happened.emit("busted", 0.0))
+	pl.frozen = true
+	_cine = true
+	_skip = false
 	var yaw := pl.rotation.y + PI   # characters face +z, the player -z
+	var at: Vector3 = pl.global_position
+	var look: Dictionary = _look_copy(Color(0.45, 0.47, 0.5), Color(0.24, 0.34, 0.54))
+	if Net.running:
+		look = load("res://scripts/net/looks.gd").look(int(Net.roster[Net.id_of(pl)].look))
+	await get_tree().process_frame   # their games are closed now
+	await get_tree().process_frame
+	Net.tell(null, "police", "net_film", [true])
+	var bars := _film_on()
 	var me: CharacterBody3D = Character.new()
 	me.set_meta("police", true)
 	_world().add_child(me)
-	me.setup(_look_copy(Color(0.45, 0.47, 0.5), Color(0.24, 0.34, 0.54)))
+	me.setup(look)
 	for c: CharacterBody3D in officers:
 		c.set_ghost(0.0)
 	var cam := Camera3D.new()
 	cam.fov = 65.0
 	add_child(cam)
 	cam.current = true
-	pl.cam.visible = false   # first-person arms and anything carried
-	var bars := _bars()
-	var shot := _find_shot(pl.global_position, yaw)
+	var door := [0.0]
+	var send := func() -> void:
+		Net.tell(null, "police", "net_cam", [cam.global_transform, cam.fov, door[0]])
+	if Net.running:
+		get_tree().process_frame.connect(send)
+	var shot := _find_shot(at, yaw)
 	if not shot.is_empty():
 		yaw = shot.yaw
 		_still(me, shot.me, yaw)
@@ -810,6 +945,7 @@ func _arrest() -> void:
 		officers[0].cuff(me)
 		await _run(1.2)
 		if not _skip:
+			Net.tell(null, "police", "net_photo")
 			await _photo()
 		await _run(0.4)
 		me.set_cuffed(true)
@@ -836,11 +972,14 @@ func _arrest() -> void:
 	me.face(me.global_position + t.basis * Vector3(-1, 0, 0))
 	var roof := _roof()
 	await _run(0.7, func(k: float) -> void:
+		door[0] = k
 		flasher.set_door(k)
 		_duck(me, smoothstep(0.3, 1.0, k), roof))
 	await _march([me], [[me.global_position, t * BACK_SEAT]], 1.1, cam, me)
 	me.visible = false
-	await _run(0.6, func(k: float) -> void: flasher.set_door(1.0 - k))
+	await _run(0.6, func(k: float) -> void:
+		door[0] = 1.0 - k
+		flasher.set_door(1.0 - k))
 	await _run(0.3)
 	for c: CharacterBody3D in officers:
 		c.visible = false
@@ -855,8 +994,38 @@ func _arrest() -> void:
 	me.queue_free()
 	car.visible = false
 	flasher.on = false
+	if Net.running:
+		get_tree().process_frame.disconnect(send)
+		Net.tell(null, "police", "net_film", [false])
 	party.leave_stage("police")
 	party.get_node("ending").show_ending("BUSTED")
+
+# Co-op client: the host's film, seen through the host's camera (the people and the car come with the mirror).
+func net_film(on: bool) -> void:
+	if not on:
+		if _film != null:
+			_film.queue_free()
+		_film = null
+		return
+	get_tree().call_group("pause_menu", "queue_free")
+	_film = _film_on()
+	_film.get_node("Skip").visible = false
+	_cam = Camera3D.new()
+	add_child(_cam)
+	_cam.global_transform = Net.local().cam.global_transform
+	_cam.current = true
+
+func net_cam(xf: Transform3D, fov: float, door: float) -> void:
+	if _cam == null:
+		return
+	_cam.global_transform = xf
+	_cam.fov = fov
+	var c := _copy("police_car")
+	if c != null:
+		c.get_node("Flasher").set_door(door)
+
+func net_photo() -> void:
+	_photo()
 
 # Letterbox + skip hint.
 func _bars() -> CanvasLayer:
@@ -871,7 +1040,7 @@ func _bars() -> CanvasLayer:
 		layer.add_child(r)
 	var l := Label.new()
 	l.name = "Skip"
-	l.text = "%s: skip" % Settings.key_name("jump")
+	l.text = "%s: skip" % Settings.pad(Settings.key_name("jump"), "Press on")
 	l.position = Vector2(198, 224)
 	l.size = Vector2(118, 12)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

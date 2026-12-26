@@ -37,10 +37,15 @@ var _claimed := []       # job ids a flatmate is on
 var _event: Dictionary   # the last "event" and its frame: the aura that comes with it is added there
 var _event_frame := -1
 var _task := -1          # the writing thread
+var real := false        # not the tutorial, not a test: this night counts (records, splash)
+var deeds := {}          # co-op, host: peer id -> {"name": String, "n": {event -> times}}
 
 func setup(p: Node) -> void:
 	party = p
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if Net.running:
+		party.happened.connect(_deed)
+	real = not Settings.practice and not _test_run()
 	var folder := _folder()
 	if folder == "":
 		set_process(false)
@@ -70,8 +75,7 @@ func _folder() -> String:
 			var f := a.substr(a.find("=") + 1)
 			DirAccess.make_dir_recursive_absolute(f)
 			return f
-	# tests: headless, or tasks/quiet/godot.sh (its own copy of Godot, no sound)
-	if DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy" or "godot-quiet" in OS.get_executable_path():
+	if _test_run() or Net.client():   # (co-op: the host has the whole night)
 		return ""
 	if OS.has_feature("editor"):   # run from the project
 		var f := ProjectSettings.globalize_path("res://feedback/nights")
@@ -79,6 +83,20 @@ func _folder() -> String:
 			return f
 	DirAccess.make_dir_recursive_absolute("user://nights")
 	return "user://nights"
+
+# Tests: headless, or tasks/quiet/godot.sh (its own copy of Godot, no sound).
+func _test_run() -> bool:
+	return DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy" or "godot-quiet" in OS.get_executable_path()
+
+# Co-op: what each player did, for the group chat (recap.gd).
+func _deed(what: String, _got: float) -> void:
+	var p := Net.who()
+	if p == null:
+		return
+	var id := Net.id_of(p)
+	if not deeds.has(id):
+		deeds[id] = {"name": Net.name_of(p), "n": {}}
+	deeds[id].n[what] = int(deeds[id].n.get(what, 0)) + 1
 
 func _process(dt: float) -> void:
 	if _jobs == null:

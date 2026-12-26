@@ -38,7 +38,7 @@ func _run() -> void:
 	await Pace.add_house(main, get_tree(), func(_k: float) -> void: pass)
 	await get_tree().create_timer(0.5).timeout
 	player.process_mode = Node.PROCESS_MODE_INHERIT
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Settings.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.look_at_point(Vector3(9.0, 1.5, 9.0))   # down the hallway, not at the wall
 	var coach := Coach.new()
 	coach.name = "Coach"

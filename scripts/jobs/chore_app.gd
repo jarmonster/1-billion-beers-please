@@ -26,9 +26,10 @@ static func draw(phone: Node, on: Control, screen: Rect2, rows: Array, pick: int
 			done += int(r.done)
 	for dx in 2:   # twice, a pixel apart: bold
 		on.draw_string(f, o + Vector2(5 + dx, 12), "FLATTASTIC", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, CORAL)
-	var count := "%d/%d done" % [done, total]
-	phone._put(on, o.x + w - phone._width(count) - 4, o.y + 11, count, GREY)
-	phone._box(on, Rect2(o.x + 5, o.y + 16, w - 10, 4), BLUSH, 2)
+	if total > 0:   # the quick lobby's list has no chores
+		var count := "%d/%d done" % [done, total]
+		phone._put(on, o.x + w - phone._width(count) - 4, o.y + 11, count, GREY)
+		phone._box(on, Rect2(o.x + 5, o.y + 16, w - 10, 4), BLUSH, 2)
 	if done > 0:
 		phone._box(on, Rect2(o.x + 5, o.y + 16, maxf(4.0, (w - 10) * done / total), 4), CORAL, 2)
 	# Nico's last line, along the bottom
@@ -42,16 +43,19 @@ static func draw(phone: Node, on: Control, screen: Rect2, rows: Array, pick: int
 	var tw := w - 29.0
 	var high := 0.0 if said == "" else f.get_multiline_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, tw, 8).y
 	var strip_h := maxf(22.0, minf(high, f.get_height(8) * SAID) + 5.0)
+	if said == "" and not typing:
+		strip_h = 0.0   # nobody to quote
 	var strip := Rect2(o.x, screen.end.y - FOOT - strip_h, w, strip_h)
-	on.draw_rect(strip, BLUSH)
-	on.draw_rect(Rect2(strip.position, Vector2(w, 1)), CORAL)
-	phone._portrait(on, strip.position + Vector2(4, 3), phone._pinned)
-	if typing:
-		phone._dots(on, strip.position + Vector2(27, 11))
-	else:
-		on.draw_multiline_string(f, strip.position + Vector2(24, 11), said, HORIZONTAL_ALIGNMENT_LEFT, tw, 8, SAID, INK)
+	if strip_h > 0.0:
+		on.draw_rect(strip, BLUSH)
+		on.draw_rect(Rect2(strip.position, Vector2(w, 1)), CORAL)
+		phone._portrait(on, strip.position + Vector2(4, 3), phone._pinned)
+		if typing:
+			phone._dots(on, strip.position + Vector2(27, 11))
+		else:
+			on.draw_multiline_string(f, strip.position + Vector2(24, 11), said, HORIZONTAL_ALIGNMENT_LEFT, tw, 8, SAID, INK)
 	# the cards
-	var top := o.y + 24.0
+	var top := o.y + (24.0 if total > 0 else 18.0)
 	var room := strip.position.y - top - 2.0
 	var at: Array[float] = []
 	var sum := 0.0
@@ -82,7 +86,7 @@ static func draw(phone: Node, on: Control, screen: Rect2, rows: Array, pick: int
 				on.draw_rect(tick.grow(-1), Color.WHITE)
 			phone._put(on, card.position.x + 15, y + 9, str(r.label), GREY if r.done else INK, card.size.x - 18)
 		else:
-			phone._put(on, card.position.x + 4, y + 9, str(r.text), CORAL if not chosen else INK, card.size.x - 8)
+			phone._put(on, card.position.x + 4, y + 9, str(r.text), GREY if r.get("off", false) else (CORAL if not chosen else INK), card.size.x - 8)
 	# more above / below
 	if scroll > 0.0:
 		phone._put(on, o.x + w - 6, top + 7, "^", GREY)

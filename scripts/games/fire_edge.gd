@@ -56,7 +56,6 @@ uniform float glow;    // light of the fire on the picture
 uniform float fry;
 uniform float t;
 """ + LIB + """
-const vec2 SIZE = vec2(320.0, 240.0);
 
 vec3 fire(float h) {
 	vec3 c = mix(vec3(0.13, 0.01, 0.03), vec3(0.45, 0.03, 0.02), smoothstep(0.05, 0.22, h));
@@ -66,12 +65,13 @@ vec3 fire(float h) {
 	return mix(c, vec3(1.0, 0.97, 0.72), smoothstep(0.8, 1.02, h));
 }
 
+// The fire is 320x240 and stands on the bottom edge; `size` is the whole picture (taller in a split screen pane).
 float heat(vec2 p) {
-	return texture(field, (p + 0.5) / SIZE).r;
+	return texture(field, (p + 0.5) / vec2(320.0, 240.0)).r;
 }
 
-vec3 pic(vec2 p) {
-	return texture(screen, (clamp(p, vec2(0.0), SIZE - 1.0) + 0.5) / SIZE).rgb;
+vec3 pic(vec2 p, vec2 size) {
+	return texture(screen, (clamp(p, vec2(0.0), size - 1.0) + 0.5) / size).rgb;
 }
 
 // Lens flare of every fried meme: core, long flat streak, short upright one
@@ -82,9 +82,11 @@ float glint(vec2 d, float r) {
 }
 
 void fragment() {
-	vec2 p = floor(UV * SIZE);
-	float d = bayer(p);
-	vec2 v = texture(field, (p + 0.5) / SIZE).rg;
+	vec2 size = round(1.0 / SCREEN_PIXEL_SIZE);
+	vec2 at_px = floor(UV * size);   // in the picture
+	vec2 p = at_px - vec2(0.0, size.y - 240.0);   // in the fire
+	float d = bayer(at_px);
+	vec2 v = texture(field, (p + 0.5) / vec2(320.0, 240.0)).rg;
 	// fried: sharpened much too far, saved as 8x8 JPEG blocks with ringing where the flame has an edge
 	vec2 b = floor(p / 8.0);
 	vec2 in_b = p - b * 8.0;
@@ -99,7 +101,8 @@ void fragment() {
 	v.r += ((raw - around) * 2.6 + ring * 0.26 * edge) * fry * smoothstep(0.04, 0.2, max(raw, mid));
 	v.r = clamp(v.r, 0.0, 1.1);
 	// the counter on the left stays readable: the fire is dark behind it
-	vec2 at = (p - vec2(19.0, 105.0)) / vec2(30.0, 24.0);
+	// (it sits in the 320x240 frame in the middle)
+	vec2 at = (at_px - vec2(19.0, 105.0 + floor((size.y - 240.0) * 0.5))) / vec2(30.0, 24.0);
 	float calm = smoothstep(0.5, 1.1, length(at));
 	v.r *= mix(0.22, 1.0, calm);
 	float steps = mix(18.0, 9.0, fry);
@@ -113,11 +116,11 @@ void fragment() {
 	float w = clamp(floor((lit * 1.7 - 0.12 + (hash(b + 3.1) - 0.5) * 0.12) * 8.0) / 8.0, 0.0, 1.0) * fry * calm;
 	lit = floor(lit * 14.0 + d) / 14.0 * 0.45;
 	float split = floor(1.0 + 3.0 * w + 2.0 * flare * fry) * (p.x < 160.0 ? 1.0 : -1.0);
-	vec3 c = vec3(pic(p + vec2(split, 0.0)).r, pic(p).g, pic(p - vec2(split, 0.0)).b);
+	vec3 c = vec3(pic(at_px + vec2(split, 0.0), size).r, pic(at_px, size).g, pic(at_px - vec2(split, 0.0), size).b);
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c = vec3(l) + (c - l) * (1.0 + 2.6 * w);
 	c = (c - 0.35) * (1.0 + 1.3 * w) + 0.35 + (ring * 0.14 + (hash(b + tick) - 0.5) * 0.12) * w;
-	c = mix(pic(p), floor(clamp(c, 0.0, 1.0) * 10.0 + 0.5) / 10.0, step(0.01, w));
+	c = mix(pic(at_px, size), floor(clamp(c, 0.0, 1.0) * 10.0 + 0.5) / 10.0, step(0.01, w));
 	c = mix(c, vec3(1.0, 0.33, 0.06), lit);
 	float s = floor(smoothstep(0.03, 0.5, v.g) * 5.0 + d) / 5.0 * 0.7;
 	c = mix(c, vec3(0.33, 0.3, 0.31), s);

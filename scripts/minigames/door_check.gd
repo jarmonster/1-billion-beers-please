@@ -8,6 +8,8 @@
 # drawn on with a marker). Only the number gives them away for sure.
 # Esc asks whether to give up (minigame.gd ask_give_up); giving up = result.quit, the shift ends.
 #          (empty / test ctx: random ones).
+# Tags on the photo say what stands out about them ("meters", the same numbers their brain gets). They have to be READ: every
+# face is neutral, and tags and photos have the same colours for everybody (user, 2026-12-25).
 # A profile carries its own questions: "p1" (2, under the quote) and "p2" (4, above the flatmate's comment), each
 # [{"q", "a"}]. Without them the old fields (known, drink, invited, with, brings, last) are asked.
 # result: {"choice": 0 come in / 1 not tonight, "timeout": bool, "quit": bool (Esc: card closed)}
@@ -35,6 +37,16 @@ const GREY := Color(0.42, 0.39, 0.45)
 const CREAM := Color(0.96, 0.93, 0.87)
 const GREEN := Color(0.1, 0.62, 0.28)
 const RED := Color(0.82, 0.16, 0.2)
+# meter -> value -> tag on the photo; at most TAGS of them, the strongest first
+const TAGS := 2
+const TAG_COL := Color(0.12, 0.1, 0.16)
+const TAG := {
+	"aggressive": {5: "short fuse"},
+	"party": {5: "party animal", 4: "loves to dance", 1: "wallflower"},
+	"alcoholic": {5: "drinks a lot", 4: "thirsty", 1: "barely drinks"},
+	"smoking": {5: "chain smoker", 4: "smoker"},
+	"chatty": {5: "chatterbox", 4: "talkative", 1: "hardly talks"},
+}
 
 var _card: Control
 var _pages: Array = []     # one Control per page
@@ -51,6 +63,7 @@ var _scramble_t := 0.0
 var _look := {}
 var _kid := false
 var _stache := false
+var _tags: Array = []       # texts
 var _rng := RandomNumberGenerator.new()
 var _bold: FontVariation
 var _photo := Rect2(4, 8, 192, 86)   # card space; as tall as the prompts leave room for
@@ -88,12 +101,12 @@ func _init() -> void:
 	overlay = true
 
 func _ready() -> void:
-	_mouse_before = Input.mouse_mode
+	_mouse_before = Settings.mouse_mode
 	super()
 
 func _exit_tree() -> void:
 	super()
-	Input.mouse_mode = _mouse_before
+	Settings.mouse_mode = _mouse_before
 
 func begin(c: Dictionary) -> void:
 	super.begin(c)
@@ -103,6 +116,7 @@ func begin(c: Dictionary) -> void:
 		p = load_profiles().pick_random()
 	_kid = is_underage(p)
 	_stache = bool(p.get("moustache", false))
+	_tags = tags_of(p.get("meters", {}))
 	_look = ctx.get("template", {})
 	if _look.is_empty():
 		_look = Templates.kid(_rng) if _kid else Templates.guest(_rng, bool(p.female))
@@ -151,7 +165,7 @@ func begin(c: Dictionary) -> void:
 	_parent = _card
 	var n := _text("guest %d of %d" % [int(ctx.get("index", 1)), int(ctx.get("count", 6))], Rect2(50, 199, 100, 12), 8, INK, false)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_text("%s/%s more" % [Settings.key_name("forward"), Settings.key_name("back")], Rect2(78, 210, 90, 12), 8, GREY, false)
+	_text(Settings.pad("%s/%s more" % [Settings.key_name("forward"), Settings.key_name("back")], "MORE: page 2"), Rect2(78, 210, 90, 12), 8, GREY, false)
 	_scramble()
 	_marks = Control.new()
 	_marks.size = CARD.size
@@ -164,6 +178,15 @@ func begin(c: Dictionary) -> void:
 	_fx.draw.connect(_draw_fx)
 	add_child(_fx)
 	_place()
+
+# What stands out about them, the strongest first.
+static func tags_of(m: Dictionary) -> Array:
+	var out: Array = []
+	for v: int in [5, 4, 1]:
+		for k: String in TAG:
+			if int(m.get(k, 3)) == v and TAG[k].has(v) and out.size() < TAGS:
+				out.append(TAG[k][v])
+	return out if not out.is_empty() else ["easygoing"]
 
 # The guest's questions under `key` as [prompt, answer]; `old` = [prompt, field] for an entry without them.
 func _pairs(p: Dictionary, key: String, old: Array) -> Array:
@@ -202,6 +225,11 @@ func _draw_marks() -> void:
 		rim.set_corner_radius_all(10)
 		rim.anti_aliasing = false
 		_marks.draw_style_box(rim, Rect2(Vector2.ZERO, CARD.size))
+
+# The phone's MORE button.
+func other_page() -> void:
+	_hint = HINT_T
+	_turn(1 - _page)
 
 func _turn(to: int) -> void:
 	if to == _page:
@@ -351,8 +379,11 @@ func _input(e: InputEvent) -> void:
 		elif e.keycode in [Settings.code("left"), KEY_LEFT, Settings.code("right"), KEY_RIGHT]:
 			get_viewport().set_input_as_handled()
 			_hint = HINT_T
+			var choice := 0 if e.keycode in [Settings.code("right"), KEY_RIGHT] else 1
 			if _t > ARM_T and _fly < 0.0 and not _dragging:
-				_swipe(0 if e.keycode in [Settings.code("right"), KEY_RIGHT] else 1)
+				_swipe(choice)
+			elif Settings.pane and _t <= ARM_T:   # the phone has these buttons only while a card is up: it is meant
+				_early = choice
 			return
 	super(e)
 
@@ -477,6 +508,13 @@ func _portrait(on: Control) -> void:
 		r.call(12, 8, 24, 10, hc)
 		r.call(9 if hat in [3, 4, 5] else (30 if hat == 1 else 6), 16, 30 if hat in [3, 4, 5] else 12, 3, hc.darkened(0.2))
 	on.draw_rect(Rect2(_photo.position.x, _photo.end.y - 32.0, _photo.size.x, 32), Color(0, 0, 0, 0.35))
+	var f := ThemeDB.fallback_font
+	var y := _photo.end.y - 34.0 - 12.0 * _tags.size()
+	for t: String in _tags:
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		_round(on, Rect2(8, y, w + 8.0, 11), TAG_COL, 4)
+		on.draw_string(f, Vector2(12, y + 8.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
+		y += 12.0
 
 func _stamp(text: String, at: Vector2, angle: float, col: Color, a: float) -> void:
 	if a <= 0.01:

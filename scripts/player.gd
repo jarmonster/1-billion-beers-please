@@ -8,6 +8,7 @@ extends CharacterBody3D
 
 signal acted(kind: String)   # a one-shot everybody can see begins: sip, puff, shot, knock, cup, throw, press (co-op: Net)
 
+const SmokePuff = preload("res://scripts/character/smoke.gd")
 const Character = preload("res://scripts/character/character.gd")
 const HELD_SHADER = preload("res://shaders/psx_held.gdshader")
 const WORLD_SHADER = preload("res://shaders/psx.gdshader")
@@ -84,8 +85,13 @@ var idle_t := 0.0
 var _nerves := 0.0   # smoothed stress for the tremble
 var keys := {}   # "kitchen" -> true once picked up
 var _jump_lock := false
-var frozen := false   # overlay minigame (Jobs.play): no move, look or interact
+var frozen := false:   # overlay minigame (Jobs.play): no move, look or interact
+	set(v):
+		frozen = v
+		if v:
+			_holding = ""
 var talk_to: Node3D = null   # hold_talk(): in a conversation with them
+var _glide := Vector3.ZERO   # see _glide_cam()
 var pinned := false   # tied to a spot (shot shift): no walking, jumping or being pushed; look and click work
 var held: Node3D = null   # carried item (hold / take), hangs under the camera
 var cig: Node3D = null    # cigarette in the left hand, independent of `held` (gone when both hands carry something)
@@ -109,9 +115,19 @@ const BagEmpty := preload("res://scripts/hold/bag_empty.gd")
 const BagFull := preload("res://scripts/hold/bag_full.gd")
 const GRIP_GLASS := Vector3(0.0, -0.045, -0.088)
 const GRIP_CIG := Vector3(-0.018, 0.0, -0.135)
+# The cigarette in your own hand: held near the mouth end (-0.0425), so that the paper shows past the fingers, and burnt down
+# further than the others see it (character.gd burn), or the fingers would hide how much is gone.
+const CIG_GRIP := -0.03
+const CIG_STUB := -0.004
 static var BASIS_GLASS := Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1))   # item up = thumb side
 static var BASIS_CIG := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))     # item +z = out of the back of the hand
-const ACT_T := {"sip": 1.35, "puff": 1.6, "cup": 1.35, "throw": 0.6, "shot": 1.7, "knock": 1.1}
+# Sip and puff, held on: s until the first swallow / drag counts, between two counts, and to take the hand down after the last.
+const FIRST := {"sip": 0.9, "puff": 1.15}
+const SWALLOW := 0.95
+const DRAG := 0.7            # the ember glows and the paper burns this long before a drag counts
+const AWAY := 0.8            # ... and between two the cigarette goes a little away
+const LOWER := 0.45
+const ACT_T := {"cup": 1.35, "throw": 0.6, "shot": 1.7, "knock": 1.1}
 var _mode := ""
 var _swapped: Array = []       # [mesh, material_override, surface overrides, cast_shadow] to restore
 var _held_mats := {}           # world material -> held version
@@ -142,6 +158,12 @@ var _blend := 1.0
 var _blend_t := 0.35
 var _act := ""
 var _act_t := 0.0
+var _holding := ""             # what keeps the sip / puff going: "sip" / "smoke" (keys), "left" / "right" (mouse); "" = nothing
+var _gulp_at := INF            # _act_t at which the running swallow / drag counts
+var _end_at := 0.0             # _act_t at which the sip / puff is over
+var _gulps := 0                # counted in this one
+var _gulp_t := -INF            # when the last one counted, held on
+var _smoke_at := INF
 var _cup: Node3D = null
 var _cup_next := false
 # table tennis at a table game (hold_ball): the ball sits in the right hand, between thumb and index / middle finger
@@ -228,33 +250,42 @@ func _ready() -> void:
 		var hl: Node = load("res://scripts/highlight.gd").new()
 		add_child(hl)
 		hl.setup(self)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Settings.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _unhandled_input(e: InputEvent) -> void:
 	if frozen:
 		return
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and Settings.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look(-e.relative * SENS * Settings.sensitivity)
 		sway += e.relative * 0.0004
 	elif e is InputEventMouseButton and e.pressed:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:   # before _interact(): it may open something with a cursor
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if Settings.mouse_mode != Input.MOUSE_MODE_CAPTURED:   # before _interact(): it may open something with a cursor
+			Settings.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			_interact()
+			if tap_consumes():
+				var n := aimed()
+				_sip()
+				if n == null or not str(n.get("hint")).ends_with("(hold click)"):   # that hold is the job's
+					_hold_on("left")
+			else:
+				_interact()
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			if aimed(true) != null:
 				_interact()
 			else:
 				_sip()
+				_hold_on("right")
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_ESCAPE:
-			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if Settings.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				pause()
-		elif Settings.hit(e, "sip") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		elif Settings.hit(e, "sip") and Settings.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_sip()
-		elif Settings.hit(e, "smoke") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_hold_on("sip")
+		elif Settings.hit(e, "smoke") and Settings.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_puff()
-		elif Settings.hit(e, "drop") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			hold_smoke()
+		elif Settings.hit(e, "drop") and Settings.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_put_down()
 		elif e.keycode == KEY_N and OS.get_cmdline_user_args().has("--noclip"):
 			noclip = not noclip
@@ -282,7 +313,7 @@ func _give_up() -> void:
 		return
 	Settings.practice = false
 	Net.leave()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 # ---------- drunk momentum ----------
@@ -372,9 +403,13 @@ func _momentum(want: Vector2, dt: float) -> Vector2:
 	return _mom
 
 func _physics_process(dt: float) -> void:
+	if Settings.pane:
+		_glide_cam(false)
 	var inp := Vector2(
 		float(Settings.down("right")) - float(Settings.down("left")),
 		float(Settings.down("back")) - float(Settings.down("forward")))
+	if Settings.stick != Vector2.ZERO:
+		inp = Settings.stick
 	if global_position.distance_squared_to(_last_pos) > 0.0004:   # teleported
 		_calm()
 	_last_pos = global_position
@@ -528,7 +563,12 @@ func _under(dir: Vector3) -> Node:
 	var from := cam.global_position
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * REACH)
 	q.collide_with_areas = true
-	q.exclude = [get_rid()]
+	var skip: Array[RID] = [get_rid()]
+	if pinned and Net.running:   # side by side behind the bar or at the shot table: the other one is in nobody's way
+		for p: Node in Net.players():
+			if p != self and p is CollisionObject3D:
+				skip.append((p as CollisionObject3D).get_rid())
+	q.exclude = skip
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return null
@@ -550,15 +590,47 @@ func _interact() -> void:
 	elif leaning != null and not lean_lock and lean_off.is_valid():
 		lean_off.call()
 
+# Local co-op: the phone has one tap for everything. With a drink or a cigarette in the hand it drinks or smokes, except on somebody who
+# takes it ("Give ...", "Clink ..."). An empty bottle, a shot and the drinks of the bar shift are used as ever.
+func tap_consumes() -> bool:
+	if not Settings.pane or pinned or leaning != null:
+		return false
+	if held != null and is_instance_valid(held):
+		if _mode != "one" or held.has_meta("shift") or str(held.get_meta("item", "")) == "shot" or int(held.get_meta("sips", 0)) <= 0:
+			return false
+	elif cig == null:
+		return false
+	var n := aimed()
+	var says := str(n.get("hint")) if n != null and n.get("hint") != null else ""
+	return not (says.begins_with("Give ") or says.begins_with("Clink "))
+
+# Local co-op: one thing at a time (drink, cigarette or key). What the hands have goes into the pocket, without room there it is put down.
+func _free_hands(cig_too := true) -> void:
+	if not Settings.pane:
+		return
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	var inv: Node = jobs.get_node_or_null("inventory") if jobs != null else null
+	if _key_out():
+		key_away = true
+	if inv == null:
+		return
+	if cig_too and cig != null:
+		inv.stow("cig")
+	elif not cig_too and held != null and is_instance_valid(held) and _mode != "two":
+		inv.stow("right")
+
 # ---------- carrying (jobs) ----------
 
 # Carry n in front of the camera (lower right). Its colliders are switched off until take().
 # Items with meta "item" "beer" / "long" are gripped in the right hand instead, "cig" in the left (`at` is ignored).
 func hold(n: Node3D, at := HOLD_AT, s := 1.0) -> void:
 	var kind: String = n.get_meta("item", "")
+	_holding = ""
 	if kind == "cig":
 		_hold_cig(n)
 		return
+	if held == null:
+		_free_hands()
 	if not _carry_start(n):
 		return
 	if kind in ["beer", "long", "shot"]:
@@ -596,6 +668,9 @@ func key_hidden() -> bool:
 # Taking the key drops a lit cigarette.
 func _sync_key() -> void:
 	if key_prop == null:
+		if Settings.pane and (cig != null or held != null):   # one thing at a time: into the pocket with it
+			key_away = true
+			return
 		_drop_cig()
 		key_prop = _hold_key.make()
 		cam.add_child(key_prop)
@@ -611,11 +686,15 @@ func _hold_cig(n: Node3D) -> void:
 	if not can_smoke():
 		n.queue_free()
 		return
+	_free_hands(false)
 	cig = n
 	if not n.has_meta("sips"):
 		n.set_meta("sips", SIPS)
 	cam.add_child(n)
 	_to_held(n, [])
+	var paper := (n.get_child(0) as MeshInstance3D).get_active_material(0) as ShaderMaterial
+	if paper != null:   # in the hallways only the blue ambient light reached it (grey), as with the arms
+		paper.set_shader_parameter("glow", 0.4)
 	n.position = Vector3(0, -2, 0)
 	_start_blend(0.3)
 	_place_item()
@@ -626,6 +705,7 @@ func _drop_cig(keep := false) -> Node3D:
 		return null
 	var n := cig
 	cig = null
+	_holding = ""
 	if keep:
 		cam.remove_child(n)
 	else:
@@ -653,6 +733,7 @@ func _carry_start(n: Node3D) -> bool:
 func take() -> Node3D:
 	var n := held
 	var was := _mode
+	_holding = ""
 	held = null
 	_mode = ""
 	set_meta("no_sprint", false)
@@ -683,6 +764,7 @@ func hold_two_handed(n: Node3D, no_sprint := false) -> void:
 		from = n.global_transform.orthonormalized()
 	if not _carry_start(n):
 		return
+	_free_hands()
 	_drop_cig()   # both hands are needed
 	set_meta("no_sprint", no_sprint)
 	_mode = "two"
@@ -795,6 +877,7 @@ func throw_anim(release := Callable()) -> void:
 func drink_anim(_kind := "") -> void:
 	if _act != "":
 		_cup_next = true
+		_holding = ""   # the cup comes between: the running swallow / drag is the last
 		return
 	_cup = Character.make_item("cup")
 	cam.add_child(_cup)
@@ -806,6 +889,8 @@ func drink_anim(_kind := "") -> void:
 	_ball_k = 0.0
 
 func _act_len() -> float:
+	if _act == "sip" or _act == "puff":
+		return _end_at
 	return float(TRICKS[_trick].act) if _act == "throw" and _trick != "" else float(ACT_T[_act])
 
 func _release_t() -> float:
@@ -881,43 +966,133 @@ func smoking_inside() -> bool:
 # C / right click: sip the beer / long drink; without one (or when it is empty), puff the cigarette.
 func _sip() -> void:
 	if held != null and is_instance_valid(held) and held.get_meta("item", "") == "shot":
+		if Net.client():
+			Net.ask("shots_job", "drink_alone")
 		return   # downed by shots_job.gd (drink_shot), never sipped
 	if _mode != "one" or held == null or int(held.get_meta("sips", 0)) <= 0:
 		_puff()
 	elif _act == "":
-		_act = "sip"
-		acted.emit("sip")
-		_act_t = 0.0
+		_begin("sip")
 
 func _puff() -> void:
 	if cig != null and _act == "" and not _phone:
-		_act = "puff"
-		acted.emit("puff")
-		_act_t = 0.0
+		_begin("puff")
 
-func _end_act() -> void:
+func _begin(act: String) -> void:
+	_act = act
+	_act_t = 0.0
+	_gulp_at = FIRST[act]
+	_end_at = _gulp_at + LOWER
+	_gulps = 0
+	_gulp_t = -INF
+	_smoke_at = INF
+	acted.emit(act)
+
+# The button of a sip / puff stays down: it goes on until it is empty, the button is up or something comes between.
+func _hold_on(by: String) -> void:
+	if _act == "sip" or _act == "puff":
+		_holding = by
+
+func hold_smoke() -> void:   # V, here and at the table (table_minigame.gd)
+	if _act == "puff":
+		_holding = "smoke"
+
+# Never trust the release alone: it gets lost in menus, games and with the phone.
+func _still_down() -> bool:
+	if _menu_open("phone") or _menu_open("inventory") or get_tree().get_first_node_in_group("pause_menu") != null:
+		return false
+	match _holding:
+		"left": return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		"right": return Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	return Settings.down(_holding)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_holding = ""
+
+# What is left in a drink / cigarette, in swallows / drags, the running one included.
+func sips_left(n: Node3D) -> float:
+	var left := float(n.get_meta("sips", SIPS))
+	if _gulp_at == INF or _act != ("puff" if n == cig else "sip"):
+		return left
+	var span := DRAG if _act == "puff" else (SWALLOW if _gulps > 0 else 0.55)
+	return left - clampf(1.0 - (_gulp_at - _act_t) / span, 0.0, 1.0)
+
+# Held at the mouth (friend.gd shows it that way).
+func held_at_mouth() -> bool:
+	return _holding != "" and (_act == "sip" or _act == "puff")
+
+# One frame of a sip / puff.
+func _go_on() -> void:
+	if _holding != "" and not _still_down():
+		_holding = ""
+	if _act_t >= _smoke_at:
+		_smoke_at = INF
+		_smoke()
+	if _act_t >= _gulp_at:
+		_gulp()
+	elif _act == "puff" and _gulp_at == INF and _end_at == INF:   # between two drags
+		if _holding == "" or cig == null:
+			_end_at = _act_t + LOWER
+		elif _act_t >= _gulp_t + AWAY:
+			_gulp_at = _act_t + DRAG
+			_end_at = _gulp_at + LOWER
+	if _act != "" and _act_t >= _end_at:
+		_end_act(true)
+
+# A swallow / drag counts now.
+func _gulp() -> void:
+	var act := _act
+	var at := _gulp_at
+	var n := cig if act == "puff" else held
+	_gulp_at = INF
+	_gulps += 1
+	if n == null or not is_instance_valid(n):
+		return
+	var left := int(n.get_meta("sips", SIPS)) - 1
+	n.set_meta("sips", left)
+	if left <= 0:
+		_holding = ""   # the next beer or the cigarette takes a press of its own
+	if act == "puff":
+		_smoke_at = _act_t + 0.35
+		_tell_party("puff")
+		if _holding != "" and _act == act:
+			_gulp_t = _act_t
+			_end_at = INF
+	else:
+		if n.get_meta("item") == "long":
+			_drain(n, float(left) / SIPS)
+		_tell_party("long_sip" if n.get_meta("item") == "long" else "beer_sip")
+		if _holding != "" and _act == act:
+			_gulp_at = at + SWALLOW
+			_end_at = _gulp_at + LOWER
+
+# `ran_out`: it ended by itself, not cut short by something else.
+func _end_act(ran_out := false) -> void:
 	var done := _act
+	if (done == "sip" or done == "puff") and not ran_out:
+		_holding = ""
+		if _gulps == 0:   # cut short before it counted: it still does
+			_gulp()
 	if done == "throw" and _on_release.is_valid():   # cut short: the ball still goes
 		_release_ball()
 	_act = ""
 	if _cup != null and is_instance_valid(_cup):
 		_cup.queue_free()
 	_cup = null
-	if done == "puff" and cig != null:
-		var puffs := int(cig.get_meta("sips", SIPS)) - 1
-		cig.set_meta("sips", puffs)
-		_smoke()
-		_tell_party("puff")
-		if puffs <= 0:
+	if done == "puff":
+		if _smoke_at < INF:
+			_smoke_at = INF
+			_smoke()
+		if cig != null and int(cig.get_meta("sips", SIPS)) <= 0:
 			_drop_cig()
 	elif done == "cup":
 		_tell_party("cup")
-	elif done == "sip" and held != null:
-		_tell_party("long_sip" if held.get_meta("item") == "long" else "beer_sip")
-		var left := int(held.get_meta("sips", SIPS)) - 1
-		held.set_meta("sips", left)
-		if held.get_meta("item") == "long":
-			_drain(held, float(left) / SIPS)
+	if ran_out and _holding != "":   # pressed while the hand was on its way down, and still held
+		if done == "puff" and cig != null:
+			_begin("puff")
+		elif done == "sip" and held != null and int(held.get_meta("sips", 0)) > 0:
+			_begin("sip")
 
 func _tell_party(what: String) -> void:
 	var party := get_tree().get_first_node_in_group("party")
@@ -945,6 +1120,7 @@ func hold_talk(who: Node3D) -> void:
 		return
 	talk_to = who
 	if who != null:
+		_holding = ""
 		kb = Vector3.ZERO
 		_calm()
 		look_at_point(_face_of(who))
@@ -997,6 +1173,7 @@ func phone(on: bool) -> void:
 	_phone = on
 	_tap_t = 1.0
 	if on:
+		_holding = ""
 		if _act == "puff":
 			_act = ""
 		_prepare_phone_view()
@@ -1172,9 +1349,20 @@ func _animate_phone(dt: float) -> void:
 	_ph_thumb.rotation.z = -0.22 * tap
 
 func _process(_dt: float) -> void:
+	if Settings.pane:
+		_glide_cam(true)
 	if _ph.visible:
 		for c: Camera3D in _ph_cams:
 			c.global_transform = cam.global_transform
+
+# Local co-op (a pane): twice as many pictures as physics steps. Between two steps the eye goes on at walking speed.
+func _glide_cam(on: bool) -> void:
+	cam.position -= _glide
+	_glide = Vector3.ZERO
+	if on and not (frozen or pinned or _sitting or noclip):
+		var v := get_real_velocity()
+		_glide = global_basis.inverse() * Vector3(v.x, 0.0, v.z) * (Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second)
+	cam.position += _glide
 
 # Out of breath, now and then: about every 5th real sprint, once it has run for a second.
 func _pant(dt: float) -> void:
@@ -1220,17 +1408,7 @@ func _smoke() -> void:
 	sm.gravity = Vector3(0, 0.12, 0)
 	sm.damping_min = 0.15
 	sm.damping_max = 0.25
-	sm.scale_amount_min = 0.5
-	sm.scale_amount_max = 1.4
-	var q := QuadMesh.new()
-	q.size = Vector2(0.05, 0.05)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.7, 0.7, 0.72, 0.3)
-	q.material = m
-	sm.mesh = q
+	SmokePuff.dress(sm, 0.4)
 	get_parent().add_child(sm)
 	sm.global_position = cam.global_transform * Vector3(0.02, -0.12, -0.35)
 	sm.emitting = true
@@ -1238,6 +1416,7 @@ func _smoke() -> void:
 
 # P: beer / long drink goes onto the surface looked at (within reach) or the floor; a cigarette is dropped.
 func _put_down() -> void:
+	_holding = ""
 	if held == null or not is_instance_valid(held):
 		_drop_cig()
 		return
@@ -1381,6 +1560,7 @@ func get_hit(from: Vector3) -> void:
 	d.y = 0.0
 	if d.length() < 0.01:
 		d = global_basis.z
+	_holding = ""
 	kb = d.normalized() * 3.0
 	_calm()
 	shake = 0.3
@@ -1739,11 +1919,20 @@ func _animate_arms(dt: float, speed: float) -> void:
 	_blend = minf(_blend + dt / _blend_t, 1.0)
 	if _act != "":
 		_act_t += dt
-		if _act_t >= _act_len():
+		if _act == "sip" or _act == "puff":
+			_go_on()
+			if _act == "" and _cup_next:
+				_cup_next = false
+				drink_anim("cup")
+			elif _act == "sip" and held != null and held.get_meta("item", "") == "long":
+				_drain(held, sips_left(held) / SIPS)
+		elif _act_t >= _act_len():
 			_end_act()
 			if _cup_next:
 				_cup_next = false
 				drink_anim("cup")
+	if cig != null and _act != "puff" and int(cig.get_meta("sips", SIPS)) <= 0:
+		_drop_cig()
 	if not keys.has("kitchen"):
 		key_away = false
 	if _key_out() != (key_prop != null):
@@ -2053,7 +2242,7 @@ func _item_in_hand(arm: Transform3D, n: Node3D, kind: String) -> Transform3D:
 	var box := _bounds(n) if kind == "cup" else _bbox
 	var basis := arm.basis * (BASIS_CIG if smoke else BASIS_GLASS)
 	var at := arm * ((GRIP_CIG if smoke else GRIP_GLASS) * ARM_SCALE)
-	var grip := Vector3(0, 0, -0.012)   # point of the item that sits in the hand
+	var grip := Vector3(0, 0, CIG_GRIP if smoke else -0.012)   # point of the item that sits in the hand
 	if not smoke:
 		var up := box.size.y * 0.5 if kind in ["cup", "shot"] else (0.09 if kind == "beer" else 0.08)
 		grip = Vector3(box.get_center().x, box.position.y + up, box.get_center().z)
@@ -2078,11 +2267,13 @@ func _place_item() -> void:
 		if _act == "puff":
 			arm = _act_pose(arm)
 		cig.transform = arms.transform * _mirror(_item_in_hand(arm, cig, "cig"))
+		var left := sips_left(cig)
+		Character.burn(cig, left / SIPS, CIG_STUB)
 		var ember := cig.get_node_or_null("ember") as Node3D
 		if ember != null:
 			ember.visible = true
-			var hot := sin(clampf((_act_t - 0.45) / 0.7, 0.0, 1.0) * PI) if _act == "puff" else 0.0
-			ember.scale = Vector3.ONE * (1.0 + hot * 1.2)
+			var hot := sin(clampf(1.0 - (_gulp_at - _act_t) / DRAG, 0.0, 1.0) * PI) if _act == "puff" and _gulp_at < INF else 0.0
+			ember.scale = Vector3.ONE * (0.75 + hot * 0.2)   # as thick as the cigarette, a little more while it glows
 	if key_prop != null:
 		key_prop.visible = _arms_shown and not key_hidden()
 		key_prop.transform = arms.transform * _hold_key.place(self, _shown[0])
@@ -2107,7 +2298,7 @@ func _act_pose(from: Transform3D) -> Transform3D:
 		if t < 0.37:
 			return flick.interpolate_with(through, smoothstep(RELEASE_T, 0.37, t))
 		return through.interpolate_with(from, smoothstep(0.37, 0.6, t))
-	var dur: float = ACT_T[_act]
+	var dur: float = _act_len()
 	if _act == "knock":
 		var fist := _xf(Vector3(0.13, -0.13, -0.46), 62, 10, -75)
 		fist.origin.z -= 0.07 * maxf(0.0, sin(clampf((t - 0.25) / 0.66, 0.0, 1.0) * TAU * 3.0))
@@ -2117,17 +2308,24 @@ func _act_pose(from: Transform3D) -> Transform3D:
 		var up := toast.interpolate_with(_mouth_pose(smoothstep(0.85, 1.25, t)), smoothstep(0.6, 0.95, t))
 		return from.interpolate_with(up, smoothstep(0.0, 0.3, t) * smoothstep(0.0, 0.3, dur - t))
 	var w := smoothstep(0.0, 0.45, t) * smoothstep(0.0, 0.4, dur - t)
-	return from.interpolate_with(_mouth_pose(smoothstep(0.3, dur - 0.45, t)), w)
+	var tip := smoothstep(0.3, dur - 0.45, t)
+	if _act == "sip" and held != null:   # further with every swallow
+		tip = lerpf(0.3, 1.0, 1.0 - sips_left(held) / SIPS)
+	var mouth := _mouth_pose(tip)
+	if _act == "puff":   # between two drags it goes a little away: half way to where it rests
+		var since := t - _gulp_t
+		mouth = mouth.interpolate_with(from, 0.55 * smoothstep(0.0, 0.3, since) * smoothstep(0.0, 0.3, AWAY - since))
+	return from.interpolate_with(mouth, w)
 
 # tip: 0 -> 1 while drinking, the glass tips up further.
 func _mouth_pose(tip: float) -> Transform3D:
 	var hint := Vector3(0.55, -0.83, 0.05)   # where the forearm points (down out of the view, clear of the crosshair)
 	if _act == "puff":
-		var out := Vector3(0.2, 0.1, -1.0).normalized()   # ember forward
+		var out := Vector3(0.75, 0.65, -0.15).normalized()   # ember out and up, across the view: its length can be read
 		var z := (hint - out * hint.dot(out)).normalized()
 		var b := Basis(out.cross(z), out, z)
 		var filter := GRIP_CIG + Vector3(0, -0.03, 0)
-		return Transform3D(b, Vector3(0.05, -0.12, -0.24) - b * filter * ARM_SCALE)
+		return Transform3D(b, Vector3(0.05, -0.11, -0.3) - b * filter * ARM_SCALE)
 	var up := Vector3(0.05, lerpf(-0.12, -0.5, tip), 0.89).normalized()   # base of the glass to its mouth
 	var z2 := (hint - up * hint.dot(up)).normalized()
 	var x := -up

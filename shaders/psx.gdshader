@@ -50,7 +50,25 @@ void vertex() {
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	// snap only for the perspective camera, not the orthographic sun-shadow pass
 	if (clip.w > 0.05 && PROJECTION_MATRIX[3][3] < 0.5) {
-		clip.xy = round(clip.xy / clip.w * snap_res) / snap_res * clip.w;
+		vec2 at = round(clip.xy / clip.w * snap_res) / snap_res;
+		clip.xy = at * clip.w;
+		// Exact depth: snapping moves where a triangle is drawn, but each corner keeps the depth of the true (unsnapped) triangle plane
+		// at the place it is moved to, so walls/floors that meet or overlap don't poke through each other. Depth is linear on the
+		// screen, so all pixels between are right, too. Never write DEPTH in fragment() for this: it switches off the chip's
+		// hidden surface removal, and every wall behind a wall is lit and painted (half of the whole frame time).
+		if (exact_depth) {
+			vec3 n = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
+			vec4 r = INV_PROJECTION_MATRIX * vec4(at, 1.0, 1.0);
+			vec3 ray = r.xyz / r.w;
+			float den = dot(n, ray);
+			if (abs(den) > 0.02 * length(ray)) {
+				float t = dot(n, (VIEW_MATRIX * vec4(wp, 1.0)).xyz) / den;
+				if (t > 0.0) {
+					vec4 c = PROJECTION_MATRIX * vec4(ray * t, 1.0);
+					clip.z = c.z / c.w * clip.w;
+				}
+			}
+		}
 	}
 	POSITION = clip;
 	uv_persp = uv;
@@ -88,22 +106,6 @@ void fragment() {
 		EMISSION = col * li * (1.0 - b.a) * (wall > 0.5 ? 0.12 : 1.0);      // light spilling out of the windows
 	}
 	ALBEDO = col;
-
-	// Exact depth: snapping moves where a triangle is drawn, but its depth is taken from
-	// the true (unsnapped) triangle plane, so walls/floors that meet or overlap don't
-	// poke through each other. Plane = flat face NORMAL through VERTEX (unsnapped, view space).
-	float d = FRAGCOORD.z;
-	if (exact_depth && PROJECTION_MATRIX[3][3] < 0.5) {
-		vec3 n = NORMAL;
-		vec4 r = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 1.0, 1.0);
-		vec3 ray = r.xyz / r.w;
-		float den = dot(n, ray);
-		if (abs(den) > 0.02 * length(n) * length(ray)) {
-			vec4 c = PROJECTION_MATRIX * vec4(ray * (dot(n, VERTEX) / den), 1.0);
-			d = clamp(c.z / c.w, 0.0, 1.0);
-		}
-	}
-	DEPTH = d;
 }
 
 // Lambert in dithered steps: lamp pools fall off in visible bands instead of a smooth gradient.

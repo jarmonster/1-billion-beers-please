@@ -315,16 +315,15 @@ static func _bin(p: Prop) -> void:
 	p.add_collider(Vector3(0, 0.54, 0), Vector3(0.6, 1.08, 0.74))
 
 static func _flash(tree: SceneTree, text: String) -> void:
-	var jobs := tree.get_first_node_in_group("jobs")
-	var hud: Node = jobs.get_node_or_null("hud") if jobs != null else null
-	if hud != null:
-		hud.flash(text, 2.5)
+	if tree != null:
+		Net.flash(Net.who(), text, 2.5)
 
 # Hotspot on the key. The prop stays for good: shown while jobs.key_at is "fridge"; the same spot takes the key and,
 # while the player has it, puts it back. Big enough to win over the fridge's own "Take a beer" spot behind it.
 class KitchenKey extends Node3D:
 	const Kit = preload("res://scripts/props/kitchen.gd")
 	const Spot = preload("res://scripts/jobs/hotspot.gd")
+	const Garage = preload("res://scripts/garage.gd")
 	var _spot: Area3D
 	var _at := "fridge"
 
@@ -334,16 +333,35 @@ class KitchenKey extends Node3D:
 	func _jobs() -> Node:
 		return get_tree().get_first_node_in_group("jobs")
 
+	func _ready() -> void:
+		add_to_group("kitchen_key")
+		Net.friend_left.connect(func(peer: int, _name: String) -> void:   # the key is not gone with them
+			var jobs := _jobs()
+			if Net.is_host() and jobs != null and jobs.key_at == "player" and jobs.key_player == peer:
+				jobs.move_key("fridge"))
+
 	func _use() -> void:
 		var jobs := _jobs()
 		if jobs == null:
 			return
+		var who := Net.who()
 		if jobs.key_at == "fridge":
 			jobs.move_key("player")   # booked at once: nobody else can take it during the show
-			Kit.ItemGet.show(get_tree(), get_parent(), "KITCHEN KEY", Kit.KEY_LINES)
+			if Net.is_local(who):
+				Kit.ItemGet.show(get_tree(), get_parent(), "KITCHEN KEY", Kit.KEY_LINES)
+			else:
+				Garage.tell(get_tree(), "key", [Net.id_of(who)])
 		elif jobs.key_at == "player":
+			if Net.running and jobs.key_player != Net.id_of(who):
+				for p: Node in Net.players():
+					if Net.id_of(p) == jobs.key_player:
+						Kit._flash(get_tree(), "%s has the kitchen key" % Net.name_of(p))
+				return
 			jobs.move_key("fridge")
-			Kit.ItemGet.put_back(get_tree())
+			if Net.is_local(who):
+				Kit.ItemGet.put_back(get_tree())
+			else:
+				Garage.tell(get_tree(), "key_back", [Net.id_of(who)])
 			Kit._flash(get_tree(), "The key is back on the fridge")
 
 	func _process(_dt: float) -> void:
@@ -355,7 +373,7 @@ class KitchenKey extends Node3D:
 			if n is MeshInstance3D:
 				n.visible = _at == "fridge"
 		_spot.set("hint", "Put the kitchen key back" if _at == "player" else "Take the kitchen key")
-		_spot.collision_layer = Spot.LAYER if _at in ["fridge", "player"] else 0
+		_spot.collision_layer = Spot.LAYER if _at in ["fridge", "player"] and not Net.client() else 0
 
 # The cupboard under the sink (group "trash_cupboard"): E opens it, E again hands out a trash bag.
 class TrashCupboard extends Node3D:
@@ -389,9 +407,16 @@ class TrashCupboard extends Node3D:
 		pl.hold(bag)
 		_set_open(false)
 
+	func _ready() -> void:
+		Net.mirror.thing("trash_cupboard", self)
+
+	func net_apply(d: Array) -> void:
+		open = d[0]
+
 	func _set_open(on: bool) -> void:
 		open = on
 		_spot.set("hint", "Take a trash bag" if on else "Open the cupboard")
+		Net.mirror.push("trash_cupboard", [on])
 
 	func _process(dt: float) -> void:
 		var goal := 1.0 if open else 0.0

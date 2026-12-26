@@ -1,5 +1,5 @@
 # Boot splash -> title -> main menu -> settings (sound, mouse, keys, player name) / difficulty -> scenes/loading.tscn.
-# "Together" (co-op): menu/together.gd, host or join -> lobby -> scenes/loading.tscn.
+# PLAY asks: alone (difficulty) or together (co-op): menu/together.gd, host or join -> lobby -> scenes/loading.tscn.
 # One set for every page: the drinks table at the party (menu/stage.gd). Choices are things standing on it, their names are
 # written on masking tape (menu/tape.gd). This file: input, focus, sound and the flow. 320x240 viewport.
 extends Node3D
@@ -83,8 +83,9 @@ func _ready() -> void:
 	add_child(fl)
 	fl.add_child(fade)
 	_build_sound()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if Together.note != "":   # thrown out of a co-op night: straight back with the reason
+		fade.color.a = 0.0   # (only _boot() fades in)
 		_show("together")
 		together.say(Together.note)
 		Together.note = ""
@@ -108,7 +109,7 @@ func _build_sound() -> void:
 		low.cutoff_hz = 650.0
 		AudioServer.add_bus_effect(AudioServer.bus_count - 1, low)
 	var s := Sfx.stream(MUSIC)
-	if s != null:
+	if s != null and not Settings.pane:   # (a copy of local co-op only passes through)
 		s = s.duplicate()
 		(s as AudioStreamOggVorbis).loop = true
 		music.stream = s
@@ -178,21 +179,26 @@ func _build_ui() -> void:
 
 	var mp := _panel("menu")
 	_tape(mp, "MAIN MENU", Vector2(160, 14), 14)
-	var at := _spread("menu", ["PLAY", "TOGETHER", "TUTORIAL", "SETTINGS", "EDITOR", "QUIT"], 10)
-	_thing(mp, "menu", 0, "PLAY", "Open one. The party starts.", func() -> void: _smash("menu", 0, func() -> void: _show("difficulty")), 10, at[0])
-	_thing(mp, "menu", 1, "TOGETHER", "Two to four flatmates, one night.", func() -> void: _show("together"), 10, at[1])
-	_thing(mp, "menu", 2, "TUTORIAL", "Empty house. Nico explains.", func() -> void: _leave(TUTORIAL), 10, at[2])
-	_thing(mp, "menu", 3, "SETTINGS", "Sound, mouse and keys.", func() -> void: _show("settings"), 10, at[3])
-	_thing(mp, "menu", 4, "EDITOR", "Rearrange the house.", func() -> void: _leave(EDITOR), 10, at[4])
-	_thing(mp, "menu", 5, "QUIT", "Drink some water and go to bed.", _quit, 10, at[5])
+	var at := _spread("menu", ["PLAY", "TUTORIAL", "SETTINGS", "EDITOR", "QUIT"], 10)
+	_thing(mp, "menu", 0, "PLAY", "Open one. The party starts.", func() -> void: _show("play"), 10, at[0])
+	_thing(mp, "menu", 1, "TUTORIAL", "Empty house. Nico explains.", func() -> void: _leave(TUTORIAL), 10, at[1])
+	_thing(mp, "menu", 2, "SETTINGS", "Sound, mouse and keys.", func() -> void: _show("settings"), 10, at[2])
+	_thing(mp, "menu", 3, "EDITOR", "Rearrange the house.", func() -> void: _leave(EDITOR), 10, at[3])
+	_thing(mp, "menu", 4, "QUIT", "Drink some water and go to bed.", _quit, 10, at[4])
 	_row_focus("menu", null)
+
+	var pp := _panel("play")
+	_tape(pp, "WHO IS IN?", Vector2(160, 14), 14)
+	_thing(pp, "play", 0, "ALONE", "You and seven flatmates.", func() -> void: _smash("play", 0, func() -> void: _show("difficulty")))
+	_thing(pp, "play", 1, "TOGETHER", "Two to four players, one night.", func() -> void: _show("together"))
+	_row_focus("play", _back(pp, "play"))
 
 	var dp := _panel("difficulty")
 	_tape(dp, "CHOOSE YOUR POISON", Vector2(160, 14), 14)
 	for i in 3:
 		_thing(dp, "difficulty", i, LEVELS[i],
 			LEVEL_LINES[i] if i != 2 or Settings.best_time() <= 0.0 else "Endless. Stay drunk. Your best: " + Clock.text(Settings.best_time()), _choose.bind(i))
-	_row_focus("difficulty", _back(dp, "difficulty"))
+	_row_focus("difficulty", _back(dp, "difficulty", "Alone or together?"))
 
 	var sp := _panel("settings")
 	_tape(sp, "SETTINGS", Vector2(160, 14), 14)
@@ -601,14 +607,14 @@ func _show(name: String) -> void:
 	stage.focus("menu", -1)
 	for k: String in panels:
 		panels[k].visible = k == name
-	strip.visible = name in ["menu", "difficulty", "settings", "together", "lobby"]
+	strip.visible = name in ["menu", "play", "difficulty", "settings", "together", "lobby"]
 	hint.visible = strip.visible
 	if name == "title":
 		if not _greeted:
 			_greeted = true
 			Sfx.play(self, "one_billion_beers")
 		stage.cheer()
-	if name in ["menu", "difficulty"]:
+	if name in ["menu", "play", "difficulty"]:
 		stage.restore()
 	if name == "keys":
 		_refresh_keys()
@@ -657,7 +663,7 @@ func _go_back() -> void:
 	else:
 		if page == "together":
 			together.leave()
-		_show("menu")
+		_show("play" if page in ["together", "difficulty"] else "menu")
 
 # Timer signal (not tween.finished), so a killed tween never strands a waiting coroutine.
 func _fade(to: float, d := 0.5) -> Signal:
@@ -719,7 +725,7 @@ func _input(e: InputEvent) -> void:
 			_show("title")
 		else:
 			_show("menu")
-	elif page in ["settings", "difficulty", "keys", "together", "lobby"] and e.is_action_pressed("ui_cancel"):
+	elif page in ["play", "settings", "difficulty", "keys", "together", "lobby"] and e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_go_back()
 

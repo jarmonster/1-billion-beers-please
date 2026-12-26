@@ -20,13 +20,17 @@ module and rerun `python3 tasks/assets.py`.
 - **Co-op moves** (same rig): `drag_pose` + `drag_hands(l, r)`, `texting`, `dance_ready`, `dance_step("up"/"down"/"left"/"right", good)` (lands 0.25 s after the call, directions as the viewer
   in front sees them), `dance_miss`, `dance_finish`, `black_out` / `wake_up`, `give_to` (signal `gave`; the owner moves the item), `pour`. Mirror: `puppet`, `net_to`, `net_act`, `net_state`, `net_apply`, signal `acted`.
 - **Scenes of several people**: `scripts/character/duo.gd` `beat_up()` (2-4 against 1, 5.7 s, property `cam`), `brawl()` with `hold` / `release` / `calm`. Start them on every computer; they send nothing.
+  `pass_over(world, thing, from, who)`: a drink flies from a first-person hand into somebody's right hand.
+- **Hand round a glass**: `scripts/character/grip.gd` `THINGS` (per kind: grip height, shape, mouth, hand-over heights) and the fist built to it. A new drink = one entry there plus `make_item`. The rig turns
+  the wrist (`joints["hand_r"]`) and puts the thing in the fist by itself: set `held`, never place it. `cheers(mate)` makes the two glasses touch.
+- **Exhaled smoke**: `scripts/character/smoke.gd` `puff(world, at, dir)`; `dress(particles, size)` gives any CPUParticles3D the same clouds.
 - **Templates**: `scripts/character/templates.gd`: 22 early-2000s party looks (clothes, builds, heights); painted faces in `faces.gd`, hairstyles and hats in `hair.gd`. Fixed uniforms: `Templates.POLICE`, `Templates.PARAMEDIC` (two each).
 - **Personalities**: `data/personalities.json` (presets used by `scripts/crowd/brain.gd`).
 - **Player arms** (first person): `scripts/player.gd` `_build_arms` (lofted arms, fingers, viewmodel shader).
 - **Crowd extras**: `scripts/crowd/extras.gd` draws the 54 extras through MultiMeshes baked from the Character rig.
 
 ## Small held items
-- Beer bottle and cigarette (with lighter / glowing tip): `character.gd` (`grab("beer")`, `grab("cigarette")`, `light_up`).
+- Beer bottle (mesh `grip.gd` `bottle()`) and cigarette (with lighter / glowing tip): `character.gd` (`grab("beer")`, `grab("cigarette")`, `light_up`).
 - Bottles (wine/spirits/beer, any tint): `scripts/props/bar.gd` `_bottle(p, base, tint, height, r)`.
 - Menu set and its objects (bottles, boombox, house model, mugs): `scripts/menu/stage.gd`, `scripts/menu/things.gd` (menu only).
 
@@ -52,7 +56,7 @@ def main():
         if f.endswith(".gd"):
             first = open(os.path.join("scripts/interior", f)).readline().strip("# \n")
             interior.append(f"- `scripts/interior/{f}`: {first}")
-    for f in ["scripts/garage.gd", "scripts/neighbourhood.gd", "scripts/house_builder.gd"]:
+    for f in ["scripts/garage.gd", "scripts/neighbourhood.gd", "scripts/garden/garden.gd", "scripts/house_builder.gd"]:
         first = open(f).readline().strip("# \n")
         interior.append(f"- `{f}`: {first}")
     rows = []

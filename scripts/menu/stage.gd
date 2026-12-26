@@ -23,9 +23,11 @@ const VIEWS := {
 	"menu": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],
 	"settings": [Vector3(0, 1.16, 1.42), Vector3(0, 1.13, 0)],
 	"difficulty": [Vector3(1.5, 1.16, 1.42), Vector3(1.5, 1.13, 0)],
-	"together": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],   # the menu's spot, other things on it
+	"play": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],   # these two: the menu's spot, other things on it
+	"together": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],
 	"lobby": [Vector3(0, 1.0, 5.0), Vector3(0, 0.74, 1.8)],
 }
+const SHARED := ["menu", "play", "together"]
 const LOBBY_Z := 1.8       # the players stand in front of the table
 const LOBBY_GAP := 0.9
 const GLIDE := 0.8         # s
@@ -38,6 +40,7 @@ var cam := Camera3D.new()
 var things := {}           # page -> [{node, x, h, hw, up, ...}] (things.gd)
 var _font: Font
 var _view := "title"
+var _laid := "menu"         # see _lay_out()
 var _from := Transform3D()
 var _k := 1.0
 var _t := 0.0
@@ -140,12 +143,12 @@ func _build_table() -> void:
 
 func _build_things() -> void:
 	_foam = Things.mat("plaster", Color(1.0, 0.98, 0.9), 6.0)
-	_row("menu", [Things.beer(), Things.two_beers(), Things.phone(), Things.stereo(), Things.house(), Things.water()], 0.055, true)
+	_row("menu", [Things.beer(), Things.phone(), Things.stereo(), Things.house(), Things.water()], 0.055, true)
 	_row("difficulty", [Things.baby(), Things.beer(), Things.whiskey()], 0.42)
 	_row("settings", [Things.mug(), Things.mug(), Things.papers()], MUG_GAP)
-	_row("together", [Things.house(), Things.phone()], 0.5)
-	for d: Dictionary in things["together"]:
-		(d["node"] as Node3D).visible = false
+	_row("play", [Things.beer(), Things.two_beers()], 0.5)
+	_row("together", [Things.stereo(), Things.house(), Things.phone()], 0.5)
+	_lay_out("menu")
 
 # packed: `gap` is the room between two things, else from centre to centre.
 func _row(page: String, list: Array, gap: float, packed := false) -> void:
@@ -230,16 +233,21 @@ func _person(look: Dictionary, at: Vector3) -> Character:
 
 # ---------- what menu.gd calls ----------
 
+# Which page's things lie on the spot the SHARED pages use (it stays while the camera is at the drinks or the lobby).
+func _lay_out(page: String) -> void:
+	_laid = page
+	for pg: String in SHARED:
+		for d: Dictionary in things[pg]:
+			(d["node"] as Node3D).visible = pg == page
+
 func go(page: String, instant := false) -> void:
 	if not VIEWS.has(page) or page == _view and not instant:
 		return
 	_from = cam.transform
 	_view = page
 	_k = 1.0 if instant else 0.0
-	for d: Dictionary in things["menu"]:
-		(d["node"] as Node3D).visible = page != "together"
-	for d: Dictionary in things["together"]:
-		(d["node"] as Node3D).visible = page == "together"
+	if page in SHARED or page in ["title", "settings"]:
+		_lay_out(page if page in SHARED else "menu")
 	var lobby := page == "lobby"
 	for m: Dictionary in _mates:   # the flatmates step aside for the players
 		(m["c"] as Node3D).visible = not lobby
@@ -302,9 +310,9 @@ func restore() -> void:
 	for s: Dictionary in _shards:
 		(s["node"] as Node3D).queue_free()
 	_shards.clear()
-	for page: String in ["menu", "difficulty"]:
-		for d: Dictionary in things[page]:
-			(d["node"] as Node3D).visible = page != "menu" or _view != "together"
+	_lay_out(_laid)
+	for d: Dictionary in things["difficulty"]:
+		(d["node"] as Node3D).visible = true
 
 # ---------- the lobby: the players side by side ----------
 

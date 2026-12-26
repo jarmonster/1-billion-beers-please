@@ -1,5 +1,5 @@
 # Jobs HUD (module of jobs.gd): active jobs as order tickets on a rail along the top (tickets.gd), hint of the hotspot
-# under the crosshair, bar shift meters below the rail on the right (set_bar), a short result message (flash) and the
+# under the crosshair, the bar shift's numbers on its ticket (set_bar), a short result message (flash) and the
 # party meters bottom-left (organs.gd: boombox = fun, liver = drunk, head = danger) with "+8 fun" notes. Stress stays hidden.
 # PRO: the line to stay above on the liver and the too-sober countdown.
 # Bottom right: what is in the pockets (beers, cigarettes), and the kitchen key while the hand with it is out of sight.
@@ -10,6 +10,10 @@ const Meters := preload("res://scripts/jobs/organs.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const POINT_X := {"fun": 29.0, "drunk": 80.0, "danger": 124.0}   # middles of the meters on screen
 const NOTE_T := 2.0
+const NET := ["set_bar", "point_out", "unpoint", "net_on", "job_over"]   # co-op: what the host may call on a client's HUD
+const GAME_JOB := {"beer_pong": "beer_pong", "rage_cage": "rage_cage", "unclog": "unclog", "door_check": "door_shift"}   # minigame -> job
+var _on_t := 0.0
+var _on_sent: Array = []   # host: what the clients were told about who is on which job
 var jobs: Node
 var layer: CanvasLayer
 var _front: CanvasLayer
@@ -17,8 +21,6 @@ var tickets: Control
 var hint: Label
 var _keys: Label   # what C and P do with the item in hand
 var _player: Node
-var _meters: Control
-var _bar := {}
 var _msg: Label
 var _msg_t := 0.0
 var _party_bars: Control
@@ -30,6 +32,8 @@ var _party: Node
 var _sober: Control   # PRO: the countdown under the tickets
 var _pro_told := false
 var _notes: Array[Dictionary] = []   # {text, col, t}
+var _floating := false   # _party_bars has something drawn on it
+var _carried: Array = []   # what _pockets was drawn from
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -42,11 +46,6 @@ func setup(j: Node) -> void:
 	process_priority = 1   # after phone.gd: its toast goes under the tickets
 	hint = _label(Vector2(0, 132), Vector2(320, 12))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_meters = Control.new()
-	_meters.position = Vector2(208, 4)
-	_meters.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_meters.draw.connect(_draw_meters)
-	layer.add_child(_meters)
 	_party_bars = Control.new()
 	_party_bars.position = Vector2(4, 190)
 	_party_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -59,8 +58,9 @@ func setup(j: Node) -> void:
 	_organs = Meters.new()
 	_organs.position = Vector2(2, 192)
 	_organs.boomed.connect(func() -> void:
-		Sfx.smash(self)
-		Sfx.thud(self))
+		if not Settings.own_sound_only():
+			Sfx.smash(self)
+			Sfx.thud(self))
 	_front.add_child(_organs)
 	_pockets = Control.new()
 	_pockets.position = Vector2(316, 212)   # right edge; drawn leftwards, above the key hints
@@ -77,6 +77,86 @@ func setup(j: Node) -> void:
 	_sober.visible = false
 	_sober.draw.connect(_draw_sober)
 	layer.add_child(_sober)
+	if Net.running:
+		_coop()
+
+# Co-op: who left, what failed (the tickets of a client only learn that a job is gone), and the host is gone.
+func _coop() -> void:
+	var lost := func() -> void:   # a running game would stay on top of the main menu
+		load("res://scripts/menu/together.gd").note = "The host has left"   # the menu says so (ending.gd, loader.gd do the same)
+		if jobs.current != null:
+			jobs.current.end(false)
+	var left := func(_id: int, n: String) -> void: flash("%s left the night" % n, 3.0)
+	var over := func(id: String, ok: bool) -> void:
+		if not ok:
+			Net.tell(null, "hud", "job_over", [id])
+	Net.host_lost.connect(lost)
+	Net.friend_left.connect(left)
+	jobs.completed.connect(over)
+	tree_exiting.connect(func() -> void:
+		Net.host_lost.disconnect(lost)
+		Net.friend_left.disconnect(left))
+
+# client: job `id` failed.
+func job_over(id: String) -> void:
+	tickets._completed(id, false)
+
+# client: the players on each job ({id: [peer ids]}), and is the bar shift the mandatory one.
+func net_on(on: Dictionary, duty: bool) -> void:
+	tickets.set_on(on, duty)
+
+# host: the jobs player p is busy with, as far as their hands, game and place tell.
+func _jobs_of(p: Node) -> Array:
+	var out := []
+	var s: RefCounted = Net.state(p)
+	var m: Dictionary = jobs.modules
+	if s.current != null and is_instance_valid(s.current):
+		out.append(GAME_JOB.get(str(s.current.get("id")), ""))
+	var held: Node = p.held if p.held != null and is_instance_valid(p.held) else null
+	var item := str(held.get_meta("item", "")) if held != null else ""
+	if item.begins_with("trash_bag"):
+		out.append("puke")
+	elif item.begins_with("crate_"):
+		out.append("restock_bar")
+		if m.has("fridge") and bool(Net.as_player(p, m.fridge._carrying)):
+			out.append("fridge")
+	for id: String in ["dj_overheat", "room5_overheat"]:
+		if m.has(id) and held != null:
+			var st: Variant = m[id].get("_st")
+			if (held == m[id].get("_fresh") and str(m[id].get("_fresh_id")) == id) or (st is Dictionary and st.has(id) and held == st[id].get("node")):
+				out.append(id)
+	if m.has("bar_shift") and bool(m.bar_shift.get("_on")) and m.bar_shift.get("_worker") == p and str(m.bar_shift.get("_mode")) != "takeover":
+		out.append("bar_shift")
+	for id: String in ["duo_bar", "brawl", "dance"]:
+		var who: Variant = m[id].get("_crew" if id == "duo_bar" else "_who") if m.has(id) else null
+		if who is Array and p in who:
+			out.append(id)
+	if s.locked and m.has("door_shift") and bool(m.door_shift.get("running")):
+		out.append("door_shift")
+	var drag: Variant = m.fresh_air.get("_drag") if m.has("fresh_air") else null
+	if drag != null and is_instance_valid(drag) and drag.get("p") == p:
+		out.append("fresh_air")
+	return out
+
+func _tell_on(dt: float) -> void:
+	_on_t -= dt
+	if _on_t > 0.0 or not Net.going:
+		return
+	_on_t = 0.4
+	var on := {}
+	for p: Node in Net.players():
+		for id: String in _jobs_of(p):
+			if jobs.active.has(id):
+				if not on.has(id):
+					on[id] = []
+				if not Net.id_of(p) in on[id]:
+					on[id].append(Net.id_of(p))
+	var duty: bool = jobs.modules.has("bar_shift") and jobs.modules.bar_shift.on_duty()
+	var now := [on, duty, Net.count()]
+	if now != _on_sent:
+		_on_sent = now
+		tickets.set_on(on, duty)
+		Net.tell(null, "hud", "net_on", [on, duty])
 
 func _label(pos: Vector2, size: Vector2) -> Label:
 	var l := Label.new()
@@ -90,16 +170,15 @@ func _label(pos: Vector2, size: Vector2) -> Label:
 	layer.add_child(l)
 	return l
 
-# Bar shift panel: {"beer", "long", "max", "served", "time"}; {} hides it.
+# Bar shift: {"job", "beer", "long", "max", "served", "time", ("tips", "streak")} onto that job's ticket; {} takes it off.
 func set_bar(state: Dictionary) -> void:
-	_bar = state
-	_meters.queue_redraw()
+	tickets.set_bar(state)
 
 func flash(text: String, secs := 5.0) -> void:
 	_msg.text = text
 	_msg_t = secs
 
-func _text(at: Vector2, text: String, col := Color.WHITE, on: Control = _meters) -> void:
+func _text(at: Vector2, text: String, col: Color, on: Control) -> void:
 	var f := ThemeDB.fallback_font
 	on.draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, Color.BLACK)
 	on.draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
@@ -167,45 +246,24 @@ func _draw_pockets() -> void:
 			_pockets.draw_rect(Rect2(part.position + Vector2(x, 0), part.size), gold)
 		_pockets.draw_rect(Rect2(x + 2, 4, 2, 2), Color.BLACK)
 
-func _draw_meters() -> void:
-	if _bar.is_empty():
-		return
-	var blink := (Time.get_ticks_msec() / 300) % 2 == 0
-	var max_n: int = _bar["max"]
-	var rows := [["BEER", int(_bar["beer"]), Color(1.0, 0.75, 0.2)], ["LONG DRINK", int(_bar["long"]), Color(0.4, 0.85, 1.0)]]
-	for r in rows.size():
-		var y := r * 10.0
-		var n: int = rows[r][1]
-		var red := Color(1.0, 0.2, 0.15)
-		_text(Vector2(0, y + 7), rows[r][0], (red if blink else Color(0.5, 0.1, 0.1)) if n == 0 else Color.WHITE)
-		for i in max_n:
-			var seg := Rect2(58 + i * 6.0, y + 1, 5, 7)
-			_meters.draw_rect(seg.grow(1), Color.BLACK)
-			var col: Color = rows[r][2] if i < n else Color(0.18, 0.18, 0.2)
-			if n == 0 and blink:
-				col = red
-			_meters.draw_rect(seg, col)
-	var t := ceili(float(_bar["time"]))
-	_text(Vector2(0, 28), "SERVED %d" % int(_bar["served"]))
-	_text(Vector2(80, 28), "%d:%02d" % [t / 60, t % 60])
-
-# PRO: under the tickets, left of the bar meters and the phone toast (x < 200); the flash message makes way.
+# PRO: under the tickets, left of the phone toast (x < 200); the flash message makes way.
 func _place_sober() -> void:
 	var phone := jobs.get_node_or_null("phone")   # its message banner hangs under the notes: the flash goes below
 	var banner: float = phone.banner_end() + 2.0 if phone != null else 0.0
-	_msg.position.y = maxf(100.0, banner)
+	var mid := 100.0 + Settings.drop(20, 50)   # over the crosshair, in the middle of a tall picture too
+	_msg.position.y = maxf(mid, banner)
 	_sober.visible = _party != null and _party.drunk_needed() > 0.0 and float(_party.sober_left) >= 0.0 \
 		and str(_party.lost_by) == ""
 	if not _sober.visible:
 		return
 	var w := ceilf(ThemeDB.fallback_font.get_string_size("TOO SOBER! DRINK!", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 10.0
-	_sober.size = Vector2(w, 27)
+	_sober.size = Vector2(w, 36 if Net.count() > 1 else 27)
 	var x := floorf(minf(160.0 - w * 0.5, 199.0 - w))
 	if _organs.apart > 0.0:   # the phone is up: beside it, not under it
 		x = 98.0 - w
 	var under: float = tickets.bottom(x)
 	_sober.position = Vector2(x, under + 3.0 if under > 0.0 else 9.0)
-	_msg.position.y = maxf(maxf(100.0, banner), _sober.position.y + _sober.size.y + 1.0)
+	_msg.position.y = maxf(maxf(mid, banner), _sober.position.y + _sober.size.y + 1.0)
 	_sober.queue_redraw()
 
 func _draw_sober() -> void:
@@ -223,11 +281,16 @@ func _draw_sober() -> void:
 	var n := str(ceili(left))
 	_sober.draw_string_outline(f, Vector2(0, 24), n, HORIZONTAL_ALIGNMENT_CENTER, w, px, 4, Color.BLACK)
 	_sober.draw_string(f, Vector2(0, 24), n, HORIZONTAL_ALIGNMENT_CENTER, w, px, Color.WHITE)
+	if Net.count() > 1:   # one countdown for all: what everybody has had together
+		var team := "TOGETHER %d/%d" % [floori(_party.team_drunk()), roundi(_party.drunk_needed())]
+		_sober.draw_string_outline(f, Vector2(0, 33), team, HORIZONTAL_ALIGNMENT_CENTER, w, 8, 3, Color.BLACK)
+		_sober.draw_string(f, Vector2(0, 33), team, HORIZONTAL_ALIGNMENT_CENTER, w, 8, Color.WHITE)
 
 # Long key names do not fit beside the head: break between hints, growing upwards, the pockets above.
-func _wrap_keys() -> void:
+# The label gets its text once, so it is only shaped again when the words change.
+func _wrap_keys(text: String) -> void:
 	var lines: Array[String] = [""]
-	for part in _keys.text.split("   "):
+	for part in text.split("   "):
 		var more := part if lines[-1] == "" else lines[-1] + "   " + part
 		if lines[-1] != "" and ThemeDB.fallback_font.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > _keys.size.x:
 			lines.append(part)
@@ -235,26 +298,21 @@ func _wrap_keys() -> void:
 			lines[-1] = more
 	_keys.text = "\n".join(lines)
 	var up := 11.0 * (lines.size() - 1)
-	_keys.position.y = 226.0 - up
-	_pockets.position.y = 212.0 - up
-
-# The bar shift meters (top right) hang below whatever tickets are there.
-func _place_top() -> void:
-	var under: float = tickets.bottom(204.0)
-	_meters.position.y = under + 6.0 if under > 0.0 else 4.0
+	var low := Settings.drop(20, 22)   # the bottom of a tall picture
+	_keys.position.y = 226.0 - up + low
+	_pockets.position.y = 212.0 - up + low
 
 func _process(dt: float) -> void:
 	layer.visible = not jobs.busy
-	_place_top()
-	if not _bar.is_empty():
-		_meters.queue_redraw()
 	if _party == null or not is_instance_valid(_party):
 		_party = get_tree().get_first_node_in_group("party")
 		if _party != null:
 			_party.changed.connect(_party_changed)
-	if not _pro_told and not jobs.busy and _party != null and _party.drunk_needed() > 0.0 and bool(_party.get("_pro_on")):
+	if Net.running and not Net.client():
+		_tell_on(dt)
+	if not _pro_told and not jobs.busy and _party != null and _party.drunk_needed() > 0.0 and (bool(_party.get("_pro_on")) or (Net.client() and float(_party.sober_left) >= 0.0)):
 		_pro_told = true
-		flash("PRO: stay above the line or the party is over", 6.0)
+		flash("PRO: stay above %d together or the party is over" % roundi(_party.drunk_needed()) if Net.count() > 1 else "PRO: stay above the line or the party is over", 6.0)
 	_place_sober()
 	if _party != null and not jobs.busy:   # busy: the head waits, so the explosion is seen
 		_organs.tick(_party, dt)
@@ -264,39 +322,72 @@ func _process(dt: float) -> void:
 		n.t -= dt
 		if n.t <= 0.0:
 			_notes.erase(n)
-	_party_bars.queue_redraw()
-	_pockets.queue_redraw()
+	var floating := not _notes.is_empty() or _point_t > 0.0
+	if floating or _floating:   # once more when the last one is gone
+		_party_bars.queue_redraw()
+	_floating = floating
+	var inv: Node = jobs.get_node_or_null("inventory")
+	var carried: Array = [int(inv.cigs), int(inv.beers)] if inv != null else []
+	carried.append(jobs.key_at == "player" and _player != null and is_instance_valid(_player) and _player.key_hidden())
+	if carried != _carried:
+		_carried = carried
+		_pockets.queue_redraw()
 	if _msg_t > 0.0:
 		_msg_t -= dt
 		if _msg_t <= 0.0:
 			_msg.text = ""
-	hint.text = ""
+	hint.position.y = 132.0 + Settings.drop(20, 50)
 	if jobs.busy:
+		hint.text = ""
 		return
 	if _player == null or not is_instance_valid(_player):
-		_player = Net.who()
+		_player = Net.local()
+		hint.text = ""
 		return
 	var it := ""
 	if _player.held != null and is_instance_valid(_player.held):
 		it = str(_player.held.get_meta("item", ""))
 	var smoke: bool = _player.cig != null
-	var inv: Node = jobs.get_node_or_null("inventory")
+	if Settings.pane:
+		_phone_hints(it, smoke)
+		return
+	var keys := ""
 	match it:
 		"beer", "long":
 			var full := int(_player.held.get_meta("sips", 1)) > 0
-			_keys.text = ("{sip} drink" if full else "Empty") + ("   {smoke} smoke" if smoke else "") + "   {drop} put down"
+			keys = ("{sip} drink" if full else "Empty") + ("   {smoke} smoke" if smoke else "") + "   {drop} put down"
 		"crate_beer", "crate_long":
-			_keys.text = "{drop} get rid of it"
+			keys = "{drop} get rid of it"
 		_:
-			_keys.text = "{sip} smoke   {drop} drop" if smoke else ""
+			keys = "{sip} smoke   {drop} drop" if smoke else ""
 	var does: String = inv.action() if not jobs.locked and inv != null else ""
 	if does != "":
-		_keys.text += ("   " if _keys.text != "" else "") + "{bag} " + does
-	_keys.text = Settings.fill(_keys.text)
-	_wrap_keys()
+		keys += ("   " if keys != "" else "") + "{bag} " + does
+	_wrap_keys(Settings.fill(keys))
 	var cam := _player.get("cam") as Camera3D
-	if cam == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if cam == null or Settings.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		hint.text = ""
 		return
 	var n: Node = _player.aimed()
-	if n != null:
-		hint.text = str(n.get("hint")) if n.get("hint") != null else ""
+	hint.text = str(n.get("hint")) if n != null and n.get("hint") != null else ""
+
+# Local co-op: what a tap and a swipe down do right now (player.gd tap_consumes(), inventory.gd swipe_down()).
+func _phone_hints(it: String, smoke: bool) -> void:
+	var drinks: bool = _player.tap_consumes()
+	var out: Array[String] = []
+	if not _player.pinned:
+		if drinks:
+			out.append("Tap or hold: smoke" if it == "" else "Tap or hold: drink")
+		elif it in ["beer", "long"] and int(_player.held.get_meta("sips", 1)) <= 0:
+			out.append("Empty")
+		if it.begins_with("crate_"):
+			out.append("Swipe down: get rid of it")
+		elif it in ["beer", "long"] and int(_player.held.get_meta("sips", 1)) <= 0:
+			out.append("Swipe down: put down")
+		elif not jobs.locked and _player.get("_mode") != "two" and (it != "" or smoke):
+			out.append("Swipe down: pocket")
+	elif Settings.quick and jobs.locked:
+		out.append("Swipe down: leave")
+	_wrap_keys("   ".join(out))
+	var n: Node = null if drinks or Settings.mouse_mode != Input.MOUSE_MODE_CAPTURED else _player.aimed()
+	hint.text = str(n.get("hint")).replace("(hold click)", "(hold still)") if n != null and n.get("hint") != null else ""

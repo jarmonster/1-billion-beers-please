@@ -1,10 +1,12 @@
 # Job "fridge": the hallway fridge has run empty (`empty`; pickups_job.gd refuses "Take a beer" meanwhile). Carry a
 # beer crate from a garage shelf to the fridge and click it. Shelves and the crate are bar_shift_job.gd's, so a crate
 # fetched for the bar fills the fridge just as well (and the other way round). Or send a flatmate.
+# In the quick lobby (Settings.quick) the fridge takes a crate at any time, job or not.
 # Filling is a short scene at the open fridge (props/fridge_door.gd): the player stands still while the bottles slide in.
 extends Node
 
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
+const Garage = preload("res://scripts/garage.gd")
 
 const ID := "fridge"
 const SHELF := "shelf_beer"
@@ -27,6 +29,7 @@ var _taken := false         # ... it is empty and gone: from here on the fridge 
 var _bottles: Array = []    # its bottle mesh, hidden while the bottles are out
 var _pinned := false        # player.pinned was set here
 var _mate := false          # a flatmate is at the open fridge
+var _by: Node                # who is filling it
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -34,6 +37,9 @@ func setup(j: Node) -> void:
 	j.completed.connect(func(id: String, _ok: bool) -> void:
 		if id == ID:
 			_clear())
+	Net.friend_left.connect(func(peer: int, _name: String) -> void:
+		if _t >= 0.0 and Net.id_of(_by) == peer:
+			_stop())
 
 func _shift() -> Node:
 	return jobs.modules.get("bar_shift")
@@ -48,14 +54,19 @@ func can_start(_id: String) -> bool:
 	return _t < 0.0 and _shift() != null and _shift()._shelf_node(SHELF) != null and _find_fridge() != null
 
 func start(_id: String) -> void:
-	_fridge = _find_fridge()
 	empty = true
-	# A bit proud of the "Take a beer" spot, but lower, so the key on top stays free. Only live with a crate in the arms.
-	_spot = Hotspot.make(_fridge, Vector3(0.76, 1.6, 0.8), Vector3(0, 0.9, 0.06), _fill, "Fill the fridge")
-	_spot.collision_layer = 0
+	_make_spot()
 	_offer()
 	_text = ""
 	_update()
+
+func _make_spot() -> void:
+	if is_instance_valid(_spot):   # the quick lobby's
+		_spot.queue_free()
+	_fridge = _find_fridge()
+	# A bit proud of the "Take a beer" spot, but lower, so the key on top stays free. Only live with a crate in the arms.
+	_spot = Hotspot.make(_fridge, Vector3(0.76, 1.6, 0.8), Vector3(0, 0.9, 0.06), _fill, "Fill the fridge")
+	_spot.collision_layer = 0
 
 func _offer() -> void:
 	_drop_shelves()
@@ -67,24 +78,38 @@ func _drop_shelves() -> void:
 			n.queue_free()
 	_shelves.clear()
 
-func _carrying() -> bool:
-	return _shift()._held_item() == _shift().SHELF_ITEMS[SHELF][1]
+func _has_crate(p: Node) -> bool:
+	return p.held != null and is_instance_valid(p.held) and str(p.held.get_meta("item", "")) == _shift().SHELF_ITEMS[SHELF][1]
+
+func _carrying() -> bool:   # any of them
+	return Net.players().any(_has_crate)
 
 func _door() -> Node3D:
 	return _fridge.get_node("FridgeDoor") as Node3D
-
-func _player() -> Node:
-	return Net.who()
 
 # The night is over, or somebody else has the floor.
 func _interrupted() -> bool:
 	var party := get_tree().get_first_node_in_group("party")
 	return party != null and (party.over or party.stage == "ending" or (party.stage in ["police", "ambulance", "blackout"] and not party.easy))
 
+# The door and the bottles, on the other computers too.
+func _doors(method: String, args := []) -> void:
+	_door().callv(method, args)
+	Garage.tell(get_tree(), "fridge", [method, args])
+
 func _fill() -> void:
-	var player := _player()
-	if jobs.busy or jobs.locked or _t >= 0.0 or player.frozen or not _carrying() or jobs.claimed.has(ID) or _interrupted():
+	var player := Net.who()
+	if _t >= 0.0:
+		if player != _by:
+			Net.flash(player, "%s is filling it" % Net.name_of(_by), 1.5)
 		return
+	if not _has_crate(player):
+		if Net.running:
+			Net.flash(player, "The fridge is empty", 1.5)
+		return
+	if jobs.busy or jobs.locked or player.frozen or jobs.claimed.has(ID) or _interrupted():
+		return
+	_by = player
 	_t = 0.0
 	_taken = false
 	_crate = player.held
@@ -93,8 +118,10 @@ func _fill() -> void:
 	_pinned = not player.pinned
 	player.pinned = true
 	var by: Vector3 = _stand(player) - player.global_position
-	player.look_at_point(_fridge.to_global(LOOK) - by)   # as seen from where they step to
-	_door().open(false)
+	if not Net.is_local(player):   # their body is moved on their computer
+		player.teleport(_stand(player))
+	player.look_at_point(_fridge.to_global(LOOK) - by if Net.is_local(player) else _fridge.to_global(LOOK))   # as seen from where they step to
+	_doors("open", [false])
 
 # "Take a beer" (pickups_job.gd) keeps quiet while the scene runs.
 func _beer_spot(on: bool) -> void:
@@ -108,29 +135,39 @@ func _stand(player: Node3D) -> Vector3:
 	return _fridge.to_global(Vector3(clampf(at.x, -0.45, STAND.x + 0.3), at.y, clampf(at.z, STAND.z, 1.8)))
 
 func _fill_step(dt: float) -> void:
-	var player := _player()
-	if player == null or _interrupted() or player.frozen or player.talk_to != null or jobs.locked \
+	var player: Node = _by if is_instance_valid(_by) else null
+	if player == null or Net.as_player(player, _interrupted) or player.frozen or player.talk_to != null or Net.state(player).locked \
 			or not (_taken or (is_instance_valid(_crate) and player.held == _crate)):
 		_stop()
 		if _taken:   # only the door was still closing
-			jobs.complete(ID, true)
+			Net.as_player(player, jobs.complete.bind(ID, true))
 		return
 	var before := _t
 	_t += dt
 	var door := _door()
 	if before < door.SWING:
-		player.move_and_collide((_stand(player) - player.global_position) * minf(dt / maxf(door.SWING - before, dt), 1.0))
+		if Net.is_local(player):
+			player.move_and_collide((_stand(player) - player.global_position) * minf(dt / maxf(door.SWING - before, dt), 1.0))
 		if _t >= door.SWING:
-			door.pour(_from_crate, POUR)
+			if Net.is_local(player):
+				door.pour(_from_crate, POUR)
+				Garage.tell(get_tree(), "fridge", ["pour", [_fridge.to_local(player.global_position) * Vector3(1, 0, 1) + Vector3(0, 0.95, -0.3), POUR]])
+			else:
+				_doors_pour(Vector3(STAND.x, 0.95, STAND.z - 0.3), POUR)
 	var poured: float = door.SWING + door.pour_time(POUR)
 	if not _taken and _t >= poured:
 		_taken = true
 		_bottles.clear()
 		player.take().queue_free()
-		door.close()
+		_doors("close")
 	if _t >= poured + door.SHUT:
 		_stop()
-		jobs.complete(ID, true)
+		Net.as_player(player, jobs.complete.bind(ID, true))
+
+# Bottles out of nowhere in front of the fridge (the crate is not to be seen here): a flatmate's and a friend's.
+func _doors_pour(base: Vector3, stagger: float) -> void:
+	_door().pour(func(i: int) -> Vector3: return base + Vector3(-0.08 if i % 2 == 0 else 0.08, 0.0, 0.0), stagger)
+	Garage.tell(get_tree(), "fridge", ["pour", [base, stagger]])
 
 # Where bottle i comes from: its place in the crate the player holds, row by row. The crate's own bottles go as they leave.
 func _from_crate(i: int) -> Vector3:
@@ -153,9 +190,9 @@ func _stop() -> void:
 	if is_instance_valid(_fridge):
 		_beer_spot(true)
 		if not _door().is_shut():
-			_door().shut()
-	var player := _player()
-	if _pinned and player != null and not jobs.locked:   # a shift that began meanwhile keeps them tied
+			_doors("shut")
+	var player: Node = _by if is_instance_valid(_by) else null
+	if _pinned and player != null and not Net.state(player).locked:   # a shift that began meanwhile keeps them tied
 		player.pinned = false
 	_pinned = false
 
@@ -177,7 +214,7 @@ func _clear() -> void:
 	_stop()
 	if _mate:   # done some other way
 		_mate = false
-		_door().shut()
+		_doors("shut")
 	_drop_shelves()
 	if is_instance_valid(_spot):
 		_spot.queue_free()
@@ -186,9 +223,16 @@ func _clear() -> void:
 func _process(dt: float) -> void:
 	if _mate and _interrupted():
 		_mate = false
-		_door().shut()
+		_doors("shut")
 	if _t >= 0.0:
 		_fill_step(dt)
+		return
+	if Settings.quick and Net.going and not jobs.active.has(ID):
+		if _shift() == null or _find_fridge() == null:
+			return
+		if not is_instance_valid(_spot):
+			_make_spot()
+		_spot.collision_layer = Hotspot.LAYER if _carrying() else 0
 		return
 	if not jobs.active.has(ID) or not is_instance_valid(_spot):
 		return
@@ -208,14 +252,14 @@ func helper_tasks() -> Array:
 func _mate_arrived(_dt: float) -> int:
 	if not _interrupted():
 		_mate = true
-		_door().open(false)
-		_door().pour(func(i: int) -> Vector3: return MATE_AT + Vector3(-0.08 if i % 2 == 0 else 0.08, 0.95, -0.3), MATE_POUR)
+		_doors("open", [false])
+		_doors_pour(MATE_AT + Vector3(0, 0.95, -0.3), MATE_POUR)
 	return 1
 
 func _mate_leaves() -> void:
 	if _mate:
 		_mate = false
-		_door().close()
+		_doors("close")
 
 func helper_begin(id: String) -> void:
 	_drop_shelves()

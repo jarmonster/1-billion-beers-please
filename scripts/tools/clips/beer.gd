@@ -3,6 +3,15 @@ extends "res://scripts/tools/clips/base.gd"
 
 const AT := Vector3(12.0, 6.0, 9.0)
 
+func my_look() -> Dictionary:   # pale, in a light top: the bottle has to stand out
+	var n := 0
+	while true:
+		n += 1
+		var t: Dictionary = Templates.seeded_avatar(n, n % 2 == 0)
+		if (t["skin"] as Color).get_luminance() > 0.6 and (t["top"] as Color).get_luminance() > 0.55:
+			return t
+	return {}
+
 func stage() -> void:
 	place(AT, 70.0, -6.0)
 	var b: Node3D = Catalog.make("beer_bottle")

@@ -229,3 +229,6 @@
 - Frame rate of a recorded night: how late a row's `t` is after its full second is on average half a frame; since round 44 also the column `frame` (longest frame of that second, ms).
 
 - **Preview pages (2026-12-24):** always embed pictures/GIFs in the HTML as `data:` URIs. A page that loads files next to it (`src="gif/x.gif"`, `<video src>`) shows no animations when opened from the Desktop in the user's browser (Dia).
+- **Builds (2026-12-24):** the game reads `sounds/**` raw (`load_from_file`), so every sound's `.import` says `importer="keep"`, else it is missing in an exported build. New sound: `printf '[remap]\n\nimporter="keep"\n' > sounds/<file>.import`. Build: `<godot> --headless --path . --export-release "macOS" "builds/mac/1 Billion Beers Please.zip"` (and "Windows", `builds/windows/... .exe`).
+- **Never write DEPTH or use `discard` in a world shader** (M1 and most laptop chips): it switches off hidden surface removal, so every wall behind a wall is lit and painted. psx.gdshader did (exact depth): it cost two thirds of the picture time. The same depth can be set per corner in vertex(); rare dithering gets its own shader (character.gd `ghost_shader()`).
+- Two players tied side by side (`pinned`) must not block each other's clicks: player.gd `_under()` skips them.

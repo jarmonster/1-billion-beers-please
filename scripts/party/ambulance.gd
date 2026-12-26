@@ -5,6 +5,8 @@
 # The second visit of a night ends it: ending.show_ending("WASTED") once the stretcher is in the car, NIGHT_T s at the latest.
 # Everything moves along a plan, nothing by physics: it cannot get stuck. No way there: they fade out and in again.
 # Model, people and routes are made HINT s ahead, a bit per frame.
+# Co-op: one count for the whole house (players' blackouts are no visits), so the second ambulance of the night ends it for
+# everybody, however many play. The host runs the visit and tells the clients what the mirror cannot see (siren, doors, stretcher).
 # Command line: `-- --ambulance[=visits so far]`: with somebody on the floor it comes at once.
 extends Node
 
@@ -72,11 +74,16 @@ var _measuring := false
 var _up := 0.0              # they lie this much higher, so as not to sink into the mattress
 var _covered: Array[Node3D] = []
 
+const NET := ["net_rig"]
+var _rig_t := 0.0
+
 # The same person's body once more, but only its shapes: reading the real meshes back is slow (merge.gd).
 class Body extends "res://scripts/character/character.gd":
 	var parts := []   # [joint, triangles, origin]
 	func _add(parent: Node3D, b: Buf, origin: Vector3) -> void:
 		parts.append([String(parent.name), b.v, origin])
+		if parent.name == &"hand_r":   # character.gd takes that hand's mesh in its hand
+			parent.add_child(MeshInstance3D.new())
 
 func setup(p: Node) -> void:
 	party = p
@@ -98,14 +105,14 @@ func _crowd() -> Node:
 	return get_tree().get_first_node_in_group("crowd")
 
 func _flash(text: String, secs := 5.0) -> void:
-	var j := _jobs()
-	var hud: Node = j.get_node_or_null("hud") if j != null else null
-	if hud != null:
-		hud.flash(text, secs)
+	Net.flash(null, text, secs)
 
 # ---------- waiting ----------
 
 func _process(_dt: float) -> void:
+	if Net.client():
+		_nudge_player()   # the host's stretcher pushes this computer's own player
+		return
 	if _on or Settings.practice or party.stage == "ending":
 		return
 	var j := _jobs()
@@ -128,14 +135,14 @@ func _process(_dt: float) -> void:
 	_lying += dt
 	if not _hinted:
 		_lying = minf(_lying, wait - HINT)
-	if j.busy:
+	if j.busy and not Net.running:
 		return
 	if not _hinted and (_lying >= wait - HINT or _now):
 		_hinted = true
 		_prepare()
 		if not _now:
 			_flash("They don't look good. Get them some air!" if visits == 0 else "They don't look good. A second ambulance ends the party!", 6.0)
-	if (_lying >= wait or _now) and _ready_ and not party.stage in ["ending", "blackout"]:
+	if (_lying >= wait or _now) and _ready_ and not party.stage in (["ending"] if Net.running else ["ending", "blackout"]):
 		var g: CharacterBody3D = m.hand_over()
 		if g != null:
 			_now = false
@@ -238,8 +245,13 @@ func _car_solid(on: bool) -> void:
 		(n as StaticBody3D).collision_layer = 1 if on else 0
 
 func _player_at_car() -> bool:
-	var d: Vector3 = car.global_basis.inverse() * (_player().global_position - car.global_position)
-	return absf(d.x) < 1.4 and absf(d.z) < 3.0 and d.y < 2.5
+	return _near_car(0.0)
+
+# A player in the car's way (co-op: any of them), `front`: only those on the house's side of z.
+func _near_car(front: float) -> bool:
+	return (Net.players() if Net.running else [_player()]).any(func(p: Node3D) -> bool:
+		var d: Vector3 = car.global_basis.inverse() * (p.global_position - car.global_position)
+		return absf(d.x) < 1.4 and absf(d.z) < 3.0 and d.y < 2.5 and (front == 0.0 or p.global_position.z > front))
 
 func _legs(k: float) -> void:   # 1 = standing on them, 0.1 = folded
 	(stretcher.get_node("Legs") as Node3D).scale.y = k
@@ -373,7 +385,7 @@ func _make_way(pts: PackedVector3Array, look := Vector3.ZERO) -> void:
 # The player is pushed softly to the side of the stretcher; the carriers themselves do the rest (player.gd _squeeze).
 func _nudge_player() -> void:
 	var pl := _player()
-	if pl == null or pl.frozen:
+	if pl == null or pl.frozen or stretcher == null or not is_instance_valid(stretcher) or not stretcher.visible:
 		return
 	var st := stretcher.global_transform
 	var o := pl.global_position - st.origin
@@ -398,6 +410,8 @@ func _visit(g: CharacterBody3D) -> void:
 	_flat = 0.0
 	_shape = {}
 	_up = 0.0
+	if Net.running:
+		get_tree().process_frame.connect(_send_rig)
 	await _drive_in()
 	var second := visits >= 2
 	if second:
@@ -462,8 +476,65 @@ func _visit(g: CharacterBody3D) -> void:
 	await _load(front, rear)
 	_loaded = true
 	await _leave()
+	if Net.running:
+		get_tree().process_frame.disconnect(_send_rig)
+		Net.tell(null, "ambulance", "net_rig", [false, [], 0.1, false, 1.0, 0.0, 1.0])
 	state = ""
 	_on = false
+
+# ---------- co-op ----------
+
+# Host, ten times a second: [siren, the car's back doors, stretcher legs, blanket on, its length, its place, pillow].
+func _send_rig() -> void:
+	_rig_t -= get_process_delta_time()
+	if _rig_t > 0.0 or car == null or stretcher == null:
+		return
+	_rig_t = 0.1
+	var doors: Array = car.get_node("Flasher").doors.map(func(d: Node3D) -> float: return d.rotation.y)
+	var blanket: Node3D = stretcher.get_node("Blanket")
+	var draped := stretcher.has_node("Drape") and (stretcher.get_node("Drape") as Node3D).visible
+	Net.tell(null, "ambulance", "net_rig", [_siren != null and _siren.playing, doors, (stretcher.get_node("Legs") as Node3D).scale.y,
+		blanket.visible or draped, 1.0 if draped else blanket.scale.z, 0.0 if draped else blanket.position.z,
+		(stretcher.get_node("Pillow") as Node3D).scale.y])
+
+func net_rig(wail: bool, doors: Array, legs: float, covered: bool, long: float, at: float, pillow: float) -> void:
+	car = _copy("ambulance")
+	stretcher = _copy("stretcher")
+	if car != null:
+		var f: Node = car.get_node("Flasher")
+		for i in mini(doors.size(), f.doors.size()):
+			f.doors[i].rotation.y = doors[i]
+		var siren := car.get_node_or_null("Siren") as AudioStreamPlayer3D
+		if siren == null and wail:
+			siren = _make_player()
+		if siren != null and siren.playing != wail and not Settings.own_sound_only():
+			siren.playing = wail
+	if stretcher != null:
+		(stretcher.get_node("Legs") as Node3D).scale.y = legs
+		(stretcher.get_node("Pillow") as Node3D).scale.y = pillow
+		var blanket: Node3D = stretcher.get_node("Blanket")
+		blanket.visible = covered
+		blanket.scale.z = long
+		blanket.position.z = at
+
+func _copy(type: String) -> Node3D:
+	for n: Node in get_tree().get_nodes_in_group("catalog"):
+		var made: Array = n.get_meta("made", [])
+		if not n.is_in_group("furniture") and made.size() == 3 and str(made[0]) == type:
+			return n
+	return null
+
+func _make_player() -> AudioStreamPlayer3D:
+	var a := AudioStreamPlayer3D.new()
+	a.name = "Siren"
+	a.stream = Sfx.generated("siren_ambulance", _make_siren)
+	(a.stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	(a.stream as AudioStreamWAV).loop_end = (a.stream as AudioStreamWAV).data.size() / 2
+	a.unit_size = 14.0
+	a.volume_db = -6.0
+	a.process_mode = Node.PROCESS_MODE_ALWAYS   # heard through a full-screen game, too
+	car.add_child(a)
+	return a
 
 # Not while the police car is in the driveway or on its way there.
 func _police_there() -> bool:
@@ -478,14 +549,7 @@ func _drive_in() -> void:
 	f.on = true
 	f.set_door(0.0)
 	if _siren == null:
-		_siren = AudioStreamPlayer3D.new()
-		_siren.stream = Sfx.generated("siren_ambulance", _make_siren)
-		(_siren.stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-		(_siren.stream as AudioStreamWAV).loop_end = (_siren.stream as AudioStreamWAV).data.size() / 2
-		_siren.unit_size = 14.0
-		_siren.volume_db = -6.0
-		_siren.process_mode = Node.PROCESS_MODE_ALWAYS   # heard through a full-screen game, too
-		car.add_child(_siren)
+		_siren = _make_player()
 	_siren.play()
 	_flash("A siren. Somebody called an ambulance!", 4.0)
 	await _drive(IN, 4.2, false, 0.0, 1.0)
@@ -505,7 +569,8 @@ func _last_call() -> void:
 		if party.stage == "ending":
 			return
 		t += await _frame()
-	party.easy = true
+	for p: Node in (Net.players() if Net.running else [null]):   # the game goes on for all of them
+		Net.as_player(p, func() -> void: party.easy = true)
 	while not _loaded and t < NIGHT_T:
 		t += await _frame()
 	if party.stage == "ending":
@@ -674,7 +739,7 @@ func _lift(spot: Dictionary, head: CharacterBody3D, feet: CharacterBody3D, front
 		var up := Vector3(0, h + 0.05, 0)
 		head.hold_at(at - d * 0.60 + side * 0.19 + up, at - d * 0.60 - side * 0.19 + up, kneel)
 		feet.hold_at(at + d * 0.66 + side * 0.11 + up, at + d * 0.66 - side * 0.11 + up, kneel)
-	if head.global_position.distance_to(_player().global_position) < 9.0:
+	if Net.players().any(func(p: Node3D) -> bool: return head.global_position.distance_to(p.global_position) < 9.0):
 		_flash("Paramedic: One ... two ... three!", 2.6)
 	await _run(1.0, func(k: float) -> void:   # they lay them straight
 		hold.call(body, 0.06, _ease(minf(k * 2.0, 1.0)))
@@ -872,7 +937,7 @@ func _leave() -> void:
 		c.set_ghost(0.0)
 		_put_away(c)
 	_door_sound()
-	while _player_at_car() and _player().global_position.z > PARK.z:   # not over the player
+	while _near_car(PARK.z):   # not over the player
 		await _frame()
 	_car_solid(false)
 	_siren.play()

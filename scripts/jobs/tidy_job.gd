@@ -1,5 +1,6 @@
 # Job "tidy": empty bottles stand around one party room or hallway (group tidy_empties). Click each to collect it (no
 # hand needed), then click the crate. A flatmate can do it (helper_tasks): a few stops, bottles vanish, then the crate.
+# Quick lobby (Settings.quick): empties and crate stand there without a job, again after each time; put-down bottles go, too.
 extends Node
 
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
@@ -7,6 +8,7 @@ const Catalog = preload("res://scripts/props/catalog.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 const L = preload("res://scripts/house_layout.gd")
 const Zone = preload("res://scripts/games/zone.gd")
+const Garage = preload("res://scripts/garage.gd")
 
 const ID := "tidy"
 const AREAS := ["1:Room 5", "2:Living room", "0:Hallway", "1:Hallway"]
@@ -20,6 +22,7 @@ var _total := 0
 var _groups: Array = []            # per helper stop: the bottles cleared there
 var _helped := false
 var _room := Vector3.ZERO
+var _retry := 0.0                  # quick lobby: s until the next try to set them up
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -33,9 +36,10 @@ func _crowd() -> Node:
 
 func can_start(_id: String) -> bool:
 	var c := _crowd()
-	return _crate == null and c != null and c.ready_nav
+	return (_crate == null or Settings.quick) and c != null and c.ready_nav
 
 func start(_id: String) -> void:
+	_clear()   # (the quick lobby's)
 	var areas := AREAS.duplicate()
 	areas.shuffle()
 	var found: Array[Vector3] = []
@@ -165,10 +169,7 @@ func _drop_spots() -> void:
 			spot.free()
 
 func _sfx(at: Vector3) -> void:
-	var party := get_tree().get_first_node_in_group("party")
-	var snd: Node = party.get_node_or_null("sound") if party != null else null
-	if snd != null and snd.has_method("sfx"):
-		snd.sfx("clink", at)
+	Garage.sfx(get_tree(), "clink", at)
 
 func _remove(b: Node3D) -> void:
 	if not _bottles.has(b):
@@ -183,18 +184,18 @@ func _collect(b: Node3D) -> void:
 
 func _finish() -> void:
 	if not _bottles.is_empty():
-		var hud: Node = jobs.get_node_or_null("hud")
-		if hud != null:
-			hud.flash("%d still standing around" % _bottles.size(), 2.0)
+		Net.flash(Net.who(), "%d still standing around" % _bottles.size(), 2.0)
 		return
 	_sfx(_crate.global_position)
+	if Settings.quick and not jobs.active.has(ID):
+		_clear()   # a new handful follows (_process)
 	jobs.complete(ID, true)
 
 func _update() -> void:
 	var text := "Empties %d/%d" % [_total - _bottles.size(), _total]
 	var where := _crate.global_position
 	if _bottles.is_empty():
-		text += ": click the crate"
+		text += Settings.pad(": click the crate", ": tap the crate")
 	else:
 		var p := Net.who() as Node3D
 		where = _bottles[0].global_position
@@ -225,6 +226,24 @@ func guide_targets(_id: String) -> Array:
 		if b.global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position):
 			best = b
 	return [best]
+
+# ---------- quick lobby ----------
+
+func _process(dt: float) -> void:
+	if not Settings.quick or not Net.going:
+		return
+	_retry -= dt
+	if _crate == null and _retry <= 0.0:
+		_retry = 1.0
+		if can_start(ID):
+			start(ID)
+	for n: Node in get_tree().get_nodes_in_group("empties"):   # put down by somebody
+		if n is Node3D and not n.is_queued_for_deletion() and n.get_node_or_null("Hotspot") == null:
+			Hotspot.make(n, Vector3(0.2, 0.32, 0.2), Vector3(0, 0.15, 0), _take_away.bind(n), "Collect the empty")
+
+func _take_away(n: Node3D) -> void:
+	_sfx(n.global_position)
+	n.queue_free()
 
 # ---------- flatmates ----------
 

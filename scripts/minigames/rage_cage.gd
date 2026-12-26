@@ -9,7 +9,7 @@ func _init() -> void:
 	rules = "Bounce it into your cup, then it moves left"
 
 func status() -> String:
-	return "Middle cups: %d   you got stacked: %d" % [game.middle_left(), game.stacked[game.HUMAN_SEAT]]
+	return "Middle cups: %d   you got stacked: %d" % [game.middle_left(), game.stacked[game.mine]]
 
 func can_throw() -> bool:
 	return game.can_human_throw()
@@ -22,12 +22,12 @@ func end(_success: bool) -> void:
 	if _done:
 		return
 	var took_part := false
-	if game != null and is_instance_valid(game):
+	if _seat >= 0 and is_instance_valid(game):
 		took_part = game.played
 		result["fun"] = game.fun_got   # leaving the table clears it (night_log.gd)
 		var party := get_tree().get_first_node_in_group("party")
-		if party != null and not took_part:   # got up before the first throw: the stacks of that time cost nothing
-			party.aura = minf(party.aura + party.AURA_LOSS.stacked * game.stacked[game.HUMAN_SEAT], 100.0)
+		if party != null and not took_part and not Net.client():   # got up before the first throw: the stacks of that time cost nothing
+			party.aura = minf(party.aura + party.AURA_LOSS.stacked * game.stacked[game.mine], 100.0)
 		if party != null and game.fun_got >= 0.5:
 			party.changed.emit("fun", game.fun_got)
 	super.end(took_part)

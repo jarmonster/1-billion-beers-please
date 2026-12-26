@@ -2,6 +2,9 @@
 # (ctx.game), shows the aim UI and the HUD, leaves again on giving up or game over. In the test menu (no ctx.game) it builds
 # a table in its own small set. Subclass: set prop_type, game_script, title, rules in _init; override status() and
 # can_throw().
+# Co-op: a client's ctx.game is the copy of the host's table game; take_seat() waits for the host, so begin() may take a moment.
+# Automatic play (the test friend, tests; works headless): ctx["bot"] = skill 0..1, or get_tree().root.set_meta("bot_skill", k)
+# on the computer that plays. About one throw a second whenever it may, `skill` = share that goes into a cup; no mouse input.
 extends "res://scripts/minigames/minigame.gd"
 
 const Aim = preload("res://scripts/minigames/aim.gd")
@@ -40,6 +43,9 @@ var _holder: Node     # player.gd while it holds that ball
 var _edge: ColorRect  # the screen edges on fire (fire_edge.gd)
 var threw := false    # the player has thrown at all: leaving before that is no defeat (jobs.gd)
 var _help: Label
+var _seat := -1       # ours at the table, -1 = not (yet) sitting
+var _bot := -1.0      # skill of the automatic player, < 0 = a person
+var _bot_t := 0.0
 var _run := 0         # sunk in a row, counted here for a game without `streak`
 
 func _init() -> void:
@@ -57,7 +63,7 @@ func can_throw() -> bool:
 
 # Is there a ball to hold right now?
 func has_ball() -> bool:
-	return can_throw() and not game.throwing(game.HUMAN_SEAT)
+	return can_throw() and not game.throwing(game.mine)
 
 func begin(c: Dictionary) -> void:
 	super.begin(c)
@@ -69,9 +75,18 @@ func begin(c: Dictionary) -> void:
 		cam = player.cam
 	else:
 		cam = _test_set()
-	game.join(player, cam)
+	_bot = float(c.get("bot", get_tree().root.get_meta("bot_skill", -1.0)))
+	var seat: int = await game.take_seat(player, cam)
+	if _done:   # given up while waiting for the host
+		if seat >= 0:
+			game.leave(seat)
+		return
+	if seat < 0:
+		end.call_deferred(false)   # the table is full; deferred: whoever started us is not waiting yet
+		return
+	_seat = seat
 	if player == null:
-		var s: Array = game.seats[game.HUMAN_SEAT]
+		var s: Array = game.seats[seat]
 		cam.global_position = (s[0] as Vector3) + Vector3(0, 1.6, 0)
 		cam.look_at((s[1] as Vector3) + Vector3(0, game.size.y, 0))
 	_edge = FireEdge.new()   # first: the aim bar, texts and counters draw over the flames
@@ -79,6 +94,7 @@ func begin(c: Dictionary) -> void:
 	aim = Aim.new()
 	add_child(aim)
 	aim.setup(game, cam)
+	aim.set_process_input(_bot < 0.0)
 	aim.thrown.connect(func(at: Vector3) -> void:
 		threw = true
 		game.human_throw(at))
@@ -119,6 +135,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _holder != null and not aim.charging():
 			_holder._puff()
+			_holder.hold_smoke()
 		return
 	super(e)
 
@@ -143,24 +160,39 @@ func say(text: String, secs := 1.5) -> void:
 	_msg_t = secs
 
 func _process(dt: float) -> void:
-	if _done or game == null or not is_instance_valid(game):
+	if _done or _help == null or not is_instance_valid(game):
 		return
 	_msg_t -= dt
 	if _msg_t <= 0.0 and not _over:
 		_msg.text = ""
 	_status.text = status()
-	_help.text = "Mouse: aim   hold LMB, release in the green   Esc: leave" + (Settings.fill("   {smoke}: smoke") if _holder != null and _holder.cig != null else "")
+	_help.text = Settings.pad("Mouse: aim   hold LMB, release in the green   Esc: leave", "Drag: aim   hold THROW, let go in the green   Pause: leave") + (Settings.fill("   {smoke}: smoke") if _holder != null and _holder.cig != null else "")
 	if not _over:
 		var streaks: Variant = game.get("streak")
-		_edge.set_streak(_run if streaks == null else int(streaks[game.HUMAN_SEAT]))
-	var on: bool = not _over and can_throw() and not game.throwing(game.HUMAN_SEAT) and not _puffing()
+		_edge.set_streak(_run if streaks == null else int(streaks[game.mine]))
+	var on: bool = not _over and can_throw() and not game.throwing(game.mine) and not _puffing()
 	if aim.enabled != on:
 		aim.enabled = on
+	if _bot >= 0.0 and on:
+		_play_by_itself(dt)
 	var ball: bool = not _over and has_ball()
 	if _holder != null:
 		_holder.ball_wanted = ball
 	else:
 		_hand.visible = ball
+
+func _play_by_itself(dt: float) -> void:
+	_bot_t += dt
+	if _bot_t < 1.0:
+		return
+	_bot_t = randf_range(-0.6, 0.2)
+	var cups: Array = game.targets(game.mine)
+	if cups.is_empty():
+		return
+	var p: Vector3 = (cups.pick_random() as Node3D).global_position
+	if randf() >= _bot:
+		p = aim._miss(p, randf_range(0.07, 0.2))
+	aim.thrown.emit(p)
 
 func _exit_tree() -> void:
 	super()
@@ -184,12 +216,15 @@ func _game_over(won: bool) -> void:
 
 func end(success: bool) -> void:
 	if not _done and game != null and is_instance_valid(game):
-		game.game_over.disconnect(_game_over)
-		game.message.disconnect(say)
+		if game.game_over.is_connected(_game_over):
+			game.game_over.disconnect(_game_over)
+			game.message.disconnect(say)
 		if game.message.is_connected(_count_run):
 			game.message.disconnect(_count_run)
-		_edge.off()
-		game.leave()
+		if _edge != null:
+			_edge.off()
+		if _seat >= 0:
+			game.leave(_seat)
 	super.end(success)
 
 func _test_set() -> Camera3D:

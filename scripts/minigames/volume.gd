@@ -6,6 +6,7 @@ const C := Vector2(160, 122)
 const R := 34.0
 var _v := 6.0        # 0-10; follows sound.volume, which creeps up meanwhile
 var _sound: Node = null
+var _sent := -1.0     # co-op: what the host was told last
 
 func _init() -> void:
 	super()
@@ -15,10 +16,13 @@ func _init() -> void:
 func begin(c: Dictionary) -> void:
 	super.begin(c)
 	_sound = c.get("sound")
+	if _sound == null and Net.running:   # a friend's computer: their own copy of the module, the host is told
+		var party := get_tree().get_first_node_in_group("party")
+		_sound = party.get_node_or_null("sound") if party != null else null
 	_read()
 	var room := "ATTIC" if str(c.get("key", "")).begins_with("2") else "ROOM 5"
 	make_label("VOLUME  " + room, Vector2(0, 48), 12).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	make_label("Mouse or %s / %s: turn    Click or %s: done" % [Settings.key_name("left"), Settings.key_name("right"), Settings.key_name("bag")], Vector2(0, 188), 8).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	make_label(Settings.pad("Mouse or %s / %s: turn    Click or %s: done" % [Settings.key_name("left"), Settings.key_name("right"), Settings.key_name("bag")], "Slide to turn it    DONE when happy"), Vector2(0, 188), 8).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var hint := make_label("Louder: more fun.  5+: the neighbours hear it.  10: they come.", Vector2(0, 200), 8)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.size.x = 320.0   # make_label sizes it with the big default font first: too wide to centre
@@ -32,7 +36,18 @@ func _turn(d: float) -> void:
 	_v = clampf(_v + d, 0.0, 10.0)
 	if _sound != null:
 		_sound.set_volume(ctx.key, _v)
+	if Net.running and absf(_v - _sent) >= 0.1:
+		_sent = _v
+		Net.ask("calm_job", "knob", [ctx.key, _v])
 	queue_redraw()
+
+# The phone's slider (local/pane.gd): 0..1 is the knob itself.
+func place(k: float) -> void:
+	_read()
+	_turn(clampf(k, 0.0, 1.0) * 10.0 - _v)
+
+func knob() -> float:
+	return _v / 10.0
 
 func _process(dt: float) -> void:
 	_read()
@@ -60,6 +75,8 @@ func _input(e: InputEvent) -> void:
 func _leave() -> void:
 	get_viewport().set_input_as_handled()
 	_won = true
+	if Net.running:
+		Net.ask("calm_job", "knob", [ctx.key, _v])
 	end(true)
 
 func _ang(v: float) -> float:

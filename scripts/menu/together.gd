@@ -1,10 +1,11 @@
-# The menu's two co-op pages: "together" (host a night / join one at an address) and "lobby" (up to four places, the
+# The menu's two co-op pages: "together" (one screen with phones: scripts/local/shell.gd / host a night / join one at an address) and "lobby" (up to four places, the
 # players' real rigs stand in the set, stage.set_lobby()). Talks to Net; menu.gd owns the flow, input and the pages.
 extends Node
 
 const Looks = preload("res://scripts/net/looks.gd")
 const Tape = preload("res://scripts/menu/tape.gd")
 const CFG := "user://lobby.cfg"     # the last address and my look
+const LOCAL := "res://scenes/local.tscn"
 const LEVELS := ["BABY", "NORMAL", "PRO"]
 const PLACES := 4
 const ANSWER := 8.0                 # s to wait for a host
@@ -26,6 +27,8 @@ var marks: Array[Tape] = []         # "HOST", "YOU"
 var level_tape: Tape
 var start_tape: Tape
 var friend_tape: Tape
+var unfriend_tape: Tape
+var b_unfriend: Button
 var wait_tape: Tape
 var b_address: Button
 var b_look: Button
@@ -50,7 +53,7 @@ func _keep() -> void:
 	cfg.save(CFG)
 
 func build() -> void:
-	if Net.on and not Net.quick:   # back from a night: nobody is in a lobby yet
+	if Net.on and not Net.quick and not Net.returning:   # back from a night: nobody is in a lobby yet
 		Net.leave()
 	_build_together(menu._panel("together"))
 	_build_lobby(menu._panel("lobby"))
@@ -63,19 +66,20 @@ func build() -> void:
 
 func _build_together(p: Control) -> void:
 	menu._tape(p, "TOGETHER", Vector2(160, 14), 14)
-	menu._thing(p, "together", 0, "HOST A NIGHT", "Your house. Up to three friends.", host, 12)
-	menu._thing(p, "together", 1, "JOIN", "Ring the bell at that address.", join, 12)
+	menu._thing(p, "together", 0, "ONE SCREEN", "2 to 4 players here, phones are controllers.", func() -> void: menu._leave(LOCAL), 12)
+	menu._thing(p, "together", 1, "HOST A NIGHT", "Your house. Up to three friends.", host, 12)
+	menu._thing(p, "together", 2, "JOIN", "Ring the bell at that address.", join, 12)
 	address_tape = menu._tape(p, "", Vector2(160, 36), 12)
 	b_address = _button(p, Rect2(60, 27, 200, 19), func() -> void: menu._start_typing(true))
 	menu._hook(b_address, "together", -1, address_tape, "The host's IP or name. Enter to type.")
 	said = menu._tape(p, "", Vector2(160, 60), 10)
 	menu.hits["together"].append(b_address)
-	var back: Button = menu._back(p, "together")
+	var back: Button = menu._back(p, "together", "Alone or together?")
 	menu._row_focus("together", back)
-	for i in 2:
+	for i in 3:
 		var c: Control = menu.hits["together"][i]
 		c.focus_neighbor_top = c.get_path_to(b_address)
-	b_address.focus_neighbor_bottom = b_address.get_path_to(menu.hits["together"][1])
+	b_address.focus_neighbor_bottom = b_address.get_path_to(menu.hits["together"][2])
 	show_address()
 	say("")
 
@@ -164,12 +168,15 @@ func _build_lobby(p: Control) -> void:
 	start_tape = menu._tape(p, "START", Vector2(277, ROW_Y), 14)
 	b_start = _button(p, Rect2(246, ROW_Y - 10, 62, 20), _start)
 	menu._hook(b_start, "lobby", -1, start_tape, "Everybody in: the night begins.")
-	friend_tape = menu._tape(p, "ADD TEST FRIEND", Vector2(54, ROW_Y), 10)
-	b_friend = _button(p, Rect2(6, ROW_Y - 9, 96, 18), func() -> void: Net.call("add_bot"))
+	friend_tape = menu._tape(p, "+ TEST FRIEND", Vector2(44, ROW_Y), 10)
+	b_friend = _button(p, Rect2(4, ROW_Y - 9, 80, 18), func() -> void: Net.call("add_bot"))
 	menu._hook(b_friend, "lobby", -1, friend_tape, "A pretend friend, for trying out.")
+	unfriend_tape = menu._tape(p, "-", Vector2(96, ROW_Y), 12)
+	b_unfriend = _button(p, Rect2(87, ROW_Y - 9, 18, 18), func() -> void: Net.get_node("Bots").remove_last())
+	menu._hook(b_unfriend, "lobby", -1, unfriend_tape, "Send a test friend home.")
 	wait_tape = menu._tape(p, "Waiting for the host", Vector2(160, ROW_Y), 12)
 	b_back = menu._back(p, "lobby", "Leave this night.")
-	for c: Button in [b_look, b_start, b_friend, b_back]:
+	for c: Button in [b_look, b_start, b_friend, b_unfriend, b_back]:
 		c.gui_input.connect(_side.bind(c, _flip))
 	b_level.gui_input.connect(_side.bind(b_level, _set_level))
 
@@ -257,11 +264,16 @@ func _refresh() -> void:
 	if not bot and b_friend.has_focus():
 		b_start.grab_focus()
 	b_friend.visible = bot
+	var bots: bool = hosting and Net.has_node("Bots") and not Net.get_node("Bots").bots.is_empty()
+	unfriend_tape.visible = bots
+	if not bots and b_unfriend.has_focus():
+		b_start.grab_focus()
+	b_unfriend.visible = bots
 	wait_tape.visible = not hosting
 	# up / down walk through what is there
 	var row: Array = [b_look]
-	for c: Button in [b_level, b_start, b_friend, b_back]:
-		if c == b_back or (hosting and (c != b_friend or bot)):
+	for c: Button in [b_level, b_start, b_friend, b_unfriend, b_back]:
+		if c == b_back or (hosting and (c != b_friend or bot) and (c != b_unfriend or bots)):
 			row.append(c)
 	for i in row.size():
 		var c: Control = row[i]

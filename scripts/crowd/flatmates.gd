@@ -10,6 +10,8 @@
 # "wait": func(dt) -> int (0 stay, 1 go on, -1 give up, -2 give up, already said why), "do": func() -> stop index to
 # jump to or null, "report": true (the job counts as done / failed here, the rest of the route is their own).
 # A POST is soft (not busy): send() / station() first emit post_left(who), then take them away.
+# Co-op: Net.missing are not there at all. An errand remembers who ordered it (e.boss): its report, on_done and
+# helper_end run with Net.who() = that player (the local one once they have left).
 extends Node
 
 signal report(name: String, task_id: String, what: String)   # "going..." / "done" / "failed" / "failed_drunk" / "gave_up" (already told)
@@ -61,6 +63,7 @@ var _own_look := 0.0
 var _seen := {}            # job id -> its step when it could first be delegated (changed: the player is on it)
 var _loose: Node3D = null  # a taken-over crate of a bar order without job or shift ...
 var _loose_id := ""        # ... its task id ...
+var _loose_by: Node = null # ... who took it ...
 var _loose_spots: Array[Area3D] = []   # ... and where it goes
 
 const Pace = preload("res://scripts/pace.gd")
@@ -72,6 +75,8 @@ func _ready() -> void:
 	_own_t = rng.randf_range(OWN_PAUSE.x, OWN_PAUSE.y)
 	var looks: Dictionary = (Templates as Script).get_script_constant_map().get("FLATMATES", {})
 	for n: String in MATES:
+		if n in Net.missing:
+			continue
 		var c: CharacterBody3D = Character.new()
 		c.setup(looks[n] if looks.has(n) else Templates.random_guest(rng))
 		c.name = n
@@ -103,7 +108,7 @@ func _ready() -> void:
 				_opener = n
 	built = true
 
-# [{"name", "note", "busy": bool, "char", "state"}], all seven.
+# [{"name", "note", "busy": bool, "char", "state"}], all who are there tonight.
 func list() -> Array:
 	var out := []
 	for n: String in _mates:
@@ -121,7 +126,7 @@ func fail_chance(who: String) -> float:
 func botches(who: String) -> bool:
 	return rng.randf() < fail_chance(who)
 
-# All seven names.
+# The names of all who are there tonight.
 func everybody() -> Array:
 	return _mates.keys()
 
@@ -254,6 +259,7 @@ func send(who: String, task: Dictionary, say := "") -> bool:
 	_empty_hands(_mates[who])
 	b.errand = {"task": task, "stops": stops, "i": 0, "goal": goals, "fails": botches(who), "drunk": state(who) == "drunk", "t": 0.0,
 		"speed": MATES[who].speed, "slow": MATES[who].slow,
+		"boss": Net.who(),
 		"report": func(ok: bool) -> void: _report(who, task, ok),
 		"done": func(ok: bool) -> void: _finish(who, task, ok),
 		"carry": func(type: String) -> void: _carry(c, type)}
@@ -274,6 +280,11 @@ func _report(who: String, task: Dictionary, ok: bool) -> void:
 	if e.get("reported", false):
 		return
 	e["reported"] = true
+	var boss: Variant = e.get("boss")
+	Net.as_player(boss if is_instance_valid(boss) else Net.local(), _book.bind(who, task, ok))
+
+func _book(who: String, task: Dictionary, ok: bool) -> void:
+	var e: Dictionary = _mates[who].b.errand
 	var id := str(task.get("id", ""))
 	var quiet: bool = e.get("quiet", false)
 	if task.has("on_stop") or task.has("on_done"):
@@ -353,7 +364,7 @@ func _take_over(who: String) -> void:
 	if p.held != null and is_instance_valid(p.held):
 		var hud := jobs.get_node_or_null("hud")
 		if hud != null:
-			hud.flash("Hands full", 1.5)
+			Net.flash(p, "Hands full", 1.5)
 		return
 	var m: Dictionary = _mates[who]
 	var id := str(m.b.errand.task.id)
@@ -365,9 +376,8 @@ func _take_over(who: String) -> void:
 		jobs.helper_end(id, false)     # its shelf spots come back
 		_loose = jobs.modules["restock_bar"].give(id.trim_prefix("restock_"))
 		_loose_id = id
-		var hud := jobs.get_node_or_null("hud")
-		if hud != null:
-			hud.flash("Put it on the bar counter", 3.0)
+		_loose_by = p
+		Net.flash(p, "Put it on the bar counter", 3.0)
 	m.c.face((p as Node3D).global_position)
 	m.c.shrug()
 	report.emit(who, id, "taken")
@@ -387,7 +397,7 @@ func _take_spots(jobs: Node) -> void:
 func _loose_crate(jobs: Node) -> void:
 	if _loose == null:
 		return
-	var p := Net.who()
+	var p: Node = _loose_by if is_instance_valid(_loose_by) else null
 	var bar: Node = jobs.modules.get("bar_shift") if jobs != null else null
 	if bar == null or p == null or not is_instance_valid(_loose) or p.held != _loose:
 		_drop_loose_spots()
@@ -397,7 +407,7 @@ func _loose_crate(jobs: Node) -> void:
 	var counter: Node3D = bar._find_bar()
 	if live and _loose_spots.is_empty() and counter != null:   # over the "Start the bar shift" spots, a bit larger
 		var use := func() -> void:
-			if p.held == _loose:
+			if Net.who() == p and p.held == _loose:
 				p.take().queue_free()
 				_loose = null
 				_drop_loose_spots()

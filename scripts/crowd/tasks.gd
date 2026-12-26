@@ -589,9 +589,10 @@ class Approach extends Task:
 	func tick(b: Node, dt: float) -> bool:
 		if not b.talk_on:
 			return true
-		var pl := Net.who() as Node3D
-		if pl == null:
-			return false
+		if not is_instance_valid(b.talk_to):   # that friend has left
+			b.end_talk()
+			return true
+		var pl: Node3D = b.talk_to
 		var d: Vector3 = pl.global_position - b.me.global_position
 		var dh := Vector2(d.x, d.z).length()
 		match step:

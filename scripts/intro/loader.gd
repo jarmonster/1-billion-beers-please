@@ -35,7 +35,7 @@ func _ready() -> void:
 	layer.layer = 100
 	Feedback.layer.visible = false   # its crosshair
 	add_child(layer)
-	if ResourceLoader.exists(CHAT):
+	if ResourceLoader.exists(CHAT) and not Settings.quick:
 		chat = load(CHAT).new()
 		chat.set_anchors_preset(Control.PRESET_FULL_RECT)
 		layer.add_child(chat)
@@ -87,13 +87,13 @@ func _run() -> void:
 	await get_tree().physics_frame
 	var client: bool = Net.client()
 	var door: Node = jobs.get_node_or_null("door_shift_job")
-	var opening: bool = not client and door.prepare_opening()
+	var opening: bool = not client and not Settings.quick and door.prepare_opening()
 	var shots := []
 	if opening:
 		_place_hero(door, player)
 		_line_up(crowd)
 		shots = _shots(door, crowd)
-	elif client:
+	elif client and not Settings.quick:
 		shots = _friend_shots(player)
 	# look at every place of the intro behind the chat, so that nothing has to be compiled during it
 	cam.current = true
@@ -105,8 +105,9 @@ func _run() -> void:
 			_aim(s, k)
 			await get_tree().process_frame
 			await get_tree().process_frame
-	await party.get_node("ending").warm()
-	while _t - from < SETTLE or _t < CHAT_MIN:
+	if not Settings.quick:   # (it has no ending)
+		await party.get_node("ending").warm()
+	while (_t - from < SETTLE or _t < CHAT_MIN) and not Settings.quick:
 		_progress(0.8 + 0.2 * minf((_t - from) / SETTLE, 1.0))
 		await get_tree().process_frame
 	var coop: bool = Net.running
@@ -122,7 +123,7 @@ func _run() -> void:
 		await _fade_to(1.0, 0.25)
 		chat.queue_free()
 	party.process_mode = Node.PROCESS_MODE_INHERIT   # the sound comes on
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Settings.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not shots.is_empty():
 		await _play_intro(shots, player)
 		hero.queue_free()
@@ -139,6 +140,14 @@ func _run() -> void:
 	player.frozen = false
 	jobs.process_mode = Node.PROCESS_MODE_INHERIT
 	party.leave_stage("intro")
+	if Settings.pane:
+		var board: Node = load("res://scripts/local/wg_board.gd").new()
+		board.name = "WgBoard"
+		main.add_child(board)
+	if Settings.quick:
+		var quick: Node = load("res://scripts/local/quick.gd").new()
+		quick.name = "Quick"
+		main.add_child(quick)
 	if opening:
 		door.open_night()
 	queue_free()

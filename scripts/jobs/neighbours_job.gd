@@ -8,6 +8,7 @@ const Templates := preload("res://scripts/character/templates.gd")
 const Faces := preload("res://scripts/character/faces.gd")
 const Hotspot := preload("res://scripts/jobs/hotspot.gd")
 const TalkStage := preload("res://scripts/party/talk_stage.gd")
+const Garage := preload("res://scripts/garage.gd")
 
 signal talked(cheeky: bool)
 
@@ -37,6 +38,7 @@ var _spoken := false
 var _knock := 0.0
 var _rng := RandomNumberGenerator.new()
 var _line := 0
+var _by: Node              # who is talking to them
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -125,12 +127,12 @@ func _physics_process(dt: float) -> void:
 			w.there = true
 			w.c.face(Vector3(0.0, 0.0, (w.to as Vector3).z))
 			if w == _come[0]:
-				_flash("Knock knock. The neighbours are at the front door.", 4.0)
+				Net.flash(null, "Knock knock. The neighbours are at the front door.", 4.0)
 	for w: Dictionary in _go.duplicate():
 		if _walk(w, dt):
 			_go.erase(w)
 			w.c.queue_free()
-	if arrived() and not _spoken and not jobs.busy:
+	if arrived() and not _spoken and not Garage.all_busy() and not _talking():
 		_knock -= dt
 		if _knock <= 0.0:
 			_knock = KNOCK_T
@@ -139,9 +141,7 @@ func _physics_process(dt: float) -> void:
 func _rap() -> void:
 	var c: CharacterBody3D = _come[0].c
 	c.knock()
-	var party := get_tree().get_first_node_in_group("party")
-	if party != null and party.has_node("sound"):
-		party.get_node("sound").sfx("knock", Vector3(0.0, 1.3, DOOR.z))
+	Garage.sfx(get_tree(), "knock", Vector3(0.0, 1.3, DOOR.z))
 
 func gesture() -> void:
 	if not is_here():
@@ -177,11 +177,18 @@ func hush() -> void:
 
 # ---------- the exchange ----------
 
+func _talking() -> bool:
+	return _by != null and is_instance_valid(_by)
+
 func talk() -> void:
+	var who := Net.who()
+	if _talking() and who != _by and not _spoken:
+		Net.flash(who, "%s is talking to them" % Net.name_of(_by), 1.5)
+		return
 	var party := get_tree().get_first_node_in_group("party")
 	if _spoken or not is_here() or jobs.busy or (party != null and (not party.hands_free() or party.stage == "ambulance")):
 		if not _spoken and is_here() and not jobs.busy:
-			_flash("Not now", 1.5)
+			Net.flash(who, "Not now", 1.5)
 		return
 	var c: CharacterBody3D = _come[0].c
 	var player := Net.who()
@@ -192,15 +199,19 @@ func talk() -> void:
 		"ask": {"line": l[2], "answers": [l[3], l[4]], "good": l[5], "bad": l[6]}})
 	if g == null:
 		return
-	var stage: Node = TalkStage.stage(player, c, false) if player != null else null   # they stay on the doorstep
-	await g.finished
+	_by = player
+	var stage: Node = null
+	if player != null:
+		if Net.is_local(player):
+			stage = TalkStage.stage(player, c, false)   # they stay on the doorstep
+		else:
+			player.hold_talk(c)
+	var ok: bool = await g.finished
 	TalkStage.release(stage)
-	if g.result.get("quit", false) or _spoken or not is_here():
+	_by = null
+	if player != null and is_instance_valid(player) and not Net.is_local(player):
+		player.hold_talk(null)
+	if g.result.get("quit", false) or _spoken or not is_here() or (Net.running and not ok and g.result.is_empty()):   # (left mid-talk)
 		return
 	hush()
-	talked.emit(int(g.result.get("choice", 0)) != 0)
-
-func _flash(text: String, secs := 4.0) -> void:
-	var hud: Node = jobs.get_node_or_null("hud")
-	if hud != null and hud.has_method("flash"):
-		hud.flash(text, secs)
+	Net.as_player(player, func() -> void: talked.emit(int(g.result.get("choice", 0)) != 0))

@@ -83,10 +83,10 @@ func _show(on: bool) -> void:
 		return
 	panel.visible = on
 	if on:
-		_mouse = Input.mouse_mode
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_mouse = Settings.mouse_mode
+		Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif not jobs.busy:
-		Input.mouse_mode = _mouse
+		Settings.mouse_mode = _mouse
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F6:

@@ -12,21 +12,25 @@ module and rerun `python3 tasks/assets.py`.
 - **Co-op moves** (same rig): `drag_pose` + `drag_hands(l, r)`, `texting`, `dance_ready`, `dance_step("up"/"down"/"left"/"right", good)` (lands 0.25 s after the call, directions as the viewer
   in front sees them), `dance_miss`, `dance_finish`, `black_out` / `wake_up`, `give_to` (signal `gave`; the owner moves the item), `pour`. Mirror: `puppet`, `net_to`, `net_act`, `net_state`, `net_apply`, signal `acted`.
 - **Scenes of several people**: `scripts/character/duo.gd` `beat_up()` (2-4 against 1, 5.7 s, property `cam`), `brawl()` with `hold` / `release` / `calm`. Start them on every computer; they send nothing.
+  `pass_over(world, thing, from, who)`: a drink flies from a first-person hand into somebody's right hand.
+- **Hand round a glass**: `scripts/character/grip.gd` `THINGS` (per kind: grip height, shape, mouth, hand-over heights) and the fist built to it. A new drink = one entry there plus `make_item`. The rig turns
+  the wrist (`joints["hand_r"]`) and puts the thing in the fist by itself: set `held`, never place it. `cheers(mate)` makes the two glasses touch.
+- **Exhaled smoke**: `scripts/character/smoke.gd` `puff(world, at, dir)`; `dress(particles, size)` gives any CPUParticles3D the same clouds.
 - **Templates**: `scripts/character/templates.gd`: 22 early-2000s party looks (clothes, builds, heights); painted faces in `faces.gd`, hairstyles and hats in `hair.gd`. Fixed uniforms: `Templates.POLICE`, `Templates.PARAMEDIC` (two each).
 - **Personalities**: `data/personalities.json` (presets used by `scripts/crowd/brain.gd`).
 - **Player arms** (first person): `scripts/player.gd` `_build_arms` (lofted arms, fingers, viewmodel shader).
 - **Crowd extras**: `scripts/crowd/extras.gd` draws the 54 extras through MultiMeshes baked from the Character rig.
 
 ## Small held items
-- Beer bottle and cigarette (with lighter / glowing tip): `character.gd` (`grab("beer")`, `grab("cigarette")`, `light_up`).
+- Beer bottle (mesh `grip.gd` `bottle()`) and cigarette (with lighter / glowing tip): `character.gd` (`grab("beer")`, `grab("cigarette")`, `light_up`).
 - Bottles (wine/spirits/beer, any tint): `scripts/props/bar.gd` `_bottle(p, base, tint, height, r)`.
 - Menu set and its objects (bottles, boombox, house model, mugs): `scripts/menu/stage.gd`, `scripts/menu/things.gd` (menu only).
 
 ## Materials, textures, shaders
 - House builder materials `h.mats[...]` / `h.tint(name, colour)`; procedural 64x64 textures in `scripts/psx_textures.gd`:
-  `stucco`, `plaster`, `slate`, `soffit`, `wood`, `laminate`, `tiles`, `grass`, `asphalt`, `concrete`, `fence`, `glass`, `dark`, `metal`, `plinth`, `leaves`, `bark`, `door`, `stone_floor`, `bath_wall`, `bath_floor`, `carpet`, `beam`, `oak`, `ceramic`, `radiator`, `pine`, `frosted`, `rug`, `mirror`, `bottle`, `trim`, `curtain`, `paving`, `tile_white`, `checker`, `parquet`, `roller`, `brick`, `rooftile`, `flowers`.
+  `stucco`, `plaster`, `slate`, `soffit`, `wood`, `laminate`, `tiles`, `grass`, `asphalt`, `concrete`, `fence`, `glass`, `dark`, `metal`, `plinth`, `leaves`, `bark`, `door`, `leaf`, `trunk`, `lawn`, `stone_floor`, `bath_wall`, `bath_floor`, `carpet`, `beam`, `oak`, `ceramic`, `radiator`, `pine`, `frosted`, `rug`, `mirror`, `bottle`, `trim`, `curtain`, `paving`, `tile_white`, `checker`, `parquet`, `roller`, `brick`, `rooftile`.
 - Props: `scripts/props/prop.gd` helpers (boxes, cylinders, colours, emissive) used by every catalogue module.
-- Shaders: `drunk.gdshader`, `fried.gdshader`, `night_sky.gdshader`, `plastic.gdshader`, `psx.gdshader`, `psx_char.gdshader`, `psx_held.gdshader`, `psx_viewmodel.gdshader`.
+- Shaders: `drunk.gdshader`, `fried.gdshader`, `night_sky.gdshader`, `plant.gdshader`, `plastic.gdshader`, `psx.gdshader`, `psx_char.gdshader`, `psx_held.gdshader`, `psx_viewmodel.gdshader`.
 
 ## Interior / house builders (static geometry, not catalogue items)
 - `scripts/interior/bake.gd`: The house's baked light and wall colours, PS1 style: per floor one plan-view tile (CELL m per texel, floors side by
@@ -41,6 +45,7 @@ module and rerun `python3 tasks/assets.py`.
 - `scripts/interior/trim.gd`: Interior finish that turns the bare shell into rooms: floor coverings, skirting boards, window frames + sills +
 - `scripts/garage.gd`: Hollow garage at the back of the driveway, against the house's west wall, with a sectional door.
 - `scripts/neighbourhood.gd`: Blocky night neighbourhood around the house: neighbours, back gardens, tree-lined avenue,
+- `scripts/garden/garden.gd`: The plants round the house: neighbourhood.gd and interior/facade.gd say where a tree, a hedge or a bush of the beds stands,
 - `scripts/house_builder.gd`: Builds the house + surroundings from house_layout.gd at startup.
 
 ## Catalogue items (`Catalog.make(type)`; placed through `data/furniture.json` or the editor)
@@ -126,6 +131,12 @@ module and rerun `python3 tasks/assets.py`.
 | `trash_bag_full` | Trash bag (full) | 0.36×0.45×0.36 | kitchen.gd |  |
 | `wheelie_bin` | Wheelie bin | 0.6×1.08×0.74 | kitchen.gd |  |
 | `stretcher` | Stretcher | 0.6×0.62×2.3 | medic.gd |  |
+| `tree` | Tree | 5.6×8.2×5.1 | plants.gd |  |
+| `tree_2` | Tree, round crown | 5.2×7.6×5.4 | plants.gd |  |
+| `bush` | Bush | 1.1×0.87×1.1 | plants.gd |  |
+| `bush_tall` | Bush, tall | 1.2×0.92×1.1 | plants.gd |  |
+| `bush_low` | Bush, low | 1.1×0.53×1.1 | plants.gd |  |
+| `grass_tuft` | Tuft of grass | 0.35×0.31×0.42 | plants.gd |  |
 | `poster_sunset` | Poster: sunset | 0.5×0.7×0.03 | posters.gd | yes |
 | `poster_mountain` | Poster: mountains | 0.6×0.45×0.03 | posters.gd | yes |
 | `poster_circles` | Poster: circles | 0.5×0.5×0.03 | posters.gd | yes |

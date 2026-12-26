@@ -15,6 +15,9 @@ const Brain := preload("res://scripts/crowd/brain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Character := preload("res://scripts/character/character.gd")
 const Drag := preload("res://scripts/jobs/drag_guest.gd")
+const Garage := preload("res://scripts/garage.gd")
+const Looks := preload("res://scripts/net/looks.gd")
+const NET := ["net_let_go"]            # a friend's click: let them down
 const ID := "fresh_air"
 const FIRST := Vector2(120.0, 220.0)   # s before the first one may lie down
 const GAP := Vector2(230.0, 360.0)     # s from one to the next
@@ -27,6 +30,20 @@ const SLIDE_T := 2.15
 const MUMBLE := Vector2(16.0, 30.0)    # s between two
 const LINES := ["\"You're my best friend. What's your name?\"", "\"I'm not drunk. The floor is drunk.\"", "\"Are we there yet?\"",
 	"\"Wait... whose legs are these?\"", "\"You smell like my uncle.\"", "\"Tell the DJ I love him.\"", "\"One more. Just a small one.\""]
+
+# ---- co-op: dragging a blacked-out friend (party/drunk_fx.gd) -----------------------------------------------------------
+# Host only. The body on screen is a stand-in with the ragdoll of drag_guest.gd; the dragged player is moved along and sees it
+# from their own eyes. The caller says who is down: put the hotspot on their body and ask
+#   can_drag(player)         may anybody take them by the wrists now (in the night, not dragged already)?
+#   drag_player(who, player) who starts dragging them: false (and a line for `who`) if `who` cannot
+#   stop_player_drag(player) they are up again: let go of them
+# picked_up: stop the 7 s. let_go: put down somewhere indoors, lie on. fresh_air: brought outside or onto a balcony and
+# let go: restore them at once.
+signal picked_up(player: Node, by: Node)
+signal let_go(player: Node)
+signal fresh_air(player: Node)
+
+var carries := {}             # dragged player -> Carry
 
 var random := false
 var jobs: Node
@@ -63,11 +80,15 @@ func setup(j: Node) -> void:
 	j.completed.connect(func(id: String, _ok: bool) -> void:
 		if id == ID and state != "":   # ended from outside
 			_reset(true))
+	Net.friend_left.connect(_gone)
 
 func _crowd() -> Node:
 	return get_tree().get_first_node_in_group("crowd")
 
+# Whose drag it is while a player has them by the wrists, else whoever clicked.
 func _player() -> CharacterBody3D:
+	if state == "player" and _who != null and is_instance_valid(_who):
+		return _who as CharacterBody3D
 	return Net.who() as CharacterBody3D
 
 func _brain(g: Node) -> Node:
@@ -165,7 +186,7 @@ func _fit(p: Vector3, g: CharacterBody3D) -> bool:
 	if Zone.blocks(get_tree(), p, 0.8):
 		return false
 	var pl := _player()
-	if pl.global_position.distance_to(p) < 0.9:
+	if Net.players().any(func(q: Node3D) -> bool: return q.global_position.distance_to(p) < 0.9):
 		return false
 	for o: Node3D in _crowd().guests:
 		if o != g and not _crowd().is_gone(o) and o.global_position.distance_to(p) < 0.7:
@@ -291,7 +312,7 @@ func _hang_on(who: Node3D) -> void:
 	_phase("reach")
 
 func _place() -> Vector2:   # beside the helper (side, forward)
-	var at: Dictionary = Character.LEAN_AT_1P if _who == _player() else Character.LEAN_AT
+	var at: Dictionary = Character.LEAN_AT_1P if _who.is_in_group("player") else Character.LEAN_AT
 	return Vector2(at["side"], at["forward"])
 
 # Free floor beside them to pull from, the nearest to `p`; not on their head or hair.
@@ -320,12 +341,10 @@ func _help() -> void:
 	if state != "down" or p == null or jobs.busy or p.get("leaning") != null:
 		return
 	if p.held != null and is_instance_valid(p.held):
-		var hud: Node = jobs.get_node_or_null("hud")
-		if hud != null:
-			hud.flash("Your hands are full", 2.0)
+		Net.flash(p, "Your hands are full", 2.0)
 		return
-	state = "player"
 	_who = p
+	state = "player"
 	_off = Vector2.ZERO
 	_talk = _rng.randf_range(4.0, 14.0)
 	_phase("pick")
@@ -402,7 +421,7 @@ func _follow(dt: float) -> void:
 				_unstep()
 				_phase("walk")
 				if _who == p:
-					_flash("Click: let them lie down", 2.0)
+					_flash(Settings.pad("Click: let them lie down", "Tap: let them lie down"), 2.0)
 		"walk":
 			_room_for(dt)
 			_put(Character.lean_spot(_who, _off.x, _off.y), dt)
@@ -508,13 +527,11 @@ func _antics(dt: float) -> void:
 			_flash(LINES[_rng.randi() % LINES.size()], 2.5)
 
 func _flash(text: String, secs: float) -> void:
-	var hud: Node = jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.flash(text, secs)
+	Net.flash(_player(), text, secs)
 
 # The helper takes the last steps by himself: the player through player.gd lean_to, a flatmate here.
 func _step_to(at: Vector3, look: Vector3, dt: float) -> void:
-	if _who == _player():
+	if _who.is_in_group("player"):
 		_who.set("lean_to", at)
 		if _ph in ["bring", "step", "hoist"]:   # turned to the wall, where they are going to sit
 			_who.rotation.y = lerp_angle(_who.rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-5.0 * dt))
@@ -600,7 +617,7 @@ func _seated() -> void:
 	guest.velocity = Vector3.ZERO
 	_brain(guest).recover_t = RECOVER
 	_reset(false)
-	jobs.complete(ID, true)
+	Net.as_player(p, jobs.complete.bind(ID, true))
 
 # At once, without the walk there (the tutorial's shortcut): against the nearest wall or railing, then they sober up by themselves (brain.gd).
 func _arrive() -> void:
@@ -635,7 +652,7 @@ func _arrive() -> void:
 	_pose("sit_wall")
 	_brain(g).recover_t = RECOVER
 	_reset(false)
-	jobs.complete(ID, true)
+	Net.as_player(p, jobs.complete.bind(ID, true))
 
 func _drop_drag(seated: bool) -> void:
 	if _drag != null and is_instance_valid(_drag):
@@ -666,6 +683,8 @@ func _reset(release: bool) -> void:
 	_who = null
 
 func _process(dt: float) -> void:
+	for player: Variant in carries.keys():
+		_carry_step(player, dt)
 	if state == "":
 		_watch(dt)
 		return
@@ -677,7 +696,7 @@ func _process(dt: float) -> void:
 	var party := get_tree().get_first_node_in_group("party")
 	var p := _player()
 	if state == "player":
-		if jobs.busy or (party != null and not party.hands_free()) or p.frozen or p.talk_to != null or p.leaning != guest \
+		if Net.state(p).busy or (party != null and not party.hands_free(p)) or p.frozen or p.talk_to != null or p.leaning != guest \
 				or (p.held != null and is_instance_valid(p.held)):
 			if _ph == "slide":
 				_seated()
@@ -701,7 +720,8 @@ func _watch(dt: float) -> void:
 		return
 	_t = 1.0
 	var party := get_tree().get_first_node_in_group("party")
-	if not jobs.events or Settings.practice or jobs.busy or (party != null and (party.raided or not party.hands_free())) or not can_start(ID):
+	if not jobs.events or Settings.practice or Garage.all_busy() \
+			or (party != null and (party.raided or not Net.players().any(func(p: Node) -> bool: return party.hands_free(p)))) or not can_start(ID):
 		return
 	var g := _drunkest(Brain.TOO_DRUNK)
 	if g == null:
@@ -795,3 +815,156 @@ func helper_fail(_id: String) -> void:
 	_pose("lean_on", [null])
 	_unstep()
 	_lie()
+
+# ---------- co-op: a blacked-out friend ----------
+
+# The job object drag_guest.gd talks to while the body is a player's.
+class Carry extends Node:
+	var job: Node
+	var by: Node
+	var player: Node
+	var drag: Node
+	var proxy: CharacterBody3D
+	var _ph := "pick"
+	var out := 0.0     # s in the fresh air
+
+	func _crowd() -> Node:
+		return job._crowd()
+
+	func _tread(p: Vector3) -> float:
+		return job._tread(p)
+
+	func _flash(text: String, secs: float) -> void:
+		Net.flash(by, text, secs)
+
+	func _antics(_dt: float) -> void:
+		pass
+
+func can_drag(player: Node) -> bool:
+	return Net.running and Net.is_host() and player != null and is_instance_valid(player) and not carries.has(player)
+
+func dragged_by(player: Node) -> Node:
+	return carries[player].by if carries.has(player) else null
+
+func drag_player(who: Node, player: Node) -> bool:
+	if not can_drag(player) or who == null or who == player or carries.has(who):
+		return false
+	var party := get_tree().get_first_node_in_group("party")
+	if Net.state(who).busy or (party != null and not party.hands_free(who)) or who.frozen or who.leaning != null:
+		return false
+	if who.held != null and is_instance_valid(who.held):
+		Net.flash(who, "Your hands are full", 2.0)
+		return false
+	var c := Carry.new()
+	c.job = self
+	c.by = who
+	c.player = player
+	add_child(c)
+	var p := Character.new()   # lies where they are
+	p.setup(Looks.look(int(Net.roster[Net.id_of(player)].look)))
+	p.add_to_group("bodies")
+	p.set_meta("net_local", true)
+	p.set_meta("shoe", c)   # (they keep their shoes on)
+	get_tree().current_scene.add_child(p)
+	p.global_position = player.global_position
+	p.rotation.y = player.rotation.y + PI
+	p.collision_layer = 0
+	p.collision_mask = 0
+	p.set_physics_process(false)
+	p.lie_down()
+	p.set("_at", 2.2)
+	p.call("_process", 0.001)
+	p.set("_snap_w", 0.0)
+	p.call("_process", 0.001)
+	p.visible = not Net.is_local(player)
+	if not Net.is_local(player):
+		player.body.visible = false
+		player.set_physics_process(false)   # their node goes with the body
+	c.proxy = p
+	carries[player] = c
+	who.lean_on(player)   # slower, no sprint
+	who.lean_off = release_player.bind(player)
+	c.drag = Drag.new()
+	c.drag.player_id = Net.id_of(player)
+	c.drag.drop_after = false
+	c.add_child(c.drag)
+	c.drag.start(c, who, p)
+	picked_up.emit(player, who)
+	return true
+
+func _carry_step(player: Variant, dt: float) -> void:
+	var c: Carry = carries[player]
+	if not is_instance_valid(player) or not is_instance_valid(c.by):
+		release_player(player)
+		return
+	var party := get_tree().get_first_node_in_group("party")
+	var by: Node = c.by
+	if Net.state(by).busy or (party != null and not party.hands_free(by)) or by.frozen or by.talk_to != null or by.leaning != player \
+			or (by.held != null and is_instance_valid(by.held)):
+		release_player(player)
+		return
+	var hips: Vector3 = c.drag.puck.global_position
+	if Net.is_local(player):
+		Drag.own_view(player, hips, (c.proxy.joints["neck"] as Node3D).global_position, by.global_position)
+	else:
+		player.global_position = hips
+	if c._ph == "walk":   # (drag_guest sets it once they are up by the wrists)
+		c.out = c.out + dt if _outdoors(hips) else 0.0
+		if c.out > 0.3:
+			release_player(player, true)
+
+# A balcony or anywhere outside.
+func _outdoors(p: Vector3) -> bool:
+	var room: String = Rooms.room_at(p)
+	var s: Array = L.STAIRWELL
+	if room == "" and p.x > float(s[0]) and p.x < float(s[2]) and p.z > float(s[1]) and p.z < float(s[3]):
+		return false
+	return room.ends_with(":Balcony") or (room == "" and p.y < 1.0)
+
+func stop_player_drag(player: Node) -> void:
+	release_player(player)
+
+func release_player(player: Variant, aired := false) -> void:
+	if not carries.has(player):
+		return
+	var c: Carry = carries[player]
+	carries.erase(player)
+	var hips: Vector3 = c.drag.puck.global_position
+	c.drag.end(false)
+	if is_instance_valid(c.by) and c.by.leaning == player:
+		c.by.lean_on(null)
+	c.proxy.queue_free()
+	c.queue_free()
+	if not is_instance_valid(player):
+		return
+	if Net.is_local(player):
+		player.global_position = hips
+		player.cam.position = Vector3(0, 1.6, 0)
+		player.cam.rotation = Vector3.ZERO
+	else:
+		player.body.visible = true
+		player.set_physics_process(true)
+		player.teleport(hips)
+	if aired:
+		fresh_air.emit(player)
+	else:
+		let_go.emit(player)
+
+# A friend's click while dragging (guest or player).
+func net_let_go() -> void:
+	var who := Net.who()
+	if state == "player" and _who == who:
+		_let_go()
+	for player: Variant in carries.keys():
+		if carries[player].by == who:
+			release_player(player)
+
+func _gone(peer: int, _name: String) -> void:
+	var p := Net.player(peer)
+	if p == null:
+		return
+	if state == "player" and _who == p:
+		_let_go()
+	for player: Variant in carries.keys():
+		if player == p or carries[player].by == p:
+			release_player(player)

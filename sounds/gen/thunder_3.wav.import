@@ -1,24 +1,3 @@
 [remap]
 
-importer="wav"
-type="AudioStreamWAV"
-uid="uid://bfmq8r5u5abeh"
-path="res://.godot/imported/thunder_3.wav-3d7c3607f66c0f01ca18de679aa2ee05.sample"
-
-[deps]
-
-source_file="res://sounds/gen/thunder_3.wav"
-dest_files=["res://.godot/imported/thunder_3.wav-3d7c3607f66c0f01ca18de679aa2ee05.sample"]
-
-[params]
-
-force/8_bit=false
-force/mono=false
-force/max_rate=false
-force/max_rate_hz=44100
-edit/trim=false
-edit/normalize=false
-edit/loop_mode=0
-edit/loop_begin=0
-edit/loop_end=-1
-compress/mode=2
+importer="keep"

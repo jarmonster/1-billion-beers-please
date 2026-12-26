@@ -1,6 +1,7 @@
 # Scenes of several Characters that belong together (co-op):
 #   beat_up()  2-4 mates against one challenger, about 5.5 s, always a win; he is left lying (get_up() is up to the owner)
 #   brawl()    two guests in a scuffle, for as long as it takes: hold() each of them from behind, then they calm down
+#   pass_over() a drink from a first-person hand into somebody's
 # The bodies are driven from here (character.gd `staged`): no physics, and nothing of it goes over the net. In co-op every computer
 # starts the same scene with the same arguments; it has no chance in it. The node frees itself after `finished`.
 extends RefCounted
@@ -23,6 +24,30 @@ static func brawl(world: Node3D, a: Node3D, b: Node3D, at: Vector3) -> Node:
 	world.add_child(s)
 	s.begin(a, b, at)
 	return s
+
+# A drink goes from a first-person hand into the right hand of `who` (a Character, or a fixed point as Vector3), then the node is gone. `from` = where it was:
+#   var at: Transform3D = player.held.global_transform; Duo.pass_over(world, player.take(), at, guest)
+static func pass_over(world: Node, thing: Node3D, from: Transform3D, who: Variant, secs := 0.35) -> void:
+	world.add_child(thing)
+	thing.global_transform = from
+	var size := from.basis.get_scale()
+	var turn := from.basis.get_rotation_quaternion()
+	var go := func(k: float) -> void:
+		var to := Transform3D.IDENTITY
+		if who is Vector3:
+			to.origin = who
+		elif is_instance_valid(who):
+			var has: Variant = who.get("held")
+			to = Transform3D(Basis(Vector3.UP, (who as Node3D).rotation.y), who.call("_palm") - Vector3(0, 0.08, 0))
+			if has != null and is_instance_valid(has):
+				to = (has as Node3D).global_transform
+		else:
+			return
+		thing.global_transform = Transform3D(Basis(turn.slerp(to.basis.get_rotation_quaternion(), k)).scaled_local(size.lerp(Vector3.ONE, k)),
+			from.origin.lerp(to.origin, k) + Vector3(0, 0.05 * sin(PI * k), 0))
+	var tw := thing.create_tween()
+	tw.tween_method(go, 0.0, 1.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(thing.queue_free)
 
 # ---------------------------------------------------------------- common
 
@@ -143,7 +168,7 @@ class BeatUp extends Staged:
 	const DOWN := 3.50
 	const BUMP := 4.55
 	const END := 5.7
-	# where each mate stands: degrees round the foe, 0 = the first mate's side, 90 = the camera, -90 = where he will fall
+	# where each mate stands: degrees round the foe, 0 = the first mate's side, 90 = the camera; he falls across the picture, in front of them
 	const SLOTS := {2: [0.0, 180.0], 3: [8.0, 180.0, -46.0], 4: [12.0, 168.0, -44.0, -136.0]}
 	# contact time, who, move, hand, at the head
 	const COMBO := {
@@ -165,6 +190,7 @@ class BeatUp extends Staged:
 	var _v := Vector3.ZERO
 	var _yaw := 0.0
 	var _face := 0.0
+	var _spin := 0.0
 	var _shake := 0.0
 	var _done := {}
 
@@ -231,18 +257,23 @@ class BeatUp extends Staged:
 			_face = atan2(front.x, front.z)
 		if _once("joint", JOINT):
 			stars(_head(), true)
-			Sfx.thud(self)
+			if Sfx.mine(self, at):
+				Sfx.thud(self)
 			_shake = 0.09
+			var side := polar(14.0, 1.0)   # he ends up sideways to the camera
+			_spin = _yaw
+			_face = atan2(side.x, side.z)
 			foe._crossfade(0.08)
 			foe.box_stance(false)
 		_v *= exp(-dt * 7.0)
 		_off += _v * dt
 		_off = _off.lerp(Vector3.ZERO, 1.0 - exp(-dt * (2.5 if t < 2.4 else 8.0)))
-		foe.global_position = at + _off
-		if t >= JOINT and t < DOWN:   # round like a top, arms out, comes to a stop facing the camera
+		var lies := smoothstep(DOWN, DOWN + 0.62, t)   # the middle of him, a little nearer to the camera
+		foe.global_position = at + _off + (polar(90.0, 0.46) + polar(14.0, 0.18)) * lies
+		if t >= JOINT and t < DOWN:   # round like a top, arms out, comes to a stop
 			var u := (t - JOINT) / (DOWN - JOINT)
 			var slow := 1.0 - (1.0 - u) * (1.0 - u)
-			_yaw = _face + _s * TAU * 2.0 * (slow - 1.0)
+			_yaw = _spin + (_s * TAU * 2.0 + angle_difference(_spin, _face)) * slow
 			var out := lerpf(0.62, 0.40, smoothstep(0.55, 1.0, u))
 			foe.pose = with({"hip": 0.91, "sp": -0.06, "np": -0.25, "nz": 0.30 * sin(u * 9.0), "sz": 0.14 * sin(u * 11.0), "l": Vector3(out, 1.42 - 0.35 * u, 0.0),
 				"r": Vector3(-out, 1.30 - 0.25 * u, 0.0), "fl": Vector3(-0.02, 0.0, 0.03), "fr": Vector3(0.0, 0.12 * (1.0 - u), -0.10), "ll": 0.1, "el": 0.1})
@@ -253,13 +284,15 @@ class BeatUp extends Staged:
 			foe.pose = {}
 			foe.knockdown()
 		if _once("thud", DOWN + 0.66):
-			Sfx.thud(self)
+			if Sfx.mine(self, at):
+				Sfx.thud(self)
 			_shake = 0.07
 		for i in mates.size():
 			if _ok(i):
 				_mate(i, dt)
 		if _once("yes", BUMP + 0.1):
-			Sfx.play_any(self, "yes")
+			if Sfx.mine(self, at):
+				Sfx.play_any(self, "yes")
 		_shake *= exp(-dt * 8.0)
 		var late := smoothstep(DOWN - 0.2, DOWN + 0.7, t)
 		var near := minf(lerpf(lerpf(2.8, 2.35, smoothstep(0.0, 0.9, t)), 2.95, late), _far)
@@ -282,7 +315,8 @@ class BeatUp extends Staged:
 		_v = flat(at - who.global_position).normalized() * 1.7
 		_face = yaw_to(foe.global_position, who.global_position)   # always turns to the one who hit him last
 		stars(_head().lerp(who.global_position + Vector3(0, 1.5, 0), 0.2) - (Vector3.ZERO if head else Vector3(0, 0.35, 0)))
-		Sfx.thud(self, not head)
+		if Sfx.mine(self, at):
+			Sfx.thud(self, not head)
 		_shake = 0.035
 
 	func _mate(i: int, dt: float) -> void:
@@ -292,10 +326,10 @@ class BeatUp extends Staged:
 		var deg := lerpf(_from[i][0], slot, u)
 		var r := lerpf(_from[i][1], RING, u)
 		r = lerpf(r, 1.40, smoothstep(JOINT + 0.12, JOINT + 0.6, t))   # makes room for him to fall
-		if i < 2:   # the two at the front come together over his feet
+		if i < 2:   # the two at the front come together behind him
 			var w := smoothstep(DOWN + 0.35, BUMP - 0.2, t)
-			deg = lerpf(deg, 65.0 if i == 0 else 115.0, w)
-			r = lerpf(r, 1.20, w)
+			deg = lerpf(deg, -52.0 if i == 0 else 232.0, w)
+			r = lerpf(r, 0.90, w)
 		var p := at + polar(deg, r)
 		for b: Array in _blows:   # in for the punch, out again
 			if (b[1] as int) == i:
@@ -321,7 +355,8 @@ class BeatUp extends Staged:
 					"r": Vector3(-0.30, 1.30, 0.02).lerp(fist, hit), "el": 0.7, "ll": 0.6})
 			if i == 0 and _once("clash", BUMP):
 				stars((p + o.global_position) * 0.5 + Vector3(0, 1.36, 0))
-				Sfx.thud(self, true)
+				if Sfx.mine(self, at):
+					Sfx.thud(self, true)
 			if _once("won%d" % i, BUMP + 0.25):
 				c.pose = {}
 				c.victory()

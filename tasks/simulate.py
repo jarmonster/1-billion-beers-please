@@ -63,7 +63,7 @@ def night(a):
             if not(q and q[0][0] in('bar','shots')) : talk-=1
             if hold>0: hold-=1; sp['game' if hm=='game' else 'talk']+=1
             elif talk<=0 and not(q and q[0][0] in('bar','shots')):
-                talk=r.uniform(18,32)+10;x=r.random();hm='talk';hold=14
+                talk=r.uniform(105,130)*(1+max(0,-A)*(180/105-1));x=r.random();hm='talk';hold=14
                 if x<.45: once(4 if r.random()<p['talk'] else -3)
                 else:
                     y=r.random()
@@ -109,7 +109,7 @@ def night(a):
         if p is None:
             talk-=1
             if talk<=0:
-                talk=r.uniform(18,32)+22
+                talk=r.uniform(105,130)*(1+max(0,-A)*(180/105-1))
                 once(-4 if r.random()<.62 else -9 if r.random()<.5 else -3)
         if f<=0: break
     return dict(t=t,log=log,src=src,sp=sp,shifts=shifts,A=A)

@@ -5,6 +5,8 @@ extends Node
 
 const Hotspot := preload("res://scripts/jobs/hotspot.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Garage := preload("res://scripts/garage.gd")
+const NET := ["net_cried"]   # a friend's scene runs on their computer, what it does is booked here
 
 const LINES := [
 	"It's fine. It's just beer pong.",
@@ -82,6 +84,8 @@ var _lines: Array = []
 var _said := 0
 var _sounds := 0
 var _cried := false
+var _once := false        # co-op client: one scene, then this node goes
+var _by: Node             # co-op host: the friend who is in there
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -97,7 +101,15 @@ func _find_shower() -> Node3D:
 
 func _process(dt: float) -> void:
 	var party := _party()
-	var want: bool = party != null and party.meltdown and not _active
+	if _once:
+		if _active:
+			_run(dt)
+		else:
+			queue_free()
+		return
+	if _by != null and (not is_instance_valid(_by) or Net.state(_by).stage != "cry"):
+		_by = null
+	var want: bool = party != null and not _active and Net.players().any(func(p: Node) -> bool: return Net.state(p).meltdown)
 	if want and (_spot == null or not is_instance_valid(_spot)):
 		var s := _find_shower()
 		if s != null:   # a slab just in front of the glass and the door's handle
@@ -114,15 +126,36 @@ func _drop_spot() -> void:
 		_spot.queue_free()
 	_spot = null
 
+# Co-op client: the host sends this computer's player into the shower.
+func play_here(j: Node) -> void:
+	_once = true
+	jobs = j
+	_shower = _find_shower()
+	if _shower != null:
+		_cry()
+	if not _active:
+		Net.ask_stage("cry", false)
+
+# ... what the scene does, booked on the host.
+func net_cried() -> void:
+	_party().event("cried")
+	_party().calm_down()
+
 func _cry() -> void:
 	var party := _party()
 	var player := Net.who()
-	if _active or party == null or player == null or not party.meltdown:
+	if party == null or player == null or not party.meltdown:
+		return
+	if _active or _by != null:
+		if player != (_player if _active else _by):
+			Net.flash(player, "Somebody is in there", 2.0)
 		return
 	if jobs.busy or jobs.locked or player.frozen or player.get("_sitting") == true or not party.take_stage("cry"):
-		var h := jobs.get_node_or_null("hud")
-		if h != null:
-			h.flash("Not now. Hold it in.", 2.0)
+		Net.flash(player, "Not now. Hold it in.", 2.0)
+		return
+	if not Net.is_local(player):
+		_by = player
+		Garage.tell(get_tree(), "cry", [Net.id_of(player)])
 		return
 	_active = true
 	_cried = false
@@ -244,14 +277,19 @@ func _run(dt: float) -> void:
 			Sfx.sob(self)
 		_sounds += 1
 	if _said < T_LINES.size() and _t >= float(T_LINES[_said]):
+		_label.position.y = 150.0 + Settings.drop(21, 50)   # under the crosshair, in a tall picture too
 		_label.text = _lines[_said]
 		_said += 1
 	if _t >= T_UP:
 		_label.text = ""
 		if not _cried:
 			_cried = true
-			party.event("cried")
-			party.calm_down()
+			if Net.client():
+				Net.ask("cry_job", "net_cried")
+				party.calm_down()
+			else:
+				party.event("cried")
+				party.calm_down()
 	if _t >= T_END:
 		_end()
 		var hud := jobs.get_node_or_null("hud")

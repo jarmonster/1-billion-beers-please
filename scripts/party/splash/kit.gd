@@ -28,6 +28,8 @@ var _fired := {}
 
 # Plays a cue name of a splash with the sounds of scripts/sfx.gd (recorded or generated). Cues are sound names.
 static func play_cue(node: Node, name: String) -> void:
+	if Settings.own_sound_only():
+		return
 	match name:
 		"thud": Sfx.thud(node)
 		"thud_soft": Sfx.thud(node, true)

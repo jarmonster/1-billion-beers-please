@@ -4,10 +4,12 @@
 # No two zones have the same main clip. Only sounds/balcony.ogg loops, on the balcony. A zone is louder the more people are in it,
 # clear while the player is there, muffled (low-pass) and quieter from outside. In the party rooms the volume knob
 # (party/sound.gd) turns it up and down. The clips are levelled alike. LEVEL = the whole house.
+# Local co-op: player 1's copy alone plays it, each zone as for the player who hears it best; the others' copies stay silent.
 extends Node
 
 const Rooms = preload("res://scripts/rooms.gd")
 const L = preload("res://scripts/house_layout.gd")
+const Garage = preload("res://scripts/garage.gd")
 const LEVEL := 1.0      # dB of everything here (a limiter keeps the sum from distorting)
 const GARDEN := "outside"          # everywhere around the house at ground level
 const GARDEN_AT := Vector3(7.0, 0.0, -7.0)
@@ -50,6 +52,8 @@ func setup(p: Node) -> void:
 		wall.cutoff_hz = 20500.0
 		AudioServer.add_bus_effect(main, wall, 0)   # before the limiter; see `muffled`
 		AudioServer.add_bus_effect(main, lim)
+	if Settings.own_sound_only():
+		return
 	for n in range(1, CLIPS + 1):
 		_load("crowd_%d" % n)
 	_load("balcony")
@@ -159,6 +163,10 @@ func _count() -> void:
 	for g: Node3D in crowd.guests:
 		if not crowd.is_gone(g):
 			_add(g.global_position)
+	if Net.client():   # the guests here are the mirror's copies
+		for c: Node3D in get_tree().get_nodes_in_group("characters"):
+			if c.is_visible_in_tree() and not c.is_in_group("bodies") and not c in crowd.guests:
+				_add(c.global_position)
 	var f: RefCounted = crowd.field
 	if f != null:
 		for i: int in f.pos.size():
@@ -176,11 +184,26 @@ func _add(p: Vector3) -> void:
 	if z != "":
 		people[z] += 1
 
+# How one with their feet at `ear` hears zone z: x = dB, y = how far away (index of DB and CUT).
+func _hears(z: String, e: Dictionary, ear: Vector3) -> Vector2:
+	var away := 0 if z == _zone_at(ear) else mini(1 + absi(L.level_at(maxf(0.0, ear.y)) - int(e.level)), 3)
+	var goal := -80.0
+	if people[z] > 0 or z == "balcony":
+		goal = float(DB[away]) + _knob(z)
+		if z != "balcony":
+			goal += linear_to_db(clampf(sqrt(people[z] / FULL), 0.25, 1.0))
+		if away == 1:
+			var at: Vector3 = e.at
+			goal -= FALLOFF * Vector2(ear.x - at.x, ear.z - at.z).length()
+	return Vector2(goal, away)
+
 func _process(dt: float) -> void:
+	if _z.is_empty():
+		return
 	if _wall == null:
 		var bus := AudioServer.get_bus_index("crowd")
 		_wall = AudioServer.get_bus_effect(bus, 0)
-	_wall.cutoff_hz = lerpf(_wall.cutoff_hz, 480.0 if muffled else 20500.0, 1.0 - exp(-6.0 * dt))
+	_wall.cutoff_hz = lerpf(_wall.cutoff_hz, 480.0 if muffled and (not Settings.pane or Garage.all_busy()) else 20500.0, 1.0 - exp(-6.0 * dt))
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.7
@@ -188,20 +211,20 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var ear := cam.global_position - Vector3(0, 1.4, 0)
-	var here := _zone_at(ear)
-	var lvl := L.level_at(maxf(0.0, ear.y))
+	var ears: Array[Vector3] = [cam.global_position - Vector3(0, 1.4, 0)]
+	if Settings.pane:
+		for p: Node3D in Net.players():
+			if p != Net.local():
+				ears.append(p.global_position)
 	for z: String in _z:
 		var e: Dictionary = _z[z]
-		var away := 0 if z == here else mini(1 + absi(lvl - int(e.level)), 3)
-		var goal := -80.0
-		if people[z] > 0 or z == "balcony":
-			goal = float(DB[away]) + _knob(z)
-			if z != "balcony":
-				goal += linear_to_db(clampf(sqrt(people[z] / FULL), 0.25, 1.0))
-			if away == 1:
-				var at: Vector3 = e.at
-				goal -= FALLOFF * Vector2(ear.x - at.x, ear.z - at.z).length()
+		var away := 3
+		var goal := -INF
+		for ear: Vector3 in ears:   # the loudest and clearest of them (the fades below carry it over from one to the next)
+			var h := _hears(z, e, ear)
+			if h.x > goal or (h.x == goal and int(h.y) < away):
+				goal = h.x
+				away = int(h.y)
 		e.db = move_toward(maxf(float(e.db), -45.0), maxf(goal, -45.0), FADE * dt)
 		e.low.cutoff_hz = lerpf(e.low.cutoff_hz, CUT[away], minf(1.0, dt * 6.0))
 		for n: int in e.slots.size():

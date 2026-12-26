@@ -27,7 +27,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	Feedback.minigame = self
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture_mouse else Input.MOUSE_MODE_VISIBLE
+	Settings.mouse_mode = Input.MOUSE_MODE_CAPTURED if capture_mouse else Input.MOUSE_MODE_VISIBLE
 
 func _exit_tree() -> void:
 	if Feedback.minigame == self:

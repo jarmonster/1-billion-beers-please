@@ -1,7 +1,7 @@
 # The bad aura (party.aura below 0): the player stinks. What lies under fart_clouds.gd: the stages, where
 # the arms are on the screen, how fumes trail behind when the player walks and turns, the flies and the shader parts (dither,
 # noise, skull, light). Nothing lies on the skin. aura_fx.gd owns it: it says how bad it is (`level`) and calls show_it()
-# while the arms are in view. All positions are pixels of 320x240.
+# while the arms are in view. All positions are pixels of the picture: 320x240, in a tall pane H high.
 #   light (from about -12): a thin puff now and then
 #   bad (-40): a steady cloud, the first flies
 #   unbearable (-75): thick, a swarm, skulls that form in the fumes for a moment
@@ -9,7 +9,6 @@ extends Node3D
 
 const Sprites = preload("res://scripts/party/stink/sprites.gd")
 const W := 320.0
-const H := 240.0
 const WARM := 8        # frames drawn empty after setup, so that nothing has to be compiled when it starts
 const FLIES := 9
 const MIDDLE := Vector2(160.0, 112.0)
@@ -40,8 +39,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 // The view stays free: nothing in the middle, thinner towards the notes at the top.
-float free_view(vec2 p) {
-	return smoothstep(0.78, 1.22, length((p - vec2(160.0, 106.0)) / vec2(62.0, 62.0))) * smoothstep(28.0, 85.0, p.y);
+float free_view(vec2 p, float high) {
+	return smoothstep(0.78, 1.22, length((p - vec2(160.0, high * 0.5 - 14.0)) / vec2(62.0, 62.0))) * smoothstep(28.0, 85.0, p.y);
 }
 // x: the skull's outline, y: eyes, nose, gaps of the teeth. Its head has radius 1 round the origin, y down.
 vec2 skull(vec2 p) {
@@ -65,6 +64,7 @@ float steps(float a, float d) {
 }
 "
 
+var H := 240.0         # the picture's height
 var level := 0.0       # 0..1
 var player: Node
 var cam: Camera3D
@@ -146,6 +146,7 @@ func show_it(p: Node, dt: float) -> void:
 	visible = true
 	player = p
 	cam = p.cam
+	H = Settings.picture(11).size.y
 	dt = minf(dt, 0.05)
 	_t += dt
 	light = smoothstep(0.07, 0.2, level)
@@ -165,8 +166,8 @@ func _spot(side: int, p: Vector3) -> Vector3:
 	var f := _focal()
 	return Vector3(W * 0.5 + q.x / far * f, H * 0.5 - q.y / far * f, 0.9 + 0.1 * cam.near / maxf(far, cam.near * 1.01))
 
-func _focal() -> float:
-	return H * 0.5 / tan(deg_to_rad(cam.fov * 0.5))
+func _focal() -> float:   # (a tall picture is as wide: the same pixels per metre)
+	return 120.0 / tan(deg_to_rad(cam.fov * 0.5))
 
 # In view, and not behind somebody's back (player.gd _lean_far)?
 func _arm_there(side: int) -> bool:
@@ -194,7 +195,7 @@ func _follow(dt: float) -> void:
 
 # What hangs in the air: turns away with the room (`loose` of it) and slides outwards past the player who walks.
 func _carried(p: Vector2, dt: float, loose := 0.24) -> Vector2:
-	var out := (p - MIDDLE) / 100.0
+	var out := (p - MIDDLE - Vector2(0, (H - 240.0) * 0.5)) / 100.0
 	return shift * loose + Vector2(out.x * 7.0, maxf(out.y, -0.3) * 3.0) * pace * dt
 
 func _fly(dt: float) -> void:
@@ -206,13 +207,13 @@ func _fly(dt: float) -> void:
 			if i >= want or not _arm_there(f.side):
 				continue
 			f.here = true
-			f.p = Vector2(-8.0 if f.side == 0 else W + 8.0, randf_range(80.0, 170.0))
+			f.p = Vector2(-8.0 if f.side == 0 else W + 8.0, randf_range(80.0, 170.0) + (H - 240.0) * 0.5)
 			f.v = Vector2.ZERO
 			f.wait = 0.0
 		var leaving: bool = i >= want or not _arm_there(f.side)
 		f.wait -= dt
 		if leaving:
-			f.to = Vector2(-20.0 if f.side == 0 else W + 20.0, 90.0)
+			f.to = Vector2(-20.0 if f.side == 0 else W + 20.0, 90.0 + (H - 240.0) * 0.5)
 		elif f.wait <= 0.0:
 			f.wait = randf_range(0.15, 0.6)
 			f.to = _lure(i, f.side)
@@ -230,4 +231,4 @@ func _fly(dt: float) -> void:
 # Where fly i goes next.
 func _lure(_i: int, side: int) -> Vector2:
 	var at := _spot(side, Vector3(0, 0, randf_range(-0.12, 0.12)))
-	return Vector2(clampf(at.x, 12.0, W - 12.0), minf(at.y, 205.0)) + Vector2(randf_range(-32, 32), randf_range(-58, 6))
+	return Vector2(clampf(at.x, 12.0, W - 12.0), minf(at.y, H - 35.0)) + Vector2(randf_range(-32, 32), randf_range(-58, 6))

@@ -88,6 +88,7 @@ func setup(h: Node, lvl: int, w: Array, o: Array) -> void:
 	_spot = Hotspot.make(self, Vector3(width, hgt, 0.34), Vector3(width * 0.5, hgt * 0.5, q * 0.12), _clicked, "Open the window")
 	var p := transform * Vector3(width * 0.5 if wide else (x0 + x1) * 0.5, 0, q * 0.75)
 	at = Vector3(p.x, L.base(lvl), p.z)
+	Net.mirror.thing(_key(), self)
 
 # The warm glow seen from outside; `xf` in house space.
 func add_glow(mesh: Mesh, mat: Material, xf: Transform3D) -> void:
@@ -149,13 +150,17 @@ func can_open() -> bool:
 		_angles[i] = _clear_angle(_sashes[i][0], _sashes[i][1], _sashes[i][2])
 	return _angles.max() > 0.0
 
+func _key() -> String:
+	return "window %s" % position.snapped(Vector3.ONE * 0.01)
+
 func _clicked() -> void:
 	var was := open
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	if jobs != null and jobs.has_node("calm_job"):
+		jobs.get_node("calm_job").acted_by(Net.who())
 	set_open(not open)
 	if open == was:
-		var jobs := get_tree().get_first_node_in_group("jobs")
-		if jobs != null and jobs.has_node("hud"):
-			jobs.get_node("hud").flash("Something is in the way", 1.5)
+		Net.flash(Net.who(), "Something is in the way", 1.5)
 
 func set_open(on: bool) -> void:
 	if on == open:
@@ -163,6 +168,19 @@ func set_open(on: bool) -> void:
 	if on:
 		if not can_open():
 			return   # boarded up by furniture (the attic's LED wall): stays shut, so it lets no noise out either
+	_apply(on)
+	Net.mirror.push(_key(), [on])
+
+# Co-op client: as the host has it.
+func net_apply(d: Array) -> void:
+	var on: bool = d[0]
+	if on == open:
+		return
+	if on and not can_open():
+		_angles.fill(ANGLE)
+	_apply(on)
+
+func _apply(on: bool) -> void:
 	open = on
 	_spot.set("hint", "Close the window" if on else "Open the window")
 	var party := get_tree().get_first_node_in_group("party")

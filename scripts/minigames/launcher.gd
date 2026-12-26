@@ -2,10 +2,10 @@
 # After a game ends, the result shows and the menu returns.
 extends Control
 
-const IDS := ["unclog", "pour", "beer_pong", "rage_cage", "talk", "punchout", "door_check", "dance_a", "dance_b", "dance_c"]
+const IDS := ["unclog", "pour", "beer_pong", "rage_cage", "talk", "punchout", "door_check", "dance_a", "dance_c"]
 const TITLES := {"unclog": "1  Unclog the toilet", "pour": "7  Pour a long drink", "beer_pong": "4  Beer pong",
 	"rage_cage": "5  Rage cage", "talk": "Conversation", "punchout": "Garden fight", "door_check": "Door shift",
-	"dance_a": "Dance duet A: lanes", "dance_b": "Dance duet B: floor", "dance_c": "Dance duet C: wall"}
+	"dance_a": "Dance duet A: lanes", "dance_c": "Dance duet C: wall"}
 
 var _menu: VBoxContainer
 var _msg: Label
@@ -64,4 +64,4 @@ func _play(id: String) -> void:
 	_msg.text = "%s: %s" % [id, "WON" if ok else "lost / quit"]
 	_menu.visible = true
 	_bg.visible = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE

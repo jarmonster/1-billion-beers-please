@@ -115,7 +115,8 @@ func _process(dt: float) -> void:
 		_hinge.rotation.y = OPEN * (1.0 + u * u * (2.1 * u + 1.1) if _want > 0.0 else 1.0 - (1.0 - _k) * (1.0 - _k))
 		if _k <= 0.0:
 			shut()
-			Sfx.thud(self, true)
+			if Sfx.mine(self, global_position):
+				Sfx.thud(self, true)
 	if _t < 0.0:
 		return
 	_t += dt

@@ -39,7 +39,7 @@ func begin(c: Dictionary) -> void:
 	_view.setup(_col, _band)
 	_msg = make_label("", Vector2(0, _view.msg_y), _view.msg_size)
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hint := "HOLD %s / CLICK / %s to pour, release in the band" % [Settings.key_name("jump").to_upper(), Settings.key_name("bag").to_upper()]
+	var hint := Settings.pad("HOLD %s / CLICK / %s to pour, release in the band" % [Settings.key_name("jump").to_upper(), Settings.key_name("bag").to_upper()], "HOLD the button to pour, let go in the band")
 	_hint = make_label(hint, Vector2(0, _view.hint_y), 8 if hint.length() <= 58 else 6)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.size.x = 320.0   # again: it grew for the default font

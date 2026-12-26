@@ -284,6 +284,7 @@ func begin(c: Dictionary) -> void:
 func _fighter(look: Dictionary, at: Vector3, to: Vector3) -> Node3D:
 	var f: Node3D = Character.new()
 	f.setup(look)
+	f.set_meta("net_local", true)   # co-op: the others get their own picture of the fight (talk_job.gd Show)
 	_root.add_child(f)
 	f.global_position = at + Vector3(0, 0.02, 0)
 	f.face(to)
@@ -625,7 +626,7 @@ func _foe_blow(_m: String, _s: int) -> void:
 		_mash = 0.0
 		_set_phase("me_down")
 		Sfx.growl(self)
-		_say("GET UP! MASH %s" % Settings.key_name("jump").to_upper() if _downs < DOWNS else "", 9.0)
+		_say("GET UP! MASH %s" % Settings.pad(Settings.key_name("jump").to_upper(), "TAPPING") if _downs < DOWNS else "", 9.0)
 		_stir(0.5)
 		_shock(0.75)
 
@@ -635,7 +636,7 @@ func _foe_blow(_m: String, _s: int) -> void:
 func _mark(head: bool, side: int, dmg: float) -> void:
 	Sfx.thud(self, dmg <= 0.0)
 	var at := _cam.unproject_position(_foe.global_position + Vector3(0, 1.55 if head else 1.12, 0) - _dir * 0.2 + _side * side * 0.07)
-	_marks.append({"at": at * 320.0 / _cam.get_viewport().get_visible_rect().size.x, "t": MARK_T,
+	_marks.append({"at": Settings.on_frame(at * 320.0 / _cam.get_viewport().get_visible_rect().size.x, 50), "t": MARK_T,
 		"size": 11.0 if dmg <= 0.0 else clampf(12.0 + dmg * 0.7, 14.0, 30.0), "col": Color(0.75, 0.78, 0.85) if dmg <= 0.0 else Color(1.0, 0.85, 0.15)})
 
 func _draw_marks() -> void:
@@ -823,7 +824,7 @@ func end(success: bool) -> void:
 		if party != null:
 			party.event("fight_won" if success else "fight_lost")
 		var crowd := get_tree().get_first_node_in_group("crowd")
-		if success and _npc != null and is_instance_valid(_npc) and crowd != null and crowd.has_method("kick_out"):
+		if success and not Net.running and _npc != null and is_instance_valid(_npc) and crowd != null and crowd.has_method("kick_out"):
 			crowd.kick_out(_npc)
 	if is_instance_valid(_root):
 		_root.queue_free()
@@ -856,7 +857,7 @@ func _bar(r: Rect2, k: float, col: Color, from_right := false) -> void:
 
 func _draw_ui() -> void:
 	if _flash > 0.0:
-		_ui.draw_rect(Rect2(0, 0, 320, 240), Color(0.8, 0.0, 0.0, 0.35 * _flash))
+		_ui.draw_rect(Settings.picture(50), Color(0.8, 0.0, 0.0, 0.35 * _flash))
 	_draw_marks()
 	_text(Vector2(6, 11), "YOU")
 	_bar(Rect2(6, 14, 110, 7), _hp / 100.0, Color(0.25, 0.85, 0.35))
@@ -880,7 +881,7 @@ func _draw_ui() -> void:
 	var t := ceili(_left)
 	_text(Vector2(0, 21), "%d:%02d" % [t / 60, t % 60], 12, Color.WHITE, true)
 	if _stars > 0:
-		_text(Vector2(68, 48), "STAR x%d (%s)" % [_stars, Settings.key_name("jump").to_upper()], 8, Color(1.0, 0.9, 0.3))
+		_text(Vector2(68, 48), Settings.pad("STAR x%d (%s)" % [_stars, Settings.key_name("jump").to_upper()], "STAR x%d - tap both sides" % _stars), 8, Color(1.0, 0.9, 0.3))
 	if _phase in ["me_down", "foe_down"] and _count > 0:
 		_text(Vector2(0, 100), str(_count), 32, Color(1.0, 0.9, 0.3), true)
 	if _phase == "me_down" and _downs < DOWNS and _count >= 0:
@@ -888,7 +889,7 @@ func _draw_ui() -> void:
 	if _msg_t > 0.0 and _msg != "":
 		_text(Vector2(0, 66), _msg, 16, Color(1.0, 0.95, 0.8), true)
 	if _phase in ["intro", "fight"] and _t < 12.0:
-		_text(Vector2(0, 222), Settings.fill("{left} / {right} dodge away from the fist    {back} block, 1 s at most"), 8, Color.WHITE, true)
-		_text(Vector2(0, 233), Settings.fill("Mouse L / R punch    + {forward} head    {jump} star punch"), 8, Color.WHITE, true)
+		_text(Vector2(0, 222), Settings.pad(Settings.fill("{left} / {right} dodge away from the fist    {back} block, 1 s at most"), "Swipe left / right: dodge    Swipe down: block, 1 s at most"), 8, Color.WHITE, true)
+		_text(Vector2(0, 233), Settings.pad(Settings.fill("Mouse L / R punch    + {forward} head    {jump} star punch"), "Tap: punch    Swipe up: head    Tap both sides: star punch"), 8, Color.WHITE, true)
 	if _fade > 0.0:
-		_ui.draw_rect(Rect2(0, 0, 320, 240), Color(0, 0, 0, _fade))
+		_ui.draw_rect(Settings.picture(50), Color(0, 0, 0, _fade))

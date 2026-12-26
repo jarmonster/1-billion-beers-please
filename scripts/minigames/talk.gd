@@ -164,6 +164,10 @@ func _tile(k: int) -> Rect2:
 func _n_tiles() -> int:
 	return (_rounds[_i].answers as Array).size()
 
+# For the phone (local/pane.gd): answers to choose from now.
+func choices() -> int:
+	return _n_tiles() if _phase == P.ASK else 0
+
 func _talking(on: bool) -> void:
 	if is_instance_valid(_npc) and _npc.has_method("set_talking"):
 		_npc.set_talking(on)
@@ -232,6 +236,8 @@ func _process(dt: float) -> void:
 	if _done or _art == null:
 		return
 	_t += dt
+	_name.position.y = 5.0 + Settings.picture(50).position.y
+	_count.position.y = _name.position.y
 	var typed := true
 	var speed := _speed()
 	if _phase != P.ASK:
@@ -306,8 +312,9 @@ func _exit_tree() -> void:
 	super()
 
 func _draw_art() -> void:
-	_art.draw_rect(Rect2(0, 0, 320, 19), Color.BLACK)
-	_art.draw_rect(Rect2(0, 232, 320, 8), Color.BLACK)
+	var view := Settings.picture(50)   # the bars lie at the edges of the whole picture
+	_art.draw_rect(Rect2(0, view.position.y, 320, 19), Color.BLACK)
+	_art.draw_rect(Rect2(0, view.end.y - 8.0, 320, 8), Color.BLACK)
 	_art.draw_rect(Rect2(10, 22, 300, 48), Color(0.0, 0.0, 0.0, 0.7))
 	if _phase != P.ASK and (_phase != P.RESULT or _ramble):
 		return

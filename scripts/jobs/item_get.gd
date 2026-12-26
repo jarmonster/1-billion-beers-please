@@ -485,8 +485,9 @@ func _step() -> void:
 		_ray_mat.set_shader_parameter("t", t)
 		_ray_mat.set_shader_parameter("prize", _item.global_position + Vector3(0, BIG * 0.45 * _size, 0))
 	var bar := _ease(t / 0.2) * (1.0 - _ease((t - _tl.back) / (_tl.end - _tl.back)))
-	_bars[0].position.y = -14.0 + 14.0 * bar
-	_bars[1].position.y = 240.0 - 14.0 * bar
+	var view := Settings.picture(30)
+	_bars[0].position.y = view.position.y - 14.0 + 14.0 * bar
+	_bars[1].position.y = view.end.y - 14.0 * bar
 	var typing: float = t - float(_tl.text)
 	_box.visible = typing >= 0.0 and t < float(_tl.back) + 0.2
 	_box.position.y = 180.0 + roundf(14.0 * (1.0 - _ease(typing / 0.12)))
@@ -544,7 +545,7 @@ func _draw_sparks() -> void:
 	var at := _item.global_position + Vector3(0, BIG * 0.5 * _size, 0)
 	if _cam.is_position_behind(at):
 		return
-	var mid := _cam.unproject_position(at)
+	var mid := Settings.on_frame(_cam.unproject_position(at), 30)
 	for i in 14:
 		var life := fposmod(since * 1.7 + i * 0.381, 1.0)
 		var turn := floorf(since * 1.7 + i * 0.381)

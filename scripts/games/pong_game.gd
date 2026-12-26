@@ -4,8 +4,6 @@
 # `streak` counts a side's sunk throws in a row, across turns: fire.gd's HEAT makes each step harder.
 extends "res://scripts/games/table_game.gd"
 
-const Fire = preload("res://scripts/games/fire.gd")
-
 const NPC_SKILL := 0.45
 const NPC_RUN := [1.0, 1.0, 0.5, 0.2]   # ... times this after 0, 1, 2, 3+ sunk in a row: no endless runs
 const HARD := 4             # so many in a row and the rival gets sour (danger)
@@ -27,8 +25,8 @@ var streak: Array[int] = [0, 0]
 var ready_to_throw := false   # the throw of `turn` may start (or is under way)
 var _hits := 0                # sunk with the current two balls
 var _owed := 0                # cups the defender drinks when the turn ends
-var _sips := 0                # cups still in front of the player
-var _sip_t := 0.0
+var _sips: Array[int] = [0, 0]      # cups still in front of each player
+var _sip_t: Array[float] = [0.0, 0.0]
 var _new_turn := true
 var _awaiting := false        # that throw is on its way; a ball of an abandoned match is ignored
 var _over := false
@@ -63,8 +61,8 @@ func _begin() -> void:
 	ready_to_throw = false
 	_hits = 0
 	_owed = 0
-	_sips = 0
-	_sip_t = 0.0
+	_sips = [0, 0]
+	_sip_t = [0.0, 0.0]
 	_new_turn = true
 	_awaiting = false
 	_over = false
@@ -94,11 +92,12 @@ func _show_spares() -> void:
 
 func _tick(dt: float) -> void:
 	_show_spares()
-	_sip_t -= dt
-	if _sips > 0 and _sip_t <= 0.0:
-		_sips -= 1
-		_sip_t = SIP
-		drink(HUMAN_SEAT)
+	for s in 2:
+		_sip_t[s] -= dt
+		if _sips[s] > 0 and _sip_t[s] <= 0.0 and is_human(s):
+			_sips[s] -= 1
+			_sip_t[s] = SIP
+			drink(s)
 	if _over:
 		if not human:
 			_wait -= dt
@@ -114,31 +113,69 @@ func _tick(dt: float) -> void:
 		return
 	if not ready_to_throw:
 		# a new turn waits for the drinking to end, the second ball only for the thrower's arm
-		if not idle(turn) or (_new_turn and (not idle(1 - turn) or _sips > 0 or _sip_t > 0.0)):
+		if not idle(turn) or (_new_turn and (not idle(1 - turn) or _drinking())):
 			return
 		_wait -= dt
 		if _wait > 0.0:
 			return
 		ready_to_throw = true
 		if is_human(turn) and _played and _new_turn:   # not over the rules text of the first throw
-			message.emit("Your turn")
+			say(turn, "Your turn")
 		_new_turn = false
 	if not is_human(turn) and not throwing(turn):
 		npc_throw(turn)
 		_awaiting = throwing(turn)
 
+func _drinking() -> bool:
+	return range(2).any(func(s: int) -> bool: return is_human(s) and (_sips[s] > 0 or _sip_t[s] > 0.0))
+
+# A second player takes the rival's place: a fresh match (table_game.gd _joined). One leaving: the NPC plays on for them.
+func _left(seat: int) -> void:
+	_sips[seat] = 0
+	_sip_t[seat] = 0.0
+	if turn == seat and int(_flying[seat]) == 0:
+		_awaiting = false
+
+func _may_throw(seat: int) -> bool:
+	return not _over and turn == seat and ready_to_throw
+
+func _remote_throw(seat: int, trick_: String, _claim_: int) -> void:
+	trick = trick_ if streak[seat] >= TRICK_FROM and trick_ in TRICK_WORDS else ""
+	_awaiting = true
+
+func _trick_name() -> String:
+	return trick
+
+func _set_trick(name_: String) -> void:
+	trick = name_
+
+func _state() -> Array:
+	return [turn, balls_left, ready_to_throw, streak.duplicate(), _over]
+
+func _set_state(a: Array) -> void:
+	turn = a[0]
+	balls_left = a[1]
+	ready_to_throw = a[2]
+	streak.assign(a[3])
+	_over = a[4]
+
+func _view(_dt: float) -> void:
+	_show_spares()
+
 func human_throw(point: Vector3) -> void:
-	if not human or _over or turn != HUMAN_SEAT or not ready_to_throw or throwing(HUMAN_SEAT):
+	if not _may_throw(mine) or not _here(mine) or throwing(mine):
 		return
 	trick = ""
-	if _player != null and streak[HUMAN_SEAT] >= TRICK_FROM:
+	var player := _body(mine)
+	if player != null and streak[mine] >= TRICK_FROM:
 		trick = "lob" if _last_trick == "fade" else "fade"   # in turns, now and then the same again
 		if _last_trick != "" and rng.randf() < 0.25:
 			trick = _last_trick
 		_last_trick = trick
-		_player.trick_next = trick
+		player.trick_next = trick
 	super.human_throw(point)
-	_awaiting = true
+	if not replica:
+		_awaiting = true
 
 # The highest a lob from `a` to `b` may go: under whatever is overhead (attic slopes), never through a ceiling.
 func _apex(a: Vector3, b: Vector3) -> float:
@@ -176,7 +213,7 @@ func _launched(seat: int, ball: Node3D) -> void:
 
 func _drink(seat: int, cups: int) -> void:
 	if is_human(seat):
-		_sips += cups
+		_sips[seat] += cups
 	else:
 		for i in cups:
 			drink(seat)
@@ -189,39 +226,41 @@ func _resolved(seat: int, cup: Node3D) -> void:
 	_played = true
 	balls_left -= 1
 	var other := 1 - seat
+	var p := _body(seat)
 	if cup != null:
 		_hits += 1
 		_owed += 1
 		streak[seat] += 1
 		if is_human(seat) and streak[seat] >= 2:
-			Fire.sparks(self, cup.global_position + Vector3(0, Games.CUP_H, 0), Fire.heat(streak[seat])[3])
+			_sparks(cup.global_position + Vector3(0, Games.CUP_H, 0), Fire.heat(streak[seat])[3])
 		cup_to_seat(cup, other)
 		cup.visible = false
 	else:
 		if is_human(seat) and streak[seat] >= 2:
-			Fire.smoke(self, table.to_global(Vector3(-0.3, size.y + 0.05, 0)))
+			_smoke(table.to_global(Vector3(-0.3 if seat == HUMAN_SEAT else 0.3, size.y + 0.05, 0)))
 		streak[seat] = 0
 	var won := cup != null and targets(seat).is_empty()
 	var back := not won and balls_left == 0 and _hits == 2
 	if cup != null and is_human(seat):
-		cheer(won or back or streak[seat] >= 3)
+		_cheer(seat, won or back or streak[seat] >= 3)
 		var party := get_tree().get_first_node_in_group("party")
 		if party != null and streak[seat] >= 2:
-			party.event("combo")
+			party.event("combo", p)
 			if streak[seat] >= HARD:
-				party.event("combo_hard")
+				party.event("combo_hard", p)
 		if streak[seat] >= 3:
-			voice("combo")
-	elif cup != null:   # one of the player's cups
-		voice("moan")
-	elif not is_human(seat) and near_miss < CLOSE:   # they only just missed
-		voice("shit_talk")
-	if human:
+			_voice(seat, "combo")
+	if cup != null:   # one of the other side's cups
+		if is_human(other):
+			_voice(other, "moan")
+	elif near_miss < CLOSE and is_human(other):   # they only just missed
+		_voice(other, "shit_talk")
+	for s: int in people:
 		var sunk := "SUNK!"
-		if is_human(seat) and trick != "":
+		if s == seat and trick != "":
 			var words: Array = TRICK_WORDS[trick]
 			sunk = words[rng.randi() % words.size()]
-		message.emit("BALLS BACK!" if back else (sunk if cup != null else "MISS"))
+		say(s, "BALLS BACK!" if back else (sunk if cup != null else "MISS"))
 	if is_human(seat):
 		trick = ""
 	if won:
@@ -229,10 +268,10 @@ func _resolved(seat: int, cup: Node3D) -> void:
 		_wait = WIN_PAUSE
 		_drink(other, _owed)
 		_show_spares()
-		if human:
-			game_over.emit(seat == HUMAN_SEAT)
-		else:
+		if not is_human(seat):
 			npcs[seat].cheers()
+		if human:
+			_game_is_over(seat)
 		return
 	if balls_left > 0:
 		_wait = SECOND_PAUSE

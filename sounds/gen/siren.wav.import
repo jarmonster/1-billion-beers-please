@@ -1,24 +1,3 @@
 [remap]
 
-importer="wav"
-type="AudioStreamWAV"
-uid="uid://mrhs2fmgl7tv"
-path="res://.godot/imported/siren.wav-96b20babb75ad601572f7a48a3f31ef9.sample"
-
-[deps]
-
-source_file="res://sounds/gen/siren.wav"
-dest_files=["res://.godot/imported/siren.wav-96b20babb75ad601572f7a48a3f31ef9.sample"]
-
-[params]
-
-force/8_bit=false
-force/mono=false
-force/max_rate=false
-force/max_rate_hz=44100
-edit/trim=false
-edit/normalize=false
-edit/loop_mode=0
-edit/loop_begin=0
-edit/loop_end=-1
-compress/mode=2
+importer="keep"

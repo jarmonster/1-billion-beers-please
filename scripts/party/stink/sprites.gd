@@ -1,5 +1,5 @@
 # Pixel sprites for the flies of the stink (cloud_base.gd), all in a single draw call (a MultiMesh in the 3D picture, so the party's picture
-# filter goes over them too). Positions are pixels of 320x240 plus the squashed depth of the arms (psx_viewmodel.gdshader).
+# filter goes over them too). Positions are pixels of the picture (320x240, tall pane: higher) plus the squashed depth of the arms (psx_viewmodel.gdshader).
 extends MultiMeshInstance3D
 
 const CODE := "shader_type spatial;
@@ -9,7 +9,7 @@ varying flat vec4 cell;
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;   // pixels; z = depth
 	cell = INSTANCE_CUSTOM;
-	POSITION = vec4(p.x / 160.0 - 1.0, p.y / 120.0 - 1.0, p.z, 1.0);
+	POSITION = vec4(p.xy / (VIEWPORT_SIZE * 0.5) - 1.0, p.z, 1.0);
 }
 void fragment() {
 	vec2 at = cell.xy + clamp(vec2(UV.x, UV.y) * cell.zw, vec2(0.01), cell.zw - 0.01);

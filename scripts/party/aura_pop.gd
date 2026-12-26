@@ -95,7 +95,10 @@ func _spot() -> Vector3:
 	if jobs.busy and jobs.current != null:
 		return TALK if jobs.current.id == "talk" else TABLE
 	var phone := jobs.get_node_or_null("phone")
-	return PHONE if phone != null and phone.open else WALK
+	if phone == null or not phone.open:
+		return WALK
+	var low := Settings.drop(55, 22)   # the meters are at the bottom of a tall picture
+	return PHONE + Vector3(0, low, low)
 
 # Newest at the bottom; it shoves the older ones up as it grows, so they never overlap.
 func _draw() -> void:

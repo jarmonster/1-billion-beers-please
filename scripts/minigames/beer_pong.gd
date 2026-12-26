@@ -20,9 +20,11 @@ func _init() -> void:
 	rules = "Clear their 10 cups first. Two balls a turn:\nsink both and you get the balls back."
 
 func begin(c: Dictionary) -> void:
-	super.begin(c)
+	await super.begin(c)
+	if _done or aim == null:
+		return
 	# start the ring over the middle of the opponent's rack
-	var cups: Array = game.targets(game.HUMAN_SEAT)
+	var cups: Array = game.targets(game.mine)
 	var mid := Vector3.ZERO
 	for cup: Node3D in cups:
 		mid += cup.global_position / cups.size()
@@ -42,14 +44,14 @@ func begin(c: Dictionary) -> void:
 
 # The second ball is picked up while the first is still in the air.
 func has_ball() -> bool:
-	return game.turn == game.HUMAN_SEAT and game.balls_left > (1 if game.throwing(game.HUMAN_SEAT) else 0)
+	return game.turn == game.mine and game.balls_left > (1 if game.throwing(game.mine) else 0)
 
 func _process(dt: float) -> void:
 	super(dt)
-	if _done or game == null or not is_instance_valid(game):
+	if _done or _flames == null or not is_instance_valid(game):
 		return
 	_clock += dt
-	var s: int = 0 if _over else game.streak[game.HUMAN_SEAT]
+	var s: int = 0 if _over else game.streak[game.mine]
 	if s != _streak:
 		if s == 0 and _streak >= 2:   # a miss puts it out
 			Fire.smoke(_cam, _hand.global_position, true)
@@ -69,7 +71,7 @@ func _process(dt: float) -> void:
 func _draw_balls() -> void:
 	if game == null or not is_instance_valid(game) or _over:
 		return
-	var mine: bool = game.turn == game.HUMAN_SEAT
+	var mine: bool = game.turn == game.mine
 	var col := Color(1.0, 0.95, 0.85) if mine else Color(0.95, 0.35, 0.3)
 	for i in 2:
 		var at := Vector2(5 + 13 * i, 5)
@@ -81,8 +83,8 @@ func _draw_balls() -> void:
 
 # cups left on each side
 func status() -> String:
-	var whose := "your turn" if game.turn == game.HUMAN_SEAT else "their turn"
-	return "YOU %d - %d THEM   %s" % [game.targets(1).size(), game.targets(0).size(), whose]
+	var whose := "your turn" if game.turn == game.mine else "their turn"
+	return "YOU %d - %d THEM   %s" % [game.targets(1 - game.mine).size(), game.targets(game.mine).size(), whose]
 
 func can_throw() -> bool:
-	return game.turn == game.HUMAN_SEAT and game.ready_to_throw
+	return game.turn == game.mine and game.ready_to_throw

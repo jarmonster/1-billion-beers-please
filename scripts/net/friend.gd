@@ -50,6 +50,7 @@ var _pos := Vector3.INF
 var _yaw := 0.0
 var _pitch := 0.0
 var _desc: Array = []
+var _jumps := 0          # teleports sent; positions from before the last one are old news
 
 func setup(player_name: String, look: Dictionary) -> void:
 	look = look.duplicate(true)
@@ -98,14 +99,17 @@ func _physics_process(dt: float) -> void:
 
 # ---------- what their computer tells ----------
 
-func net_moved(pos: Vector3, yaw: float, pitch: float) -> void:
+func net_moved(pos: Vector3, yaw: float, pitch: float, jumps: int) -> void:
+	if jumps < _jumps:
+		return
 	if _pos == Vector3.INF:
 		global_position = pos
 	_pos = pos
 	_yaw = yaw
 	_pitch = clampf(pitch, -1.6, 1.6)
 
-# What a player.gd looks like from outside: [right hand, cigarette, both hands: catalogue type, phone up, seated].
+# What a player.gd looks like from outside: [right hand, what is left of the cigarette in swallows (0 = none), both hands: catalogue
+# type, phone up, seated, drink / cigarette stays at the mouth].
 static func describe(p: Node) -> Array:
 	var one := ""
 	var two := ""
@@ -116,7 +120,8 @@ static func describe(p: Node) -> Array:
 			one = HANDS[item]
 		else:
 			two = str(h.get_meta("type", ""))
-	return [one, p.cig != null, two, bool(p._phone), bool(p._sitting)]
+	var cig_left := maxf(snappedf(p.sips_left(p.cig), 0.05), 0.01) if p.cig != null else 0.0
+	return [one, cig_left, two, bool(p._phone), bool(p._sitting), p.held_at_mouth()]
 
 static func wear(c: Node3D, d: Array) -> void:
 	var kind := str(d[0])
@@ -138,6 +143,10 @@ static func wear(c: Node3D, d: Array) -> void:
 			c.add_child(c.held_l)
 		else:
 			c.drop_cigarette()
+	if c.held_l != null:
+		c.held_l.set_meta("told", true)
+		Character.burn(c.held_l, float(d[1]) / SIPS)
+	c.set("at_mouth", d.size() > 5 and bool(d[5]))
 	var two := str(d[2])
 	if two != str(c.get_meta("carries", "")):
 		c.set_meta("carries", two)
@@ -246,6 +255,9 @@ func gave_up() -> Node3D:
 
 func _drop_cig(_keep := false) -> Node3D:
 	Net.do(self, "drop_cig")
+	if cig != null:   # gone at once: a second giver's click must not find it
+		cig.queue_free()
+		cig = null
 	return null
 
 func sit(at: Vector3, look: Vector3) -> void:
@@ -300,6 +312,10 @@ func lean_on(who: Node3D) -> void:
 func teleport(at: Vector3, yaw := INF) -> void:
 	_pos = at
 	global_position = at
+	if is_finite(yaw):
+		_yaw = yaw
+		rotation.y = yaw
+	_jumps += 1
 	Net.do(self, "teleport", [at, yaw])
 
 func hands_full() -> bool:

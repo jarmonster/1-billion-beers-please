@@ -1,6 +1,7 @@
 # The morning after: what the flatmates write about the night (ending.gd -> group_chat.gd recap mode). Every line comes
 # from the record (party.tally, job_log, stats, lost_by, drunk), so nothing is claimed that did not happen.
 # Texts: data/recap.json. In a text: {n} {m} {mate} {time} {what} are filled in, [one|many] follows n.
+# Co-op (team()): one chat for everybody, built by the host: every player's deeds by name, "team" in the file.
 extends RefCounted
 
 const PATH := "res://data/recap.json"
@@ -31,6 +32,55 @@ static func build(party: Node, open_jobs: Array = [], key_at := "fridge") -> Dic
 		["Games won", str(s["games"])], ["Served", str(s["served"])], ["Fights W/L", "%d / %d" % [s["fights_won"], s["fights_lost"]]]]
 	var mode: String = ["BABY", "NORMAL", "PRO"][clampi(Settings.difficulty, 0, 2)]
 	return {"messages": out, "card": card, "card_title": "LAST NIGHT - " + mode + (", best " + _clock(Settings.best_time()) if Settings.difficulty == 2 and Settings.best_time() > 0.0 else "")}
+
+# Co-op: {"messages", "card", "own": peer id -> [drunk, nerves]}. deeds: night_log.gd. The flatmates who stayed away write nothing.
+static func team(party: Node, open_jobs: Array, deeds: Dictionary) -> Dictionary:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if not data is Dictionary:
+		push_warning("recap: cannot read " + PATH)
+		data = {}
+	var texts: Dictionary = data.get("team", {})
+	data.topics = data.get("topics", {}).duplicate()
+	data.topics.merge(texts.get("topics", {}), true)
+	for id: String in data.topics:
+		data.topics[id] = (data.topics[id] as Array).filter(func(x: Array) -> bool: return not x[0] in Net.missing)
+	var out: Array = []
+	var last := _line(out, data, "team_open_" + (party.lost_by if party.lost_by != "" else "fun"), {}, "")
+	var who: Dictionary = deeds.duplicate()
+	var own := {}
+	for p: Node in Net.players():
+		var id := Net.id_of(p)
+		own[id] = [roundi(Net.state_of(id).drunk), roundi(Net.state_of(id).stress)]
+		if not who.has(id):
+			who[id] = {"name": Net.name_of(p), "n": {}}
+	var phrases: Array = texts.get("deeds", [])
+	for id: int in who:
+		var n: Dictionary = who[id].n
+		var did: Array[String] = []
+		for d: Array in phrases:   # [events, phrase], the most telling first
+			var times := 0
+			for what: String in d[0]:
+				times += int(n.get(what, 0))
+			if times > 0 and did.size() < 4:
+				did.append(fill(d[1], {"n": times}))
+		var what: String = str(texts.get("nothing", "did nothing at all")) if did.is_empty() else ", ".join(did)
+		var lines: Array = (texts.get("lines", []) as Array).filter(func(x: Array) -> bool: return not x[0] in Net.missing and x[0] != last)
+		if lines.is_empty():
+			continue
+		var x: Array = lines.pick_random()
+		out.append([x[0], fill(x[1], {"mate": who[id].name, "what": what})])
+		last = x[0]
+	var left: Array = []
+	for id: String in data.get("open_jobs", {}):
+		if id in open_jobs:
+			left.append(data.open_jobs[id])
+	if not left.is_empty():
+		last = _line(out, data, "left_open", {"n": left.size(), "what": " and ".join(left.slice(0, 2))}, last)
+	_line(out, data, "close", {}, last)
+	var s: Dictionary = party.stats
+	var card := [["Time", _clock(s["time"])], ["Drinks", str(s["drinks"])], ["Jobs done", str(s["jobs"])],
+		["Games won", str(s["games"])], ["Served", str(s["served"])], ["Fights W/L", "%d / %d" % [s["fights_won"], s["fights_lost"]]]]
+	return {"messages": out, "card": card, "own": own}
 
 # {"mogs": [...], "losses": [...]}, each {"id", "w": weight, and the values for the text}.
 static func topics(party: Node, open_jobs: Array, key_at: String, data: Dictionary) -> Dictionary:

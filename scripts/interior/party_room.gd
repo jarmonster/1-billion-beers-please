@@ -78,6 +78,7 @@ var _key: SpotLight3D     # soft light on the DJs
 var _ropes: Array[OmniLight3D] = []
 var _near := 1.0          # 1 = camera on this floor (the unshadowed show lights would shine through the slab)
 var _env_party := -1.0
+var _dark := false        # the show has faded out and its lamps are switched off: nothing left to do for them
 var rail := Vector3.ZERO  # LED line along the post-and-rail frame: x, y, south end z (living_room.gd)
 var _haze: Array = []     # [[node, home]]
 var _haze_mat: ShaderMaterial
@@ -310,34 +311,36 @@ func _process(dt: float) -> void:
 	var up := cam != null and cam.global_position.y > lo.y + 0.4
 	_near = move_toward(_near, 1.0 if up else 0.0, dt * 3.0)
 	var show := _party * _near
-	var cx := _key.position.x if _key != null else (lo.x + px) * 0.5
-	var zc: float = lo.z + 4.3                    # figure centre: middle of the dance floor
-	var ph := beat * PI / 8.0                     # one figure = 16 beats
-	for s: Dictionary in _spots:
-		var row: int = s.row
-		var side: float = s.side
-		var c := cb if row == 1 else ca
-		var lit := 1.0 if int(beat) % 2 == row % 2 else 0.5    # rows answer each other on the beat
-		var e := (0.45 + 0.55 * kick) * lit * show
-		var l: SpotLight3D = s.light
-		l.light_color = c
-		l.light_energy = e * (4.0 if row == 2 else 7.0)
-		l.visible = show > 0.01
-		var m: ShaderMaterial = s.mat
-		var lc := c.srgb_to_linear()
-		m.set_shader_parameter("col", Vector3(lc.r, lc.g, lc.b))
-		m.set_shader_parameter("power", (0.3 + 0.7 * e) * show)
-		(s.beam as Node3D).visible = l.visible
-		(s.lens as StandardMaterial3D).albedo_color = Color(0.03, 0.03, 0.035).lerp(c.lerp(Color.WHITE, 0.45), e)
-		var aim := Vector3(cx + side * (1.7 + 1.3 * sin(ph + row * 2.1)), lo.y, zc + 1.5 * cos(ph * (0.5 if row == 1 else 1.0) + row * 1.3))
-		if row == 2:
-			aim = Vector3(cx + side * (2.2 + 0.9 * cos(ph)), lo.y, zc + 1.2 * sin(ph))
-		(s.pivot as Node3D).look_at(aim)
-	for i in _wash.size():
-		var w := _wash[i]
-		w.light_color = (ca if i == 0 else cb).lerp(Color.WHITE, 0.12)
-		w.light_energy = (0.55 + 0.45 * kick) * show * (0.9 if i == 0 else 0.6)
-		w.visible = show > 0.01
+	if show > 0.0 or not _dark:   # once more at 0, to switch them off
+		_dark = show == 0.0 and not _spots.is_empty()   # (they are built a frame late)
+		var cx := _key.position.x if _key != null else (lo.x + px) * 0.5
+		var zc: float = lo.z + 4.3                    # figure centre: middle of the dance floor
+		var ph := beat * PI / 8.0                     # one figure = 16 beats
+		for s: Dictionary in _spots:
+			var row: int = s.row
+			var side: float = s.side
+			var c := cb if row == 1 else ca
+			var lit := 1.0 if int(beat) % 2 == row % 2 else 0.5    # rows answer each other on the beat
+			var e := (0.45 + 0.55 * kick) * lit * show
+			var l: SpotLight3D = s.light
+			l.light_color = c
+			l.light_energy = e * (4.0 if row == 2 else 7.0)
+			l.visible = show > 0.01
+			var m: ShaderMaterial = s.mat
+			var lc := c.srgb_to_linear()
+			m.set_shader_parameter("col", Vector3(lc.r, lc.g, lc.b))
+			m.set_shader_parameter("power", (0.3 + 0.7 * e) * show)
+			(s.beam as Node3D).visible = l.visible
+			(s.lens as StandardMaterial3D).albedo_color = Color(0.03, 0.03, 0.035).lerp(c.lerp(Color.WHITE, 0.45), e)
+			var aim := Vector3(cx + side * (1.7 + 1.3 * sin(ph + row * 2.1)), lo.y, zc + 1.5 * cos(ph * (0.5 if row == 1 else 1.0) + row * 1.3))
+			if row == 2:
+				aim = Vector3(cx + side * (2.2 + 0.9 * cos(ph)), lo.y, zc + 1.2 * sin(ph))
+			(s.pivot as Node3D).look_at(aim)
+		for i in _wash.size():
+			var w := _wash[i]
+			w.light_color = (ca if i == 0 else cb).lerp(Color.WHITE, 0.12)
+			w.light_energy = (0.55 + 0.45 * kick) * show * (0.9 if i == 0 else 0.6)
+			w.visible = show > 0.01
 	if _key != null:
 		_key.light_energy = lerpf(0.5, 1.6, _party) * _near
 		_key.visible = _near > 0.01

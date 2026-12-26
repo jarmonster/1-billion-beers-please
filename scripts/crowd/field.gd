@@ -45,6 +45,8 @@ const WAY_R := 1.05          # set_way(): this far to each side is cleared ...
 const WAY_LOOK := 2.6        # ... and whoever is this near what comes along it stands and watches
 const WAY_SPEED := 1.5
 const AREA_SPEED := 1.7      # set_area(): how fast they walk out of it
+const BAR_FROM := Vector2(2.5, 8.0)   # quick lobby: walking distance from the bar at which a shift's guests appear ...
+const BAR_GONE := 25.0       # ... and s after which one sent home is gone at the latest
 
 class Grid:
 	var lvl: int
@@ -112,6 +114,7 @@ var _put_off := {}                     # extra index -> true: goes home once the
 var _late := 0                         # arrivals put off until then
 var gone := PackedByteArray()          # 1 = not at the party: skipped by everything, drawn with zero scale
 var _leaving := {}                     # extra index -> seconds on the way out
+var _bar_group := {}                   # quick lobby: extra -> true (came for the bar shift) / false (sent home again)
 var stuck_leavers := 0                 # vanished by LEAVE_MAX instead of reaching the street
 var _exit := -1                        # the "exit" attractor (street end of the driveway)
 
@@ -462,12 +465,14 @@ func _can_reach(i: int, c: int, a: Dictionary) -> bool:
 
 # ---------- per tick ----------
 
-func step(dt: float, player: Node3D, heroes: Array) -> void:
+# `player`: this computer's, `others`: the friends' bodies (co-op).
+func step(dt: float, player: Node3D, heroes: Array, others: Array = []) -> void:
 	var n := pos.size()
-	_bodies(player, heroes)
+	var all: Array = others if player == null else [player] + others
+	_bodies(all, heroes)
 	player_slow = 1.0
 	if player != null:
-		var pd := _density(player.global_position, L.level_at(player.global_position.y + 0.1), _bpos.size() - 1)
+		var pd := _density(player.global_position, L.level_at(player.global_position.y + 0.1), _bpos.size() - all.size())
 		player_slow = clampf(1.0 - 0.3 * pd, 0.45, 1.0)
 	for i in n:
 		if gone[i] == 1:
@@ -478,8 +483,10 @@ func step(dt: float, player: Node3D, heroes: Array) -> void:
 			if tr[i] < 0 and lvl[i] == 0:
 				var ec: int = (grids[0] as Grid).cell(pos[i])
 				at_exit = ec >= 0 and float(attractors[_exit].dist[ec]) <= EXIT_R
-			if at_exit or float(_leaving[i]) > LEAVE_MAX:
-				if not at_exit:
+			# a shift's guest is gone as soon as nobody sees it any more
+			var away: bool = _bar_group.get(i, true) == false and (float(_leaving[i]) > BAR_GONE or (float(_leaving[i]) > 4.0 and _unseen(i, all)))
+			if at_exit or away or float(_leaving[i]) > LEAVE_MAX:
+				if not at_exit and not away:
 					stuck_leavers += 1
 				_vanish(i)
 				continue
@@ -552,11 +559,13 @@ func step(dt: float, player: Node3D, heroes: Array) -> void:
 			v.x = 0.0
 		else:
 			v = Vector3.ZERO
-		if player != null and L.level_at(player.global_position.y + 0.1) == lvl[i]:   # never inside the player
-			var r := p - player.global_position
+		for pl: Node3D in all:   # never inside a player
+			if L.level_at(pl.global_position.y + 0.1) != lvl[i]:
+				continue
+			var r := p - pl.global_position
 			r.y = 0.0
 			if r.length() < PLAYER_R:
-				var out := player.global_position + (r.normalized() if r.length() > 0.01 else Vector3.RIGHT) * PLAYER_R
+				var out := pl.global_position + (r.normalized() if r.length() > 0.01 else Vector3.RIGHT) * PLAYER_R
 				out.y = p.y
 				if g.walkable(out):
 					p = out
@@ -840,7 +849,7 @@ func _may_enter(g: Grid, p: Vector3, outside: bool) -> bool:
 static func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
-func _bodies(player: Node3D, heroes: Array) -> void:
+func _bodies(players: Array, heroes: Array) -> void:
 	var n := pos.size()
 	_bpos = pos.duplicate()
 	_blvl = lvl.duplicate()
@@ -852,7 +861,7 @@ func _bodies(player: Node3D, heroes: Array) -> void:
 			_bpos.append(h.global_position)
 			_blvl.append(L.level_at(h.global_position.y + 0.1))
 			_bw.append(1.2)
-	if player != null:
+	for player: Node3D in players:
 		_bpos.append(player.global_position)
 		_blvl.append(L.level_at(player.global_position.y + 0.1))
 		_bw.append(PLAYER_W)
@@ -1026,6 +1035,7 @@ func _vanish(i: int) -> void:
 	tr[i] = -1
 	vel[i] = Vector3.ZERO
 	_leaving.erase(i)
+	_bar_group.erase(i)
 	if extras != null:
 		extras.hide_extra(i)
 
@@ -1043,13 +1053,7 @@ func customers(at: Vector3, r: float) -> Array[int]:
 
 # Sends up to n free extras to the drink attractor nearest `at` (bar shift); they show up in customers() on arrival.
 func call_to_bar(at: Vector3, n: int) -> void:
-	var ai := -1
-	var bd := 4.0   # no drink spot at the bar (unreachable): don't send them to the fridge instead
-	for k in attractors.size():
-		var a: Dictionary = attractors[k]
-		if a.kind == "drink" and (a.at as Vector3).distance_to(at) < bd:
-			bd = (a.at as Vector3).distance_to(at)
-			ai = k
+	var ai := _drink_at(at)
 	if ai < 0:
 		return
 	var free: Array = []
@@ -1059,13 +1063,26 @@ func call_to_bar(at: Vector3, n: int) -> void:
 			free.append(i)
 	free.sort_custom(func(p: int, q: int) -> bool: return _call_d(p, at) < _call_d(q, at))
 	for i: int in free.slice(0, n):
-		if target[i] >= 0:
-			attractors[target[i]].count -= 1
-		target[i] = ai
-		attractors[ai].count += 1
-		arrived[i] = 0
-		timer[i] = 0.0
-		best[i] = FAR
+		_aim(i, ai)
+
+func _drink_at(at: Vector3) -> int:
+	var ai := -1
+	var bd := 4.0   # no drink spot at the bar (unreachable): don't send them to the fridge instead
+	for k in attractors.size():
+		var a: Dictionary = attractors[k]
+		if a.kind == "drink" and (a.at as Vector3).distance_to(at) < bd:
+			bd = (a.at as Vector3).distance_to(at)
+			ai = k
+	return ai
+
+func _aim(i: int, ai: int) -> void:
+	if target[i] >= 0:
+		attractors[target[i]].count -= 1
+	target[i] = ai
+	attractors[ai].count += 1
+	arrived[i] = 0
+	timer[i] = 0.0
+	best[i] = FAR
 
 func _call_d(i: int, at: Vector3) -> float:   # another floor is a long way round
 	return pos[i].distance_to(at) + 8.0 * absf(pos[i].y - at.y) / 3.0
@@ -1121,3 +1138,136 @@ func set_party(key: String, on: bool) -> void:
 				for i in pos.size():
 					if gone[i] == 0 and target[i] == ai and not _held.has(i):
 						_retarget(i)
+
+# ---------- the quick lobby's bar shift: its own guests, in an otherwise empty house ----------
+
+# Up to k more of them on the way to the bar at `at`, until `need` are here. Gone extras appear a short walk away
+# (BAR_FROM m), if possible not in a player's room; those just sent home turn round first.
+func bar_summon(at: Vector3, need: int, players: Array, k := 1) -> void:
+	var ai := _drink_at(at)
+	if ai < 0:
+		return
+	for i: int in _bar_group:
+		if _bar_group[i] and at_party(i):
+			need -= 1
+	k = mini(k, need)
+	for i: int in _bar_group.keys():
+		if k <= 0:
+			return
+		if _leaving.has(i) and _can_reach(i, grids[lvl[i]].cell(pos[i]), attractors[ai]):
+			_leaving.erase(i)
+			_bar_group[i] = true
+			_aim(i, ai)
+			k -= 1
+	if k <= 0:
+		return
+	var a: Dictionary = attractors[ai]
+	var g: Grid = grids[a.lvl]
+	var dist: PackedFloat32Array = a.dist
+	var rooms: Array = players.map(func(p: Node3D) -> String: return Rooms.room_at(p.global_position))
+	var hidden: Array = []
+	var seen: Array = []
+	for c: int in g.room_cells:
+		if dist[c] < BAR_FROM.x or dist[c] > BAR_FROM.y:
+			continue
+		var p := g.centre(c)
+		if players.any(func(q: Node3D) -> bool: return q.global_position.distance_to(p) < 2.0):
+			continue
+		(seen if Rooms.room_at(p) in rooms else hidden).append(c)
+	var cells := hidden if not hidden.is_empty() else seen
+	if cells.is_empty():
+		return
+	for i in pos.size():
+		if k <= 0:
+			return
+		if gone[i] == 0:
+			continue
+		pos[i] = g.centre(cells[rng.randi() % cells.size()])
+		lvl[i] = g.lvl
+		vel[i] = Vector3.ZERO
+		tr[i] = -1
+		gone[i] = 0
+		speed[i] = rng.randf_range(1.2, 1.6)
+		_bar_group[i] = true
+		_aim(i, ai)
+		k -= 1
+
+# The shift is over: its guests walk out (never anybody else).
+func bar_dismiss() -> void:
+	for i: int in _bar_group.keys():
+		_bar_group[i] = false
+		_held.erase(i)
+		_pin.erase(i)
+		if not _leaving.has(i):
+			_go(i)
+
+# The shift's guests still in the house.
+func bar_count() -> int:
+	return _bar_group.size()
+
+func _unseen(i: int, players: Array) -> bool:
+	var room := Rooms.room_at(pos[i])
+	return not players.any(func(p: Node3D) -> bool:
+		return L.level_at(p.global_position.y + 0.1) == lvl[i] and (Rooms.room_at(p.global_position) == room or p.global_position.distance_to(pos[i]) < 5.0))
+
+# ---------- a co-op client's copy: no grids, no rules, only what the host sends (crowd.gd) ----------
+
+var _from := PackedVector3Array()
+var _to := PackedVector3Array()
+var _to_yaw := PackedFloat32Array()
+var _from_yaw := PackedFloat32Array()
+var _age := 0.0
+var _gap := 0.1
+var _code := PackedByteArray()   # as extras.code
+
+# 8 bytes each from `at` on: x, y, z (cm, s16), yaw (u8), extras.code.
+func net_apply(b: PackedByteArray, at: int, n: int) -> void:
+	var first := pos.size() != n
+	if first:
+		pos.resize(n)
+		_from.resize(n)
+		_to.resize(n)
+		yaw.resize(n)
+		_from_yaw.resize(n)
+		_to_yaw.resize(n)
+		lvl.resize(n)
+		tr.resize(n)
+		tr.fill(-1)
+		gone.resize(n)
+		_code.resize(n)
+		extras.set_count(n)
+	_gap = lerpf(_gap, clampf(_age, 0.05, 0.3), 0.2)
+	_age = 0.0
+	for i in n:
+		var k := at + i * 8
+		var p := Vector3(b.decode_s16(k), b.decode_s16(k + 2), b.decode_s16(k + 4)) * 0.01
+		var was_gone := gone[i] == 1
+		_code[i] = b[k + 7]
+		gone[i] = 1 if _code[i] == extras.HIDDEN else 0
+		if first or was_gone or pos[i].distance_to(p) > 2.0:
+			pos[i] = p
+			yaw[i] = b[k + 6] / 256.0 * TAU
+		_from[i] = pos[i]
+		_from_yaw[i] = yaw[i]
+		_to[i] = p
+		_to_yaw[i] = b[k + 6] / 256.0 * TAU
+
+func net_step(dt: float, player: Node3D, heroes: Array, others: Array) -> void:
+	_age += dt
+	var k := minf(_age / _gap, 1.25)   # a late packet: on a little further
+	for i in pos.size():
+		if gone[i] == 1:
+			extras.hide_extra(i)
+			continue
+		pos[i] = _from[i].lerp(_to[i], k)
+		yaw[i] = lerp_angle(_from_yaw[i], _to_yaw[i], minf(k, 1.0))
+		lvl[i] = L.level_at(pos[i].y + 0.1)
+		var anim := _code[i] >> 6
+		var amount := _code[i] & 63
+		extras.set_extra(i, pos[i], yaw[i], anim, float(amount) if anim == 2 else amount / 30.0)
+	var all: Array = others if player == null else [player] + others
+	_bodies(all, heroes)
+	player_slow = 1.0
+	if player != null:
+		player_slow = clampf(1.0 - 0.3 * _density(player.global_position, L.level_at(player.global_position.y + 0.1), _bpos.size() - all.size()), 0.45, 1.0)
+

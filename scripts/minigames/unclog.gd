@@ -135,7 +135,7 @@ func begin(c: Dictionary) -> void:
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info = make_label("", Vector2(0, 6), 8)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hint := "%s / CLICK / %s when green is under the arrow" % [Settings.key_name("jump").to_upper(), Settings.key_name("bag").to_upper()]
+	var hint := Settings.pad("%s / CLICK / %s when green is under the arrow" % [Settings.key_name("jump").to_upper(), Settings.key_name("bag").to_upper()], "TAP the button when green is under the arrow")
 	make_label(hint, Vector2(0, 226), 8 if hint.length() <= 58 else 6).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pick_green()
 	_update_info()

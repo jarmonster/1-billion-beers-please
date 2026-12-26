@@ -56,7 +56,7 @@ func _init(font: Font) -> void:
 	cam.current = true
 	_holder.position = Vector3(0, 0.425, -1.2)
 	cam.add_child(_holder)
-	_sign(font, "PAUSED", 0.58)
+	_sign(font, "NOT PAUSED" if Net.running else "PAUSED", 0.72 if Net.running else 0.58)   # co-op: the night goes on
 	_sign(font, "ARE YOU SURE?", 0.82)
 	step(0.0)
 

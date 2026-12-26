@@ -2,6 +2,7 @@ extends "res://scripts/tools/clips/base.gd"
 # Two players behind the pallet bar (1st floor balcony), ten guests round both open sides.
 
 const Bubble = preload("res://scripts/jobs/thought_bubble.gd")
+const Duo = preload("res://scripts/character/duo.gd")
 const Looks = preload("res://scripts/net/looks.gd")
 const ME := Vector3(15.0, 3.0, 4.78)
 const MATE := Vector3(15.63, 3.0, 5.11)
@@ -59,14 +60,17 @@ func act() -> void:
 	player.look_at_point(first.global_position + Vector3(0, 1.3, 0), 0.4)
 	await wait(0.6)
 	body.gave.connect(func() -> void:
+		var from: Transform3D = player.held.global_transform
 		var n: Node3D = player.take()
-		if n != null:
-			n.queue_free()
 		var item: Node3D = Character.make_item("beer")
 		item.top_level = true
 		first.add_child(item)
 		first.held = item
-		served(first), CONNECT_ONE_SHOT)
+		served(first)
+		_layers(item, OUT_ONLY)
+		Duo.pass_over(scene, n, from, first)   # in first person: across the bar, from hand to hand
+		_layers(n, FP_ONLY)
+		n.tree_exited.connect(func() -> void: _layers(item, 1)), CONNECT_ONE_SHOT)
 	body.give_to(first)
 	await wait(1.6)
 	player.look_at_point(MATE + Vector3(0.35, 1.15, 0), 0.6)   # a look at the keg

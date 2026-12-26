@@ -20,13 +20,10 @@ const SHADER = preload("res://shaders/psx_char.gdshader")
 const Games = preload("res://scripts/props/games.gd")   # party cup size
 const Faces = preload("res://scripts/character/faces.gd")
 const Hair = preload("res://scripts/character/hair.gd")
+const Grip = preload("res://scripts/character/grip.gd")   # the fist round a drink, and where it is held
+const Smoke = preload("res://scripts/character/smoke.gd")
 const JobProps = preload("res://scripts/props/jobs.gd")   # drink colours
 const LAYER := 1 << 12
-# held items by meta "kind": [palm height above the base, rim height, rim radius, grip point -> item axis x, z]
-# (bottles are gripped at the neck; a glass or cup is wrapped from the side, so its axis sits inward of the palm)
-const GEOM := {"beer": [GRAB_Y, 0.23, 0.012, 0.0, 0.0], "long_drink": [0.075, 0.16, 0.036, 0.04, 0.012],
-	"cup": [0.055, 0.1, 0.045, 0.044, 0.012],
-	"shot": [0.03, 0.065, 0.023, 0.03, 0.012]}
 const LIP := Vector3(0.0, 1.645, 0.095)     # mouth (model space, head upright)
 const THROW_T := 0.44                       # throw_ball: the ball leaves the hand
 const CUP_T := 0.5                          # drink_cup: the cup appears / is removed
@@ -66,9 +63,10 @@ const GAITS := [
 ]
 # actions: right hand reaches the object at PICK on the floor (model space; the character's right is -x)
 const PICK := Vector3(-0.15, 0.0, 0.36)
-const GRAB_Y := 0.17                     # palm height above the object's base (a bottle neck)
 const HOLD := Vector3(-0.19, 1.08, 0.29) # palm while carrying
-const RAISE := Vector3(-0.18, 1.56, 0.43) # palm while toasting
+const RAISE := Vector3(-0.20, 1.44, 0.47) # palm while toasting
+const CLINK_Y := 1.36                    # where two glasses meet (times the height of the two)
+const SIP_AT := Vector3(-0.14, 1.50, 0.30) # palm on its way to the mouth
 const GRIP_T := 0.85                     # pickup: the hand closes at this time
 const RELEASE_T := 0.8                   # putdown: the hand opens at this time
 
@@ -77,7 +75,13 @@ var model := Node3D.new()   # scaled by the template height; everything visual h
 var joints := {}            # pelvis, spine, neck, shoulder_l, elbow_l, hip_l, knee_l, ankle_l (+ _r)
 var move_dir := Vector3.ZERO   # desired horizontal velocity, world m/s
 var anim_speed := -1.0         # >= 0: play the gait at this speed in place (treadmill)
-var held: Node3D
+var held: Node3D:              # a drink is wrapped in the right fist (_wrap)
+	set(v):
+		held = v
+		if _hand != null and v != null and _kind_of(v) != "":   # at once: extras.gd bakes the hand as it is now
+			_gkind = _kind_of(v)
+			_gclosed = true
+			_dress_hand()
 var table_top := 0.76          # drink_cup: height of the table above the feet
 # Caller-driven looping pose, refreshed every frame while non-empty (unclog minigame: two-handed plunging).
 # Keys, all required: "hip" (height), "pz", "sp" (spine pitch), "np" (neck pitch), "ny" (neck yaw), "nz" (neck roll),
@@ -100,6 +104,7 @@ var _feet_from := [Vector3.ZERO, Vector3.ZERO]
 signal punch_landed(target: Node3D)
 signal ball_released(from: Vector3)   # throw_ball: the ball leaves the hand here
 var held_l: Node3D             # left-hand item (cigarette)
+var at_mouth := false          # a player who holds the button (friend.gd wear): the drink stays up, drag follows drag
 var talking := false
 var dance_level := 0
 var cheer_move := ""           # a fixed MOVES entry instead of the dance sets (set_cheer)
@@ -110,6 +115,17 @@ var _punch_target: Node3D
 var _tilt := 0.0              # held-item tilt (drink)
 var _fx := {}                 # one-shot effects already fired in the current action
 var _lighter: Node3D
+var _hand: MeshInstance3D     # the right one, on its own joint "hand_r" (the wrist)
+var _flat: ArrayMesh          # ... open and empty
+var _size := 1.0              # of the hands
+var _gkind := ""              # what the right hand is shaped for ("" = nothing) ...
+var _gclosed := false         # ... and has hold of
+var _gh := 0.0                # ... at this height above its base (metres)
+var _gax := Vector3.ZERO      # ... whose axis is there (hand space, times _size)
+var _gfix := Vector3.ZERO     # what the arm does for the turned wrist, kept from frame to frame
+var _gw := 0.0                # 0 hand in line with the arm .. 1 turned the way the thing needs it
+var _meet := Vector3.INF      # cheers: where the glasses touch (world)
+var _take_kind := "beer"      # take: what is being handed over
 var _prop: Node3D             # ping-pong ball or party cup that only exists during throw / drink_cup
 var _stowed: Node3D           # held item hidden while the hand does something else
 var _tw := 0.0                # overlay weights (smoothed)
@@ -141,7 +157,7 @@ const MOUTH_L := Vector3(0.045, 1.572, 0.145)   # left palm with the cigarette a
 # extra keyframe fields (7th key element, optional dict): spine yaw/roll, neck yaw/roll, pelvis x/roll/yaw, left-hand
 # weight ("l" = left palm target), foot offsets fl/fr, tilt of the held item about the model's x axis, elbows raised
 # outward (right "el", left "ll", radians)
-const EX0 := {"sy": 0.0, "sz": 0.0, "ny": 0.0, "nz": 0.0, "px": 0.0, "pr": 0.0, "py": 0.0, "lw": 0.0, "tilt": 0.0, "el": 0.25, "ll": 0.25,
+const EX0 := {"sy": 0.0, "sz": 0.0, "ny": 0.0, "nz": 0.0, "px": 0.0, "pr": 0.0, "py": 0.0, "lw": 0.0, "tilt": 0.0, "lip": 0.0, "meet": 0.0, "gap": 0.0, "el": 0.25, "ll": 0.25,
 	"pp": 0.0, "fp": 0.0, "shr": 0.0}   # pp: pelvis pitch, fp: foot pitch, shr: shoulders raised (m)
 const BPS := 2.0                       # beats per second (120 BPM)
 const IDLE_W := 0.45                   # base frequency of the idle: everything in it is a multiple (extras.gd loops it)
@@ -391,6 +407,9 @@ func setup(t: Dictionary) -> void:
 		for r in fa:
 			rings.append([E.lerp(W, r[0]), r[1] * arm_w, r[2] * arm_w])
 		_loft(b, rings, FOREARM, 8)
+		if s < 0.0:   # the right hand hangs on a wrist of its own
+			_add(el, b, E)
+			b = Buf.new()
 		# hand: palm, then the fingers curl in toward the thigh; a separate thumb in front
 		rings = []
 		for r in [[-0.04, 0.022, 0.029, 0.0], [0.40, 0.024, 0.048, 0.0], [0.62, 0.021, 0.046, 0.004], [0.95, 0.014, 0.034, 0.030]]:
@@ -399,7 +418,14 @@ func setup(t: Dictionary) -> void:
 		_loft(b, [[W + Vector3(-s * 0.006, -0.025, 0.026), 0.014 * hand, 0.015 * hand],
 			[W + Vector3(-s * 0.016, -0.070, 0.055), 0.013 * hand, 0.013 * hand],
 			[W + Vector3(-s * 0.026, -0.104, 0.060), 0.009 * hand, 0.009 * hand]], HAND, 4, false, PackedVector2Array(), Vector2i(0, 1))   # thumb
-		_add(el, b, E)
+		var wrist_ := el
+		if s < 0.0:
+			wrist_ = _joint(el, "hand_r", W, E)
+		_add(wrist_, b, E if s > 0.0 else W)
+		if s < 0.0:
+			_hand = wrist_.get_child(0)
+			_flat = _hand.mesh
+			_size = hand
 
 		# leg: hip -> knee -> ankle
 		var H := Vector3(s * (_lx + 0.008), 0.93, 0.0)
@@ -443,7 +469,7 @@ func setup(t: Dictionary) -> void:
 			rings.append([Vector3(s * (_lx + r[0] * 0.08), r[1], r[0] * f), r[2] * f, r[3]])
 		_loft(b, rings, SHOE, 6, true, PackedVector2Array(SHOE_SHAPE))
 		_add(ankle, b, A)
-		_rest[sd] = {"S": S, "E": E, "P": W.lerp(tip, 0.45), "H": H, "K": K, "A": A}
+		_rest[sd] = {"S": S, "E": E, "P": W.lerp(tip, 0.45), "W": W, "H": H, "K": K, "A": A}
 	_feet = [_rest["l"]["A"], _rest["r"]["A"]]
 	_style = randi() % 60
 	_lod_n = randi() % 4
@@ -524,9 +550,34 @@ func pick_up(obj: Node3D) -> void:
 	_grab_at = model.global_transform.affine_inverse() * obj.global_position   # reach where it really is
 	_start("pickup")
 
-func cheers() -> void:
-	if not busy() and held != null:
-		_start("cheers")
+# Raises the glass. With somebody in front who has one as well (or `mate`), the two glasses really touch, half way between them.
+func cheers(mate: Node3D = null) -> void:
+	if busy() or held == null:
+		return
+	mate = mate if mate != null else _facing_me()
+	_meet = Vector3.INF
+	if mate != null:
+		var h: float = (mate.get("model") as Node3D).scale.y if mate.get("model") is Node3D else 1.0
+		_meet = (global_position + mate.global_position) * 0.5 + Vector3(0, CLINK_Y * (h + model.scale.y) * 0.5, 0)
+	_start("cheers")
+
+func _facing_me() -> Node3D:
+	var best: Node3D = null
+	var bd := 1.45
+	var ahead := Basis(Vector3.UP, rotation.y).z
+	for c: Node3D in get_tree().get_nodes_in_group("characters"):
+		if c == self or absf(c.global_position.y - global_position.y) > 0.3:
+			continue
+		var theirs: Variant = c.get("held")
+		if theirs == null or not is_instance_valid(theirs) or _kind_of(theirs) == "":
+			continue
+		var to := c.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > 0.4 and d < bd and ahead.dot(to / d) > 0.8 and Basis(Vector3.UP, c.rotation.y).z.dot(to / d) < -0.7:
+			bd = d
+			best = c
+	return best
 
 # at: world point to leave the held item on (a table top), or INF = the floor in front.
 func put_down(at := Vector3.INF) -> void:
@@ -545,6 +596,16 @@ func grab(kind: String) -> void:
 		return
 	_grab_kind = kind
 	_start("grab")
+
+# Holding on: a drink swallows again and again where it is, a cigarette goes round from "away" back to the mouth.
+func _stay_at_mouth(dt: float) -> void:
+	if _action == "drink" and _at > 0.9:
+		_fx["gulp"] = float(_fx.get("gulp", 0.0)) + dt
+		_at = 0.9 + (0.0 if _gkind == "long_drink" else pingpong(float(_fx["gulp"]) * 0.42, 0.2))
+	elif _action == "smoke_puff" and _at >= 1.9:
+		_at -= 1.5
+		_fx.erase("puff")
+		_crossfade(0.3)
 
 func drink() -> void:
 	if not busy() and held != null:
@@ -599,8 +660,7 @@ func _stow() -> void:
 		held.visible = false
 
 func _palm() -> Vector3:
-	var r: Dictionary = _rest["r"]
-	return (joints["elbow_r"] as Node3D).global_transform * (r["P"] - r["E"])
+	return _hand.get_parent_node_3d().global_transform * ((_rest["r"]["P"] as Vector3) - (_rest["r"]["W"] as Vector3))
 
 func _ball_at() -> Vector3:   # on the fingers, just proud of the hand
 	return _palm() + Basis(Vector3.UP, rotation.y) * Vector3(0.012, 0.022, 0.028)
@@ -693,8 +753,21 @@ static func make_item(kind: String) -> Node3D:
 			_cyl(n, 0.016, 0.02, 0.045, Color(0.85, 0.55, 0.12), 0.028)
 			_cyl(n, 0.019, 0.025, 0.065, Color(0.8, 0.9, 0.95, 0.35), 0.0325)
 		_:   # beer bottle
-			_cyl(n, 0.032, 0.012, 0.23, Color(0.35, 0.2, 0.06), 0.115)
+			var mi := MeshInstance3D.new()
+			mi.mesh = Grip.bottle()
+			n.add_child(mi)
 	return n
+
+# A cigarette with `left` of it (1 new .. 0 the stub): the paper gets shorter from the tip, the mouth end stays where it is.
+const CIG_STUB := 0.016   # where the tip of the stub is (the middle of the cigarette is 0, the mouth end -0.0425)
+
+static func burn(item: Node3D, left: float, stub := CIG_STUB) -> void:
+	var tip := lerpf(stub, 0.043, clampf(left, 0.0, 1.0))
+	var paper := item.get_child(0) as MeshInstance3D
+	var long := tip - 0.0005 + 0.0425
+	paper.scale.y = long / 0.085
+	paper.position.z = -0.0425 + long * 0.5
+	(item.get_node("ember") as Node3D).position.z = tip
 
 static func _cyl(parent: Node3D, r_bottom: float, r_top: float, height: float, color: Color, y: float) -> MeshInstance3D:
 	var cm := CylinderMesh.new()
@@ -714,22 +787,108 @@ static func _cyl(parent: Node3D, r_bottom: float, r_top: float, height: float, c
 	parent.add_child(mi)
 	return mi
 
-static func _geom(item: Node3D) -> Array:
-	var kind: String = item.get_meta("kind", "beer") if item != null else "beer"
-	return GEOM.get(kind, GEOM["beer"])
+# ---------------------------------------------------------------- the right hand round a glass (grip.gd)
 
-# Palm target (model space) that puts the rim of an item with geometry `g`, tilted by `tilt`, on the lower lip of a
-# head pitched by `neck` on a spine pitched by `spine`.
-func _sip(g: Array, spine: float, neck: float, tilt: float) -> Vector3:
-	var s := model.scale.y
-	var lip := NECK_POS + Basis(Vector3.RIGHT, neck) * (LIP - NECK_AT) * HEAD_S
-	lip = SPINE_AT + Basis(Vector3.RIGHT, spine) * (lip - SPINE_AT)
-	var up := Vector3(0.0, cos(tilt), sin(tilt))
-	var down_rim := Vector3(0.0, sin(tilt), -cos(tilt))
-	var rim: float = g[1]
-	var grip: float = g[0]
-	var r: float = g[2]
-	return lip - (Vector3(g[3], 0.0, g[4]) + up * (rim - grip * s) + down_rim * r) / s
+# What it is held like, "" = not in the fist (a cigarette).
+static func _kind_of(item: Variant) -> String:
+	if item == null or not is_instance_valid(item):
+		return ""
+	var n: Node3D = item
+	var made: Array = n.get_meta("made", [""])
+	var k := str(n.get_meta("kind", "long_drink" if str(made[0]) == "long_drink" else "beer"))
+	return k if Grip.THINGS.has(k) else ""
+
+# Every frame before the keys: what the hand is shaped for now. On its way to a thing it is open and turned already.
+func _wrap(dt: float) -> void:
+	var k := ""
+	var closed := true
+	if held != null and held.visible:
+		k = _kind_of(held)
+	elif _prop != null and _prop.has_meta("kind"):
+		k = _kind_of(_prop)
+		closed = _prop.visible
+	if k == "":
+		closed = false
+		match _action:
+			"pickup": k = _kind_of(_pending)
+			"grab": k = _grab_kind if Grip.THINGS.has(_grab_kind) else ""
+			"take": k = _take_kind if _at < GIVE_T + 0.25 else ""
+			"drink_cup": k = "cup" if _at < CUP_T + 0.1 else ""
+	if k != "":
+		_gkind = k
+	_gclosed = closed
+	_gw = 1.0 if closed else move_toward(_gw, 1.0 if k != "" else 0.0, dt * 5.0)
+	if _gw <= 0.0:
+		_gkind = ""
+	_dress_hand()
+
+func _dress_hand() -> void:
+	if _gkind != "":
+		_gh = _grip_height()
+		_gax = Grip.axis(_gkind, _gh, _size * model.scale.y) * _size
+	if _gkind == "" or (not _gclosed and _gw < 0.5):
+		_gfix = Vector3.ZERO if _gkind == "" else _gfix
+		if _hand.mesh != _flat:
+			_hand.mesh = _flat
+			_hand.scale = Vector3.ONE
+			_hand.position = -(_rest["r"]["W"] as Vector3)
+		return
+	var m := Grip.fist(Buf, HAND, _gkind, _gh, _size * model.scale.y, _gclosed)
+	if _hand.mesh != m:
+		_hand.mesh = m
+		_hand.scale = Vector3.ONE * _size
+		_hand.position = -Grip.AT * _size
+
+# Height of the palm above the thing's base (metres): the hand slides along it for the floor and for a hand-over.
+func _grip_height() -> float:
+	var th: Dictionary = Grip.THINGS[_gkind]
+	var h: float = th["h"]
+	match _action:
+		"pickup": return lerpf(th["low"], h, smoothstep(GRIP_T + 0.25, 1.65, _at))
+		"putdown": return lerpf(h, th["low"], smoothstep(0.1, 0.5, _at)) if _grab_at.y < 0.3 else h
+		"give": return lerpf(h, th["give"], smoothstep(0.1, GIVE_T - 0.15, _at) * (1.0 - smoothstep(GIVE_T + 0.3, 1.2, _at)))
+		"take": return lerpf(th["take"], h, smoothstep(GIVE_T + 0.2, 1.15, _at))
+	return h
+
+# Model space: from a palm target (hand straight ahead) to the axis of the thing at palm height.
+func _grip_off() -> Vector3:
+	if _gkind == "":
+		return Vector3.ZERO
+	return Vector3(_gax.x, 0.0, -_gax.y - (_rest["r"]["P"] as Vector3).distance_to(_rest["r"]["W"]))
+
+# Palm target for a thing standing upright with its base there (model space).
+func _over(base: Vector3) -> Vector3:
+	return base + Vector3(0, (_gh if _gkind != "" else 0.08) / model.scale.y, 0) - _grip_off()
+
+# Palm target that puts its mouth on the lips, wherever the head is.
+func _to_lips() -> Vector3:
+	var at := Vector3(0.0, LIP.y, 0.006 + 0.088 * (0.96 if template.get("female", false) else 1.0)) - NECK_AT
+	var lip := (joints["pelvis"] as Node3D).transform * (joints["spine"] as Node3D).transform * (joints["neck"] as Node3D).transform * at
+	var m: Vector3 = Grip.THINGS[_gkind]["mouth"]
+	return lip - Basis(Vector3.RIGHT, _tilt) * (m - Vector3(0, _gh, 0)) / model.scale.y - _grip_off()
+
+# Palm target that makes it touch the other one at _meet, `gap` short of it.
+func _to_clink(gap: float) -> Vector3:
+	var at := model.global_transform.affine_inverse() * _meet
+	var far := -INF
+	var p := Vector3.ZERO
+	for k: Array in Grip.THINGS[_gkind]["shape"]:   # its foremost point
+		var q := Basis(Vector3.RIGHT, _tilt) * Vector3(0, k[0], k[1])
+		if q.z > far:
+			far = q.z
+			p = q
+	return at - (p - Basis(Vector3.RIGHT, _tilt) * Vector3(0, _gh, 0)) / model.scale.y - Vector3(0, 0, gap) - _grip_off()
+
+# Where the arm as it is now brings that axis, and how the hand sits (space of the spine).
+func _grip_now(sh: Node3D, el: Node3D, inv: Basis) -> Transform3D:
+	var r: Dictionary = _rest["r"]
+	var arm := Basis(sh.basis.get_rotation_quaternion() * el.basis.get_rotation_quaternion())
+	var fore := (r["W"] as Vector3) - (r["E"] as Vector3)
+	var b := Grip.hold((arm * fore).normalized(), inv * Vector3(0.0, cos(_tilt), sin(_tilt)), inv.z)
+	if _gw < 1.0:
+		b = arm.slerp(b, smoothstep(0.0, 1.0, _gw))
+	var wrist_ := sh.position + sh.quaternion * ((r["E"] as Vector3) - (r["S"] as Vector3)) + arm * fore
+	return Transform3D(b, wrist_ + b * _gax)
 
 # Every action begins here (the boxing ones in _box_start); `from` = seconds already gone.
 func _start(a: String, from := 0.0) -> void:
@@ -812,16 +971,30 @@ func _keys(a: String) -> Array:
 		return _keys_co(a)
 	var rest: Vector3 = _rest["r"]["P"]
 	var lrest: Vector3 = _rest["l"]["P"]
-	var g := _geom(held if held != null else _pending)
-	var grip: float = g[0]
-	var grab := _grab_at + Vector3(-g[3], grip, -g[4])
+	var grab := _over(_grab_at)
 	var above := grab + Vector3(0, 0.12, -0.03)
+	var low := clampf((0.9 - _grab_at.y) / 0.9, 0.0, 1.0)   # reaching down to it: the lower, the deeper he bends
+	var lean := 0.14 + 1.18 * low
+	var hip := 0.925 - 0.45 * low
+	var pz := 0.04 - 0.14 * low
 	match a:
 		"pickup":
-			return [[0.0, 0.925, 0.0, 0.0, 0.0, rest], [0.55, 0.62, -0.09, 1.25, -0.7, above],
-				[GRIP_T, 0.6, -0.1, 1.35, -0.75, grab], [1.0, 0.6, -0.1, 1.35, -0.75, grab],
+			return [[0.0, 0.925, 0.0, 0.0, 0.0, rest], [0.55, hip + 0.02, pz, lean * 0.93, -lean * 0.55, above],
+				[GRIP_T, hip, pz, lean, -lean * 0.55, grab], [1.0, hip, pz, lean, -lean * 0.55, grab],
 				[1.75, 0.925, 0.0, 0.05, 0.0, HOLD]]
 		"cheers":   # a small dip, up and out to the other glass, a clink, back
+			if _meet != Vector3.INF:
+				var there := model.global_transform.affine_inverse() * _meet
+				var far := clampf(Vector2(there.x, there.z).length() - 0.50, 0.0, 0.3)   # leans over to them
+				var e := func(gap: float, tilt: float, w := 1.0) -> Dictionary:
+					return {"meet": w, "gap": gap, "tilt": tilt, "sy": 0.2, "nz": 0.04, "el": 0.35, "fl": Vector3(0, 0, 0.4 * far)}
+				return [_k(0.0, 0.925, 0.0, 0.0, 0.0, HOLD),
+					_k(0.16, 0.912, -0.01, 0.03, 0.03, HOLD + Vector3(-0.01, -0.05, -0.03), {"sy": -0.06}),
+					_k(0.48, 0.925 - 0.1 * far, 0.02 + 0.4 * far, 0.02 + 0.8 * far, -0.06, RAISE, e.call(0.10, -0.10)),
+					_k(0.62, 0.925 - 0.1 * far, 0.03 + 0.45 * far, 0.04 + 0.9 * far, -0.06, RAISE, e.call(0.0, 0.10)),
+					_k(0.72, 0.925 - 0.1 * far, 0.03 + 0.45 * far, 0.04 + 0.9 * far, -0.06, RAISE, e.call(0.0, 0.10)),
+					_k(0.95, 0.925 - 0.05 * far, 0.02 + 0.2 * far, 0.02 + 0.4 * far, -0.10, RAISE, e.call(0.07, -0.04)),
+					_k(1.45, 0.925, 0.0, 0.0, 0.0, HOLD)]
 			return [_k(0.0, 0.925, 0.0, 0.0, 0.0, HOLD),
 				_k(0.16, 0.912, -0.01, 0.03, 0.03, HOLD + Vector3(-0.01, -0.05, -0.03), {"sy": -0.06}),
 				_k(0.52, 0.93, 0.02, 0.0, -0.12, RAISE, {"sy": 0.16, "tilt": -0.1, "nz": 0.05}),
@@ -840,22 +1013,21 @@ func _keys(a: String) -> Array:
 				_k(1.1, 0.925, 0.0, 0.06, 0.02, Vector3(-0.2, 1.1, 0.36), {"l": lrest, "lw": 0.2}),
 				_k(1.4, 0.925, 0.0, 0.05, 0.0, HOLD, {"l": lrest})]
 		"drink":   # bottle to the mouth, head back, swallow, down again
-			var mid := Vector3(-0.17, 1.36, 0.32)
-			if held != null and str(held.get_meta("kind", "")) == "long_drink":   # through the straw: glass up, head down to it
-				var gs := [g[0], 0.212, 0.0, (g[3] as float) + 0.012, g[4]]
-				var st := _sip(gs, 0.04, 0.10, -0.3)
+			var mid := Vector3(-0.19, 1.34, 0.32)
+			if _gkind == "long_drink":   # through the straw: glass up, head down to it
 				return [_k(0.0, 0.925, 0.0, 0.0, 0.0, HOLD),
 					_k(0.35, 0.925, 0.0, 0.0, 0.02, mid - Vector3(0, 0.08, 0), {"tilt": -0.1, "el": 0.35}),
-					_k(0.68, 0.922, 0.0, 0.04, 0.10, st, {"tilt": -0.3, "el": 0.5}),
-					_k(1.14, 0.922, 0.0, 0.04, 0.10, st, {"tilt": -0.3, "el": 0.5}),
+					_k(0.68, 0.922, 0.0, 0.09, 0.17, mid, {"tilt": -0.42, "el": 0.95, "lip": 1.0}),
+					_k(1.14, 0.922, 0.0, 0.09, 0.17, mid, {"tilt": -0.42, "el": 0.95, "lip": 1.0}),
 					_k(1.32, 0.925, 0.0, 0.0, -0.04, mid - Vector3(0, 0.08, 0), {"tilt": -0.08, "el": 0.35}),
 					_k(1.65, 0.925, 0.0, 0.0, 0.0, HOLD)]
+			var tip := 0.0 if _gkind == "beer" else 0.45   # a cup needs less
 			return [_k(0.0, 0.925, 0.0, 0.0, 0.0, HOLD),
-				_k(0.36, 0.925, 0.0, 0.0, -0.06, mid, {"tilt": -0.45, "el": 0.5}),
-				_k(0.66, 0.925, -0.01, -0.05, -0.32, _sip(g, -0.05, -0.32, -1.5), {"tilt": -1.5, "nz": 0.05, "el": 0.75}),
-				_k(0.95, 0.925, -0.015, -0.08, -0.42, _sip(g, -0.08, -0.42, -1.75), {"tilt": -1.75, "nz": 0.05, "el": 0.8}),
-				_k(1.12, 0.925, -0.01, -0.06, -0.34, _sip(g, -0.06, -0.34, -1.6), {"tilt": -1.6, "nz": 0.05, "el": 0.75}),   # a swallow
-				_k(1.34, 0.925, 0.0, 0.0, -0.08, mid, {"tilt": -0.4, "el": 0.45}),
+				_k(0.34, 0.925, 0.0, 0.0, -0.06, mid, {"tilt": -0.55, "el": 0.45}),
+				_k(0.62, 0.925, -0.01, -0.05, -0.30, SIP_AT, {"tilt": -1.60 + tip, "nz": 0.04, "el": 0.7, "lip": 1.0}),
+				_k(0.90, 0.925, -0.015, -0.08, -0.42, SIP_AT, {"tilt": -1.90 + tip, "nz": 0.04, "el": 0.75, "lip": 1.0}),
+				_k(1.10, 0.925, -0.01, -0.06, -0.34, SIP_AT, {"tilt": -1.72 + tip, "nz": 0.04, "el": 0.7, "lip": 1.0}),   # a swallow
+				_k(1.36, 0.925, 0.0, 0.0, -0.08, mid, {"tilt": -0.45, "el": 0.4}),
 				_k(1.65, 0.925, 0.0, 0.0, 0.0, HOLD)]
 		"throw":   # lob: palm back beside the head, forward flick, follow through, recover
 			var from: Vector3 = HOLD if held != null else rest
@@ -869,17 +1041,15 @@ func _keys(a: String) -> Array:
 				_k(0.9, 0.925, 0.0, 0.0, 0.0, from, {"l": lrest})]
 		"drink_cup":   # reach to the table, lift the cup, head back, tip it, lower
 			var from: Vector3 = HOLD if held != null else rest
-			var c: Array = GEOM["cup"]
-			var on_table := Vector3(-0.17, table_top / model.scale.y + (c[0] as float), 0.43)
+			var on_table := _over(Vector3(-0.126, table_top / model.scale.y, 0.43))
 			var mid := Vector3(-0.17, 1.34, 0.33)
-			var m2 := _sip(c, -0.08, -0.46, -1.55)
 			return [_k(0.0, 0.925, 0.0, 0.0, 0.0, from),
 				_k(CUP_T, 0.9, 0.04, 0.26, 0.14, on_table),
 				_k(0.65, 0.9, 0.04, 0.26, 0.14, on_table),
 				_k(0.95, 0.925, 0.0, 0.02, -0.03, mid, {"tilt": -0.2, "el": 0.5}),
-				_k(1.2, 0.925, 0.0, -0.05, -0.32, _sip(c, -0.05, -0.32, -1.1), {"tilt": -1.1, "el": 0.75}),
-				_k(1.55, 0.925, -0.01, -0.08, -0.46, m2, {"tilt": -1.55, "nz": 0.04, "el": 0.85}),
-				_k(1.68, 0.925, -0.01, -0.08, -0.46, m2, {"tilt": -1.55, "nz": 0.04, "el": 0.85}),
+				_k(1.2, 0.925, 0.0, -0.05, -0.32, SIP_AT, {"tilt": -1.1, "el": 0.75, "lip": 1.0}),
+				_k(1.55, 0.925, -0.01, -0.08, -0.46, SIP_AT, {"tilt": -1.55, "nz": 0.04, "el": 0.85, "lip": 1.0}),
+				_k(1.68, 0.925, -0.01, -0.08, -0.46, SIP_AT, {"tilt": -1.55, "nz": 0.04, "el": 0.85, "lip": 1.0}),
 				_k(CUP_END_T, 0.925, 0.0, 0.03, 0.0, mid, {"el": 0.4}),
 				_k(2.25, 0.925, 0.0, 0.0, 0.0, from)]
 		"light_up":   # fetch a cigarette (appears at LIGHT_T), lighter cupped in the right hand, light, lower
@@ -923,19 +1093,11 @@ func _keys(a: String) -> Array:
 					"ny": 0.1, "fl": Vector3(0, 0, -0.12), "fr": Vector3(0, 0, -0.2)}),
 				_k(0.95, 0.925, 0.0, 0.0, 0.0, rest, {"l": lrest, "lw": 0.0})]
 		_:   # putdown
-			if _put_at != Vector3.INF:   # onto a surface: reach to its height, less bending the higher it is
-				var low := clampf((0.9 - _grab_at.y) / 0.9, 0.0, 1.0)
-				var lean := 0.14 + 0.7 * low
-				var hip := 0.925 - 0.32 * low
-				var pz := 0.04 - 0.1 * low
-				return [_k(0.0, 0.925, 0.0, 0.05, 0.0, HOLD),
-					_k(0.5, hip, pz, lean, -lean * 0.6, above),
-					_k(RELEASE_T, hip, pz, lean, -lean * 0.6, grab),
-					_k(1.05, hip, pz, lean * 0.8, -lean * 0.5, above),
-					_k(1.55, 0.925, 0.0, 0.0, 0.0, rest)]
-			return [[0.0, 0.925, 0.0, 0.05, 0.0, HOLD], [0.65, 0.6, -0.1, 1.35, -0.75, grab],
-				[RELEASE_T, 0.6, -0.1, 1.35, -0.75, grab], [1.05, 0.62, -0.09, 1.25, -0.7, above],
-				[1.75, 0.925, 0.0, 0.0, 0.0, rest]]
+			return [_k(0.0, 0.925, 0.0, 0.05, 0.0, HOLD),
+				_k(0.5, hip + 0.02 * low, pz, lean, -lean * 0.55, above),
+				_k(RELEASE_T, hip, pz, lean, -lean * 0.55, grab),
+				_k(1.05, hip + 0.02 * low, pz, lean * 0.85, -lean * 0.5, above + Vector3(-0.03, 0.02, -0.03)),
+				_k(1.55 + 0.2 * low, 0.925, 0.0, 0.0, 0.0, rest)]
 
 # Fritsch-Carlson tangent: hands flow through a key on the way, stop at extremes and holds, and never overshoot.
 static func _tan(d0: float, d1: float) -> float:
@@ -1349,8 +1511,14 @@ func _process(dt: float) -> void:
 	var pp := 0.0      # pelvis pitch
 	var shr := 0.0     # shoulders raised
 	var act_end := INF
+	var lips := 0.0    # the glass at the mouth, at the other glass
+	var clink := 0.0
+	var gap := 0.0
+	_wrap(dt)
 	if act:   # keyed action overrides the upper body; feet settle flat where they stand
 		_at += dt
+		if at_mouth:
+			_stay_at_mouth(dt)
 		var keys := _keys(_action)
 		act_end = (keys[-1] as Array)[0]
 		var k := _sample(keys, _at)
@@ -1368,6 +1536,9 @@ func _process(dt: float) -> void:
 		for n: String in ["sy", "sz", "ny", "nz", "px", "pr", "py"]:
 			o[n] += ex[n]
 		_tilt = ex["tilt"]
+		lips = ex["lip"]
+		clink = ex["meet"]
+		gap = ex["gap"]
 		pp = ex["pp"]
 		shr = ex["shr"]
 		if not stroll:
@@ -1518,6 +1689,11 @@ func _process(dt: float) -> void:
 	if act and spine_x > 0.3 and not _action in KEYS11 and not _action in KEYS12 and not _action in KEYS28 and not _action in KEYS_CO:   # free hand braces on its knee while bending down
 		var knee: Vector3 = model.global_transform.affine_inverse() * (j["knee_l"] as Node3D).global_position
 		_layer(tgt, wt, 0, knee + Vector3(0.0, 0.07, 0.04), clampf((spine_x - 0.3) / 0.8, 0.0, 1.0))
+	var grips := _gw > 0.0 and _gkind != ""
+	if grips and lips > 0.0:
+		tgt[1] = (tgt[1] as Vector3).lerp(_to_lips(), lips)
+	if grips and clink > 0.0 and _meet != Vector3.INF:
+		tgt[1] = (tgt[1] as Vector3).lerp(_to_clink(gap), clink)
 	for i in 2:
 		var s := 1.0 - 2.0 * i
 		var r: Dictionary = _rest[SIDES[i]]
@@ -1537,16 +1713,32 @@ func _process(dt: float) -> void:
 				var hang := sh.position + sh.quaternion * (E - S + el.quaternion * ((r["P"] as Vector3) - E))
 				var arc := 0.8 * wi * (1.0 - wi) * hang.distance_to(goal)   # swings round in front, not through the shoulder
 				goal = hang.lerp(goal, wi) + Vector3(0.0, 0.0, arc)
-			_ik(sh, el, r["S"], r["E"], r["P"], goal, -1.0, s * wi * (_sw[i] as float))
-			if (_pole_w[i] as float) > 0.0:   # the elbow belongs on that side
-				var ax := (goal - sh.position).normalized()
-				var is_ := (sh.quaternion * ((r["E"] as Vector3) - (r["S"] as Vector3))).slide(ax)
-				var want := (inv.basis * (_pole[i] as Vector3)).slide(ax)
-				if is_.length() > 0.005 and want.length() > 0.05:
-					sh.quaternion = Quaternion(ax, is_.signed_angle_to(want, ax) * (_pole_w[i] as float)) * sh.quaternion
+			var fist := i == 1 and grips
+			var want := goal + inv.basis * _grip_off() if fist else goal
+			if fist:
+				goal += _gfix
+			for _turn in (2 if fist else 1):   # the wrist turns with the glass: the arm makes up for it
+				_ik(sh, el, r["S"], r["E"], r["P"], goal, -1.0, s * wi * (_sw[i] as float))
+				if (_pole_w[i] as float) > 0.0:   # the elbow belongs on that side
+					var ax := (goal - sh.position).normalized()
+					var is_ := (sh.quaternion * ((r["E"] as Vector3) - (r["S"] as Vector3))).slide(ax)
+					var side := (inv.basis * (_pole[i] as Vector3)).slide(ax)
+					if is_.length() > 0.005 and side.length() > 0.05:
+						sh.quaternion = Quaternion(ax, is_.signed_angle_to(side, ax) * (_pole_w[i] as float)) * sh.quaternion
+				if fist:
+					var off := (want - _grip_now(sh, el, inv.basis).origin) * _gw
+					goal += off
+					_gfix = (_gfix + off).limit_length(0.4)
 		if fade > 0.0:
 			_fade(sh, _snap[4 + 2 * i], fade)
 			_fade(el, _snap[5 + 2 * i], fade)
+
+	var wrist_: Node3D = j["hand_r"]
+	if grips:
+		wrist_.basis = Basis((j["shoulder_r"] as Node3D).quaternion * (j["elbow_r"] as Node3D).quaternion).transposed() \
+			* _grip_now(j["shoulder_r"], j["elbow_r"], inv.basis).basis
+	elif wrist_.basis != Basis.IDENTITY:
+		wrist_.basis = Basis.IDENTITY
 
 	if _far_arm > 0.0 or (_led != null and arm_over > 0.5):
 		_arm_1p()
@@ -1573,6 +1765,7 @@ func _process(dt: float) -> void:
 				_place(_prop)
 		elif _action == "putdown" and held != null and _at >= RELEASE_T:
 			_carry()
+			held.global_basis = Basis(Vector3.UP, rotation.y)
 			held.global_position = _put_at if _put_at != Vector3.INF else Vector3(held.global_position.x, global_position.y, held.global_position.z)
 			_leave(held)
 			held = null
@@ -1600,9 +1793,16 @@ func _process(dt: float) -> void:
 					_end_fx()
 			if _at >= 1.4 and held_l != null and is_instance_valid(held_l):
 				(held_l.get_node("ember") as Node3D).visible = true
-		elif _action == "smoke_puff" and not _fx.has("puff") and _at >= 1.5:
-			_fx["puff"] = true
-			_puff()
+		elif _action == "smoke_puff":
+			if held_l != null and is_instance_valid(held_l) and not held_l.has_meta("told"):   # a player's length comes from them
+				if not _fx.has("was"):
+					_fx["was"] = float(held_l.get_meta("sips", 6.0))
+				var now := maxf(float(_fx["was"]) - clampf((_at - 0.5) / 0.7, 0.0, 1.0), 0.0)
+				held_l.set_meta("sips", now)
+				burn(held_l, now / 6.0)
+			if not _fx.has("puff") and _at >= 1.5:
+				_fx["puff"] = true
+				_puff()
 	if act:
 		_events11()
 		_events12()
@@ -1636,19 +1836,28 @@ static func _fade(n: Node3D, from: Quaternion, w: float) -> void:
 	n.quaternion = n.quaternion.slerp(from, w)
 
 func _carry() -> void:
+	if _kind_of(held) == "":   # a cigarette, between the fingers
+		var r: Dictionary = _rest["r"]
+		var yaw_b := Basis(Vector3.UP, rotation.y)
+		held.global_position = (joints["elbow_r"] as Node3D).global_transform * (r["P"] - r["E"] + CIG_OFF * Vector3(-1, 1, 1)) + yaw_b * Vector3(0.0, 0.0, 0.02)
+		held.global_basis = yaw_b * Basis(Vector3.RIGHT, -0.2)
+		return
 	_place(held)
 	var straw := held.get_node_or_null("straw") as Node3D
 	if straw != null:
 		straw.visible = _tilt > -0.5   # out of the way while the glass is tipped
 
-# The object hangs from the right palm (its grip height below it along its own axis), tilted while drinking.
+# The thing goes where the fist is (the fist has been turned to the way it should stand, see _grip_now).
 func _place(item: Node3D) -> void:
-	var g := _geom(item)
-	var yaw_b := Basis(Vector3.UP, rotation.y)
-	var bs := yaw_b * Basis(Vector3.RIGHT, _tilt)
-	var grip: float = g[0]
-	item.global_basis = bs
-	item.global_position = _palm() + yaw_b * Vector3(g[3], 0.0, g[4]) - bs.y * (grip * model.scale.y)
+	if _gkind != _kind_of(item):
+		_gkind = _kind_of(item)
+		_gclosed = true
+		_dress_hand()
+	var x := (joints["hand_r"] as Node3D).global_transform
+	var up := x.basis.z.normalized()
+	var bs := Basis(Vector3.UP, rotation.y) * Basis(Vector3.RIGHT, _tilt)
+	item.global_basis = Basis(Quaternion(bs.y, up)) * bs
+	item.global_position = x * _gax - up * _gh
 
 func _make_lighter() -> void:
 	_lighter = Node3D.new()
@@ -1679,36 +1888,12 @@ func _make_lighter() -> void:
 	_lighter.position = rr["P"] - rr["E"]
 	(joints["elbow_r"] as Node3D).add_child(_lighter)
 
-# Grey smoke: a few billboard quads that rise, grow and fade, then free themselves.
-func _puff() -> void:
-	var par := get_parent()
-	var mouth: Vector3 = (joints["neck"] as Node3D).global_transform * (Vector3(0.0, 1.645, 0.1) - NECK_AT)
-	var fwd := model.global_basis.z.normalized()
-	for n in 4:
-		var q := MeshInstance3D.new()
-		var qm := QuadMesh.new()
-		qm.size = Vector2(0.07, 0.07)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		m.billboard_keep_scale = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_color = Color(0.78, 0.78, 0.8, 0.5)
-		qm.material = m
-		q.mesh = qm
-		q.visible = false
-		par.add_child(q)
-		q.global_position = mouth + fwd * 0.05
-		q.scale = Vector3.ONE * 0.4
-		var d := n * 0.14
-		var end := mouth + fwd * (0.18 + 0.07 * n) + Vector3(randf_range(-0.08, 0.08), 0.4 + 0.1 * n, randf_range(-0.08, 0.08))
-		var tw := q.create_tween().set_parallel(true)
-		tw.tween_callback(q.show).set_delay(d)
-		tw.tween_property(q, "global_position", end, 1.8).set_delay(d)
-		tw.tween_property(q, "scale", Vector3.ONE * 2.2, 1.8).set_delay(d)
-		tw.tween_property(m, "albedo_color:a", 0.0, 1.8).set_delay(d).set_ease(Tween.EASE_IN)
-		tw.chain().tween_callback(q.queue_free)
+func _puff() -> void:   # smoke.gd
+	var mouth: Vector3 = (joints["neck"] as Node3D).global_transform * (Vector3(0.0, 1.634, 0.1) - NECK_AT)
+	var fwd := (joints["neck"] as Node3D).global_basis.z.normalized()
+	fwd.y = minf(fwd.y, 0.12)
+	fwd = fwd.normalized()
+	Smoke.puff(get_parent(), mouth + fwd * 0.03, fwd)
 
 # Two-bone IK. `mid` bends (from its rest angle) about its local x (bend_sign +1 knee, -1 elbow); then `root` (rest =
 # identity) turns by the shortest arc so the end point reaches `target` (space of root's parent).
@@ -2028,8 +2213,19 @@ func set_cuffed(on: bool) -> void:   # hands behind the back, also while walking
 	_cuffed = on
 	_crossfade(0.3)
 
+static var _ghost_sh: Shader
+
+static func ghost_shader() -> Shader:
+	if _ghost_sh == null:
+		_ghost_sh = Shader.new()
+		_ghost_sh.code = SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define GHOST")
+	return _ghost_sh
+
 func set_ghost(amount: float) -> void:   # 0 solid .. 1 invisible, ordered dither
 	_ghost = clampf(amount, 0.0, 1.0)
+	var sh := ghost_shader() if _ghost > 0.0 else SHADER
+	if mat.shader != sh:
+		mat.shader = sh
 	mat.set_shader_parameter("ghost", _ghost)
 	_ghost_items()
 
@@ -2144,10 +2340,10 @@ func _keys11(a: String) -> Array:
 				mid = _bk(0.08, 0.82, 0.55, 0.15, gr + Vector3(0, -0.28, 0), gl + Vector3(0, -0.28, 0), {"sy": s * 0.2, "pz": -0.06})
 			return [_bk(0.0, 0.87, 0.14, 0.03, gr, gl), mid, _bk(0.35, 0.87, 0.14, 0.03, gr, gl)]
 		"knockdown", "get_up":
-			var flat := {"pp": -1.55, "pz": -0.2, "fl": Vector3(0.13, 0.015, 0.66), "fr": Vector3(-0.15, 0.015, 0.60),
+			var flat := {"pp": -1.55, "pz": -0.2, "fl": Vector3(0.13, 0.028, 0.66), "fr": Vector3(-0.15, 0.028, 0.60),
 				"fp": -1.35, "ny": 0.4, "nz": 0.1, "el": 0.3, "ll": 0.3}
-			var lr := Vector3(-0.62, 0.09, -0.46)
-			var ll := Vector3(0.64, 0.09, -0.58)
+			var lr := Vector3(-0.70, 0.08, -0.93)   # arms flung out nearly straight, else the elbows go into the floor
+			var ll := Vector3(0.77, 0.08, -0.62)
 			if a == "knockdown":
 				return [_bk(0.0, 0.87, 0.14, 0.03, gr, gl),
 					_bk(0.16, 0.86, -0.32, -0.4, Vector3(-0.45, 1.42, 0.12), Vector3(0.45, 1.46, 0.1), {"pp": -0.18, "pz": -0.08}),
@@ -2155,9 +2351,9 @@ func _keys11(a: String) -> Array:
 						{"pp": -0.8, "pz": -0.2, "fl": Vector3(0.08, 0.04, 0.3), "fr": Vector3(-0.1, 0, 0.1), "fp": -0.4}),
 					_bk(0.66, 0.13, 0.0, -0.1, lr, ll, flat),
 					_bk(0.76, 0.18, 0.04, 0.2, lr + Vector3(0, 0.08, 0), ll + Vector3(0, 0.08, 0), flat),   # a bounce
-					_bk(0.9, 0.125, 0.0, 0.04, lr, ll, flat),
-					_bk(1.0, 0.125, 0.0, 0.04, lr, ll, flat)]
-			return [_bk(0.0, 0.125, 0.0, 0.04, lr, ll, flat),
+					_bk(0.9, 0.125, 0.0, 0.10, lr, ll, flat),
+					_bk(1.0, 0.125, 0.0, 0.10, lr, ll, flat)]
+			return [_bk(0.0, 0.125, 0.0, 0.10, lr, ll, flat),
 				_bk(0.35, 0.2, 0.42, 0.2, Vector3(-0.36, 0.06, -0.42), Vector3(0.36, 0.06, -0.42),
 					{"pp": -0.75, "pz": -0.2, "fl": Vector3(0.09, 0, 0.46), "fr": Vector3(-0.12, 0, 0.22), "fp": -0.2}),
 				_bk(0.7, 0.5, 0.75, -0.35, Vector3(-0.28, 0.45, 0.18), Vector3(0.22, 0.66, 0.32), {"pz": -0.1}),
@@ -2326,17 +2522,15 @@ func _keys12(a: String) -> Array:
 			keys.append(_k(1.6, 0.925, 0.0, 0.0, 0.0, rest, {"l": lrest}))
 			return keys
 		"shot":
-			var g: Array = GEOM["shot"]
 			var low := Vector3(-0.17, 1.12, 0.28)
 			var out := Vector3(-0.09, 1.42, 0.52)
-			var up := _sip(g, -0.14, -0.55, -1.9)
 			var keys := [_k(0.0, 0.925, 0.0, 0.0, 0.0, low),
 				_k(0.3, 0.915, 0.0, 0.03, 0.03, low + Vector3(0, -0.04, -0.02)),
 				_k(0.65, 0.93, 0.02, 0.02, -0.05, out, {"sy": 0.15, "el": 0.35}),
 				_k(0.77, 0.93, 0.03, 0.04, -0.05, out + Vector3(0.02, 0.0, 0.05), {"sy": 0.2, "tilt": 0.12, "el": 0.35}),
 				_k(1.05, 0.925, 0.0, 0.0, 0.0, Vector3(-0.14, 1.42, 0.30), {"tilt": -0.2, "el": 0.5}),
-				_k(1.3, 0.92, -0.02, -0.14, -0.55, up, {"tilt": -1.9, "el": 0.8}),
-				_k(1.55, 0.92, -0.02, -0.14, -0.55, up, {"tilt": -1.9, "el": 0.8}),
+				_k(1.3, 0.92, -0.02, -0.14, -0.55, SIP_AT, {"tilt": -1.9, "el": 0.8, "lip": 1.0}),
+				_k(1.55, 0.92, -0.02, -0.14, -0.55, SIP_AT, {"tilt": -1.9, "el": 0.8, "lip": 1.0}),
 				_k(1.85, 0.91, 0.0, 0.12, 0.2, low, {"shr": 0.05})]
 			for i in 4:   # shudder
 				var s := 1.0 if i % 2 == 0 else -1.0
@@ -2849,7 +3043,7 @@ func _events28() -> void:
 		_let_fall(held)
 		held = null
 	elif held != null and _action in STAY28 and _at > 1.2:   # the drink ends up on the floor beside him
-		var at := _palm()
+		var at := held.global_position
 		held.global_basis = Basis(Vector3.UP, rotation.y)
 		held.global_position = Vector3(at.x, global_position.y, at.z)
 		_leave(held)
@@ -3262,17 +3456,17 @@ func give_to(target: Node3D) -> void:
 	var to := target.global_position - global_position
 	to.y = 0.0
 	var d := to.normalized() * clampf(to.length(), 0.5, 1.5)
-	var p := global_position + d * 0.5 + Vector3(0, 1.13 * model.scale.y, 0)
-	_give_at = p - d.normalized() * 0.03
+	_give_at = global_position + d * 0.5 + Vector3(0, 1.06 * model.scale.y, 0)   # its base stands there; one hand low, the other high on it
 	_force("give")
 	if target.has_method("_reach_for") and not target.call("busy") and target.get("held") == null:
-		target.call("_reach_for", self, p + d.normalized() * 0.03)
+		target.call("_reach_for", self, _give_at)
 
 func _reach_for(giver: Node3D, p: Vector3) -> void:
 	if _down or staged:
 		return
 	face(giver.global_position)
 	_give_at = p
+	_take_kind = _kind_of(giver.get("held"))
 	_force("take")
 
 # At a keg (the nearest one in reach, stand about 0.45 m from its tap and face it): the left hand opens the tap, the right one holds a
@@ -3339,7 +3533,7 @@ func _keys_co(a: String) -> Array:
 	var lrest: Vector3 = _rest["l"]["P"]
 	match a:
 		"give", "take":
-			var p := model.global_transform.affine_inverse() * _give_at if _give_at != Vector3.INF else Vector3(-0.08, 1.15, 0.5)
+			var p := _over(model.global_transform.affine_inverse() * _give_at if _give_at != Vector3.INF else Vector3(-0.03, 1.07, 0.5))
 			var far := clampf(p.z - 0.46, 0.0, 0.4)   # further than an arm: leans over and puts a foot forward
 			var e := {"l": lrest, "sy": 0.22, "fl": Vector3(0, 0, 0.5 * far), "el": 0.35}
 			var back := 0.10 if a == "take" else 0.05
@@ -3351,11 +3545,10 @@ func _keys_co(a: String) -> Array:
 		"pour":
 			var inv := model.global_transform.affine_inverse()
 			var tap := inv * _tap_at
-			var c: Array = GEOM["long_drink"]
 			var lean := clampf((tap.z - 0.42) * 0.9, 0.05, 0.4)
 			var out := func(t: float, tilt: float, l: Vector3, nod: float) -> Array:   # the rim under the spout, the glass tipped toward it
 				var rim := tap + Vector3(0.0, -0.05, -0.035)
-				var r := rim - Vector3(0.0, cos(tilt), sin(tilt)) * ((c[1] as float) - (c[0] as float)) - Vector3(c[3], 0.0, c[4])
+				var r := rim - Vector3(0.0, cos(tilt), sin(tilt)) * (0.16 - (_gh if _gkind != "" else 0.07)) / model.scale.y - _grip_off()
 				return _k(t, 0.915, 0.0, lean, 0.30 + nod, r, {"l": l, "lw": 1.0, "tilt": tilt, "ny": 0.10, "nz": 0.05, "el": 0.45, "ll": 0.6})
 			var on := tap + Vector3(0.015, 0.015, -0.01)
 			var s := _pour_secs
@@ -3692,7 +3885,9 @@ func _data(a: String) -> Array:
 		"wipe": d.append(_wipe_secs)
 		"shock_head", "shock_mouth", "shock_back": d.append(_gasp_t)
 		"lie_down", "sit_up", "sit_wall", "get_on_feet", "pull_up": d.append_array([_flop, _wall, _ko, _from28, _at])
-		"give", "take": d.append(_give_at)
+		"give": d.append(_give_at)
+		"take": d.append_array([_give_at, _take_kind])
+		"cheers": d.append(_meet)
 		"pour": d.append_array([_pour_secs, _tap_at])
 		"step_up", "step_down", "step_left", "step_right": d.append(_good)
 		"step_end": d.append_array([_side_to, _give_at])
@@ -3737,7 +3932,10 @@ func net_act(action: String, data: Array) -> void:
 			_wall = d.call(2, 0.3)
 			_ko = d.call(3, false)
 			_from28 = d.call(4, "lie_down")
-		"give", "take": _give_at = d.call(1, Vector3.INF)
+		"give", "take":
+			_give_at = d.call(1, Vector3.INF)
+			_take_kind = d.call(2, "beer")
+		"cheers": _meet = d.call(1, Vector3.INF)
 		"pour":
 			_pour_secs = d.call(1, 1.5)
 			_tap_at = d.call(2, model.global_transform * Vector3(0.0, 1.17 / model.scale.y, 0.50))
@@ -3782,6 +3980,7 @@ func net_state() -> Array:
 	var cig := 0
 	if held_l != null and is_instance_valid(held_l):
 		cig = 2 if (held_l.get_node("ember") as Node3D).visible else 1
+		cig += 10 * floori(6.0 - float(held_l.get_meta("sips", 6.0)))   # ... and the drags finished, for a copy made late
 	return [_style, _what(held), cig, on, dance_level, cheer_move, tempo, snappedf(_drunk, 0.02), snappedf(_ghost, 0.02), _stay(), _flop, _wall,
 		_what(_carried), [_drag_l.snappedf(0.01), _drag_r.snappedf(0.01)] if _drag_on else [], pose.duplicate() if not staged else {}]
 
@@ -3852,13 +4051,18 @@ func _net_hands() -> void:
 		if not (_net[1] as Array).is_empty():
 			held = _made(_net[1])
 			_hang(held)
-	if (_net[2] as int) == 0:
+	var cig := (_net[2] as int) % 10
+	if cig == 0:
 		drop_cigarette()
 	elif held_l == null:
 		held_l = make_item("cigarette")
 		_hang(held_l)
-	if held_l != null and (_net[2] as int) == 2:
+	if held_l != null and cig == 2:
 		(held_l.get_node("ember") as Node3D).visible = true
+	var left := 6.0 - float((_net[2] as int) / 10)
+	if held_l != null and not held_l.has_meta("told") and left < float(held_l.get_meta("sips", 6.0)):
+		held_l.set_meta("sips", left)
+		burn(held_l, left / 6.0)
 	if _net_load != _net[12]:
 		_net_load = _net[12]
 		carry(_made(_net_load) if not _net_load.is_empty() else null)

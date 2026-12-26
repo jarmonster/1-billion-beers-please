@@ -40,6 +40,7 @@ func _ready() -> void:
 	gi.material_override = Prop.mat("glass")
 	gi.position = Vector3(0, 0.02 + H * 0.5, 0)
 	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gi.sorting_offset = -0.1   # always drawn before the liquid inside (their middles are too close to sort by)
 	add_child(gi)
 	# metal base ring, lid and tap
 	_part(_cyl(R + 0.005, R + 0.005, 0.02), Vector3(0, 0.01, 0))

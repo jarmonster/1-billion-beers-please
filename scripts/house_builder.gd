@@ -2,6 +2,7 @@
 extends Node3D
 
 const Merge = preload("res://scripts/merge.gd")
+const RoomSight = preload("res://scripts/room_sight.gd")
 const L = preload("res://scripts/house_layout.gd")
 const Pace = preload("res://scripts/pace.gd")
 const T = preload("res://scripts/psx_textures.gd")
@@ -13,6 +14,7 @@ const GARAGE = preload("res://scripts/garage.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 const Catalog = preload("res://scripts/props/catalog.gd")
 const Bake = preload("res://scripts/interior/bake.gd")
+const Garden = preload("res://scripts/garden/garden.gd")
 const FACADE = preload("res://scripts/interior/facade.gd")
 # Interior builders, one per area (each: static func build(h) using this node's helpers; skip levels where
 # not h.shows(level)). furniture.gd places the catalogue items from data/furniture.json.
@@ -105,11 +107,14 @@ func _ready() -> void:
 	if bake_tex != null:
 		if Pace.due(): await Pace.rest(self)
 		await _light_furniture()
+	if outdoors and only_level < 0:
+		if Pace.due(): await Pace.rest(self)
+		add_child(RoomSight.new(self))   # what is in rooms the camera cannot see is not drawn
 	built = true
 
 # Gives a psx material the baked light. Tinted copies (tint, decal_mat) made afterwards inherit it.
 func light_up(m: Material) -> void:
-	if m is ShaderMaterial and (m as ShaderMaterial).shader == SHADER:
+	if m is ShaderMaterial and (m as ShaderMaterial).shader in [SHADER, Garden.Plants.SHADER]:
 		m.set_shader_parameter("baked", 1.0)
 		m.set_shader_parameter("bake", bake_tex)
 		m.set_shader_parameter("paint", paint_tex)
@@ -840,10 +845,17 @@ func _build_outdoors() -> void:
 	var W := L.W
 	var D := L.D
 	var hole := _cellar_rect()
-	_box(Vector3(-45, -0.3, -45), Vector3(hole[0], -0.02, 21), "grass")
-	_box(Vector3(hole[2], -0.3, -45), Vector3(60, -0.02, 21), "grass")
-	_box(Vector3(hole[0], -0.3, -45), Vector3(hole[2], -0.02, hole[1]), "grass")
-	_box(Vector3(hole[0], -0.3, hole[3]), Vector3(hole[2], -0.02, 21), "grass")
+	var hx0 := L.X0 - 9.0   # the player's lawn ends in the middle of the hedges
+	var hx1 := L.W + 2.0
+	var hz := NB.garden_end()
+	_box(Vector3(-45, -0.3, -45), Vector3(60, -0.02, hz), "grass")
+	_box(Vector3(-45, -0.3, hz), Vector3(hx0, -0.02, 21), "grass")
+	_box(Vector3(hx1, -0.3, hz), Vector3(60, -0.02, 21), "grass")
+	_box(Vector3(hx0, -0.3, hz), Vector3(hole[0], -0.02, 21), "lawn")
+	_box(Vector3(hole[2], -0.3, hz), Vector3(hx1, -0.02, 21), "lawn")
+	_box(Vector3(hole[0], -0.3, hz), Vector3(hole[2], -0.02, hole[1]), "lawn")
+	_box(Vector3(hole[0], -0.3, hole[3]), Vector3(hole[2], -0.02, 21), "lawn")
+	Garden.begin(self)
 	_box(Vector3(-5.8, -0.3, 5.0), Vector3(0.0, -0.01, 21), "paving")     # driveway, centred on the garage door (x = -2.9)
 	_box(Vector3(-45, -0.3, 21), Vector3(60, -0.01, 24), "concrete")          # sidewalk
 	_box(Vector3(-45, -0.4, 24), Vector3(60, -0.08, 36), "asphalt")           # street
@@ -868,15 +880,3 @@ func _build_outdoors() -> void:
 	solid = false   # neighbourhood: visual only, except its property hedges (see NB.build)
 	await NB.build(self)
 	solid = true
-
-func _tree(x: float, z: float, r: float) -> void:
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.18
-	trunk.bottom_radius = 0.25
-	trunk.height = r * 1.6
-	trunk.radial_segments = 5
-	trunk.rings = 1
-	add_mesh(Merge.of(trunk), "bark", Transform3D(Basis(), Vector3(x, r * 0.8, z)))
-	add_mesh(NB.crown(), "leaves", Transform3D(Basis(Vector3.UP, x * 1.7 + z).scaled(Vector3.ONE * r), Vector3(x, r * 2.2, z)))
-	if solid:   # trunk
-		_collider(Vector3(x - 0.25, 0, z - 0.25), Vector3(x + 0.25, 3.0, z + 0.25))

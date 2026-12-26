@@ -1,6 +1,7 @@
 # Not a job: shots. A full glass comes from the bottle on a bar_l or from a "shots_tray"; a click on a guest (hero or one of
 # the crowd) with it in the hand = a shot together (party "shot"), at most once per COOLDOWN per guest. C / right click at
 # nothing drinks it alone. The guests' hotspots only exist while the glass is held.
+# Co-op: host code for every player (Net.who() = who clicked). Cooldown per player and guest.
 extends Node
 
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
@@ -12,6 +13,8 @@ const COOLDOWN := 120.0
 const HOLD := Vector3(0.2, -0.2, -0.45)
 const EXTRA_SPOTS := 4
 const EXTRA_R := 2.6
+const SELF := "res://scripts/jobs/shots_job.gd"
+const NET := ["drink_alone"]         # a friend's player asks for it (Net.ask)
 const STATION := Vector3(0.36, Bar.TOP, 0.5)   # bar-local, clear of the take-drink spots and the cigarettes
 const LINES := ["Prost!", "To the landlord!", "That was antifreeze.", "Again! No, wait.", "My eyes!", "Tastes like Monday.",
 	"Best idea all night.", "I felt that in my knees.", "Smooth. Like gravel."]
@@ -42,8 +45,9 @@ func _player() -> Node:
 func _crowd() -> Node:
 	return get_tree().get_first_node_in_group("crowd")
 
-func holding() -> bool:
-	var p := _player()
+func holding(p: Node = null) -> bool:
+	if p == null:
+		p = _player()
 	return p != null and p.held != null and is_instance_valid(p.held) and str(p.held.get_meta("item", "")) == "shot"
 
 func _process(dt: float) -> void:
@@ -56,13 +60,15 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.15
-	var on := holding()
-	_heroes(on)
-	_extras(on)
+	var with: Array = (Net.players() if Net.running else [_player()]).filter(func(p: Node) -> bool: return p != null and holding(p))
+	_heroes(not with.is_empty())
+	_extras(with)
 
 # ---------- sources ----------
 
 func _place_sources() -> void:
+	if Net.running and not Net.going:   # the friends would not get the bar station yet
+		return
 	for n: Node in get_tree().get_nodes_in_group("furniture"):
 		if not is_instance_valid(n) or n.has_meta("shots"):
 			continue
@@ -75,10 +81,15 @@ func _place_sources() -> void:
 
 # A bottle and a few full glasses on the counter.
 func _station(bar: Node3D) -> void:
-	var s := Node3D.new()
-	s.name = "ShotStation"
+	var s := net_make({})
 	s.position = STATION
 	bar.add_child(s)
+	Net.mirror.add(s, SELF, {})
+	Hotspot.make(s, Vector3(0.28, 0.24, 0.18), Vector3(0.01, 0.12, 0), _take, "Take a shot")
+
+static func net_make(_data: Dictionary) -> Node3D:
+	var s := Node3D.new()
+	s.name = "ShotStation"
 	var p := Bar.Prop.new(s, Color.WHITE, Vector3(0.24, 0.22, 0.14), false)
 	p.cyl(Vector3(-0.07, 0, 0), 0.034, 0.034, 0.14, "bottle", Color(0.55, 0.9, 0.5), 6, false)
 	p.cyl(Vector3(-0.07, 0.14, 0), 0.034, 0.012, 0.035, "bottle", Color(0.55, 0.9, 0.5), 6, false)
@@ -87,7 +98,7 @@ func _station(bar: Node3D) -> void:
 		var g := Catalog.make("shot_glass", Shots.CLEAR if i == 1 else Shots.BROWN)
 		g.position = Vector3(0.0 + 0.06 * i, 0, 0.035 * (i % 2))
 		s.add_child(g)
-	Hotspot.make(s, Vector3(0.28, 0.24, 0.18), Vector3(0.01, 0.12, 0), _take, "Take a shot")
+	return s
 
 # Take a full glass (or put the held one back).
 func _take() -> void:
@@ -98,9 +109,7 @@ func _take() -> void:
 		p.take().queue_free()
 		return
 	if p.held != null:
-		var hud := jobs.get_node_or_null("hud")
-		if hud != null:
-			hud.flash("Hands full", 1.5)
+		Net.flash(p, "Hands full", 1.5)
 		return
 	var n := Catalog.make("shot_glass", Shots.BROWN if randf() < 0.6 else Shots.CLEAR)
 	n.set_meta("item", "shot")
@@ -121,13 +130,16 @@ func _heroes(on: bool) -> void:
 			# wider than the body, so the ray meets it first
 			_hero_spots[h] = Hotspot.make(h, Vector3(0.8, 1.1, 0.8), Vector3(0, 1.25, 0), _with_hero.bind(h), "Do a shot together")
 
-func _extras(on: bool) -> void:
+func _extras(with: Array) -> void:
 	var crowd := _crowd()
-	var player := _player()
 	var near: Array[int] = []
-	if on and crowd != null and crowd.field != null:
-		near = crowd.field.near(player.global_position, EXTRA_R)
-	while _extra_spots.size() < mini(near.size(), EXTRA_SPOTS):
+	if crowd != null and crowd.field != null:
+		for p: Node3D in with:
+			for id: int in crowd.field.near(p.global_position, EXTRA_R).slice(0, EXTRA_SPOTS):
+				if not id in near:
+					near.append(id)
+	var most := EXTRA_SPOTS * maxi(with.size(), 1)
+	while _extra_spots.size() < mini(near.size(), most):
 		var a := Node3D.new()
 		add_child(a)
 		var k := _extra_spots.size()
@@ -156,18 +168,22 @@ func _with_extra(k: int) -> void:
 		return
 	_together("extra %d" % _extra_ids[k], "Guest", crowd.field.extra_pos(_extra_ids[k]) + Vector3(0, 1.4, 0))
 
-# False (and the glass stays full) if that guest had one not long ago.
+# False (and the glass stays full) if that guest had one with this player not long ago.
 func _together(key: String, who: String, at: Vector3) -> bool:
-	var hud := jobs.get_node_or_null("hud")
+	var p := _player()
+	key = "%d %s" % [Net.id_of(p), key]
 	if _last.has(key) and _clock - float(_last[key]) < COOLDOWN:
-		if hud != null:
-			hud.flash("%s: %s" % [who, NOT_AGAIN.pick_random()], 2.0)
+		Net.flash(p, "%s: %s" % [who, NOT_AGAIN.pick_random()], 2.0)
 		return false
 	_last[key] = _clock
 	_drink("shot", at)
-	if hud != null:
-		hud.flash("%s: %s" % [who, LINES.pick_random()], 2.0)
+	Net.flash(p, "%s: %s" % [who, LINES.pick_random()], 2.0)
 	return true
+
+# A friend's drink key with a full glass at nothing.
+func drink_alone() -> void:
+	if holding() and not jobs.busy:
+		_drink("door_shot", _player().global_position + Vector3(0, 1.4, 0))
 
 # Empty the glass: the player's toast, the clink, the meters.
 func _drink(what: String, at: Vector3) -> void:
@@ -186,7 +202,7 @@ func _drink(what: String, at: Vector3) -> void:
 # Before the player sees it, so the drink key does not also puff.
 func _input(e: InputEvent) -> void:
 	var p := _player()
-	if p == null or p.frozen or jobs.busy or not holding() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if p == null or p.frozen or jobs.busy or not holding() or Settings.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	var key: bool = Settings.hit(e, "sip")
 	var click: bool = e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT

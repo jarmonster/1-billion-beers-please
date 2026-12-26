@@ -1,6 +1,8 @@
 # The party guests. Bakes a navmesh from the house (group "nav_src": house body + furniture; doors stay out, so
 # doorways bake open), spawns COUNT guests (Character + Brain child), and answers spatial queries for their tasks.
 # Lives in scenes/main.tscn after House and Player. Run with `-- --crowd-log` to print every task switch.
+# Co-op: the host runs it all; a client (_show) has only the extras, drawn from the host's packets (net_extras), and
+# `guests` = the mirror's copies (no Brain). No navmesh, no heroes, no flatmates, no DJs there.
 extends Node3D
 
 const L = preload("res://scripts/house_layout.gd")
@@ -22,6 +24,8 @@ const CELL := 0.1
 const CELL_H := 0.05
 const SPOT_TYPES := {"bar_l": "drink", "hall_fridge": "drink"}   # plus every table_* -> "table"
 const DENSITY_T := 1.0   # s between room head counts
+const NET_T := 0.1       # co-op: s between two packets of the extras
+const HEAD_BYTES := 5    # ... party music off (bits), bathrooms locked (bits), staying, heads that are not extras, extras
 const KITCHEN := "0:Kitchen"
 const WINDOW_T := Vector2(60.0, 90.0)   # s between two windows being opened, the whole house together
 const SMOKERS_IN := 2                   # heroes smoking indoors (on the way or lit) at most
@@ -67,7 +71,11 @@ var guests: Array[CharacterBody3D] = []   # the heroes
 var field = null                          # field.gd (extras simulation), after the bake
 var flatmates: Node = null                # flatmates.gd, after the bake
 var _solid: Array = []                    # heroes + table players: the Characters the extras flow around
-var _player: Node3D
+var _net_t := 0.0
+var _empty_t := 0.0
+var _net_heads := [0, 0]  # client: [staying, heads that are not extras], as the host says
+var _net_locked := 0
+var _bath_list: Array = []   # every bathroom, in the same order on every computer
 var _us := 0
 var _ticks := 0
 var ready_nav := false
@@ -99,6 +107,10 @@ func _ready() -> void:
 		built = true
 		return   # no guests: skip the navmesh bake too
 	rng.randomize()
+	if Net.client():
+		region.free()
+		_show.call_deferred()
+		return
 	Brain.log_tasks = OS.get_cmdline_user_args().has("--crowd-log")
 	var map := get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, CELL)
@@ -145,10 +157,7 @@ func _on_baked() -> void:
 	_build_baths()
 	await _spawn()
 	if EXTRAS > 0:
-		var ex: Node3D = load("res://scripts/crowd/extras.gd").new()
-		ex.name = "Extras"
-		add_child(ex)
-		await ex.setup(EXTRAS, rng)
+		var ex: Node3D = await _make_extras()
 		if Pace.due(): await Pace.rest(self)
 		var fl := Field.new()
 		await fl.build(self, EXTRAS, ex, 0 if Settings.practice else START)
@@ -170,11 +179,107 @@ func _on_baked() -> void:
 	built = true
 	nav_ready.emit()
 
+func _make_extras() -> Node3D:
+	var ex: Node3D = load("res://scripts/crowd/extras.gd").new()
+	ex.name = "Extras"
+	add_child(ex)
+	var looks := rng
+	if Net.running:   # the same guests on every computer
+		looks = RandomNumberGenerator.new()
+		looks.seed = Net.night_seed
+	await ex.setup(EXTRAS, looks, Net.running)
+	return ex
+
+# ---------- co-op ----------
+
+# A client's whole crowd.
+func _show() -> void:
+	var ex: Node3D = await _make_extras()
+	ex.set_count(0)   # until the host says where they are
+	var fl := Field.new()
+	fl.extras = ex
+	field = fl
+	ready_nav = true
+	built = true
+	nav_ready.emit()
+
+func _bath_keys() -> Array:
+	if not _bath_list.is_empty():
+		return _bath_list
+	for l in L.LEVELS.size():
+		for rn: String in L.LEVELS[l].rooms:
+			if Rooms.is_bathroom(Rooms.key(l, rn)):
+				_bath_list.append(Rooms.key(l, rn))
+	return _bath_list
+
+# Host -> clients (net/mirror.gd).
+func _net_pack() -> PackedByteArray:
+	var n: int = field.pos.size()
+	var b := PackedByteArray()
+	b.resize(HEAD_BYTES + n * 8)
+	var off := 0
+	for i in Rooms.PARTY.size():
+		off |= int(not party_on(Rooms.PARTY[i])) << i
+	var locked := 0
+	var keys := _bath_keys()
+	for i in mini(keys.size(), 8):
+		locked |= int(bathroom_locked(keys[i])) << i
+	b[0] = off
+	b[1] = locked
+	b[2] = mini(staying(), 255)
+	b[3] = mini(head_count() - field.present(), 255)
+	b[4] = n
+	var code: PackedByteArray = field.extras.code
+	for i in n:
+		var at := HEAD_BYTES + i * 8
+		var p: Vector3 = field.pos[i]
+		for k in 3:
+			b.encode_s16(at + k * 2, clampi(roundi(p[k] * 100.0), -32000, 32000))
+		b[at + 6] = int(fposmod(field.yaw[i], TAU) / TAU * 256.0) % 256
+		b[at + 7] = code[i]
+	return b
+
+# Client: the host's packet.
+func net_extras(b: PackedByteArray) -> void:
+	if field == null or not Net.client() or b.size() < HEAD_BYTES or b.size() != HEAD_BYTES + b[4] * 8:
+		return
+	for i in Rooms.PARTY.size():
+		var on := b[0] & (1 << i) == 0
+		if on != party_on(Rooms.PARTY[i]):
+			set_party(Rooms.PARTY[i], on)
+	_net_locked = b[1]
+	_net_heads = [b[2], b[3]]
+	field.net_apply(b, HEAD_BYTES, b[4])
+
+# Bottles and cups put down by guests and players are no catalogue items, so the mirror's scan misses them.
+func _share_empties() -> void:
+	for n: Node in get_tree().get_nodes_in_group("empties"):
+		if not n is Node3D or n.is_in_group("catalog") or n.is_queued_for_deletion():
+			continue
+		var at: Transform3D = (n as Node3D).global_transform
+		if not n.has_meta("shared_at"):
+			Net.mirror.add(n, "res://scripts/crowd/crowd.gd", {"kind": str(n.get_meta("kind", "beer"))})
+		elif n.get_meta("shared_at") != at:
+			Net.mirror.update(n, {})
+		n.set_meta("shared_at", at)
+
+static func net_make(data: Dictionary) -> Node3D:
+	return Character.make_item(str(data.get("kind", "beer")))
+
+static func net_update(_n: Node3D, _data: Dictionary) -> void:
+	pass   # only ever moves
+
+# ---------- every tick ----------
+
 func _physics_process(dt: float) -> void:
 	if field == null:
 		return
-	if _player == null or not is_instance_valid(_player):
-		_player = Net.who()
+	var players: Array = Net.players()
+	var friends: Array = players.slice(1)   # the local one is first
+	if Net.client():
+		guests.assign(get_tree().get_nodes_in_group("guests").filter(func(g: Node) -> bool: return g is CharacterBody3D))
+		field.net_step(dt, Net.local(), guests, friends)
+		return
 	_kitchen_tick()
 	_couple_tick()
 	_way_tick(dt)
@@ -188,7 +293,16 @@ func _physics_process(dt: float) -> void:
 		_recount()
 		_hook_talk()
 	var t0 := Time.get_ticks_usec()
-	field.step(dt, _player, _solid)
+	field.step(dt, Net.local(), _solid, friends)
+	if Net.going:
+		_net_t -= dt
+		if _net_t <= 0.0:
+			_net_t = NET_T
+			Net.mirror.crowd(_net_pack())
+		_empty_t -= dt
+		if _empty_t <= 0.0:
+			_empty_t = 0.5
+			_share_empties()
 	if Brain.log_tasks:   # step cost, averaged over 300 ticks
 		_us += Time.get_ticks_usec() - t0
 		_ticks += 1
@@ -371,7 +485,7 @@ func street_exit() -> Vector3:
 
 # n guests (extras only) walk home.
 func leave(n: int) -> void:
-	if field != null:
+	if field != null and not Net.client():
 		var k: int = field.leave(n)
 		if Brain.log_tasks:
 			print("crowd: leave ", k, " heads ", head_count())
@@ -379,7 +493,7 @@ func leave(n: int) -> void:
 # A group goes home: up to n extras standing together (field.leave_group), and every second time one detailed guest
 # with them, the one nearest the player, who says why. -> how many really set off.
 func leave_group(n: int) -> int:
-	if field == null or n <= 0:
+	if field == null or n <= 0 or Net.client():
 		return 0
 	var k: int = field.leave_group(n)
 	_hero_turn = not _hero_turn
@@ -405,30 +519,38 @@ func _send_hero_home() -> bool:
 			pool.append(g)
 	if at_party <= HEROES_STAY or pool.is_empty():
 		return false
-	var p := _player.global_position if _player != null and is_instance_valid(_player) else Vector3.ZERO
-	var far := func(g: Node3D) -> float: return g.global_position.distance_to(p) + absf(g.global_position.y - p.y) * 3.0
+	var at: Array = Net.players().map(func(q: Node3D) -> Vector3: return q.global_position)
+	if at.is_empty():
+		at = [Vector3.ZERO]
+	var far := func(g: Node3D) -> float:   # to the nearest player
+		return at.map(func(p: Vector3) -> float: return g.global_position.distance_to(p) + absf(g.global_position.y - p.y) * 3.0).min()
 	pool.sort_custom(func(a: Node3D, b: Node3D) -> bool: return far.call(a) < far.call(b))
 	var hero: CharacterBody3D = pool[0]
 	hero.get_node("Brain").go_home()
 	var jobs := get_tree().get_first_node_in_group("jobs")
 	var hud: Node = jobs.get_node_or_null("hud") if jobs != null else null
-	if hud != null and hero.global_position.distance_to(p) < 8.0 and L.level_at(hero.global_position.y + 0.1) == L.level_at(p.y + 0.1):
+	var near: Array = Net.players().filter(func(q: Node3D) -> bool:
+		return hero.global_position.distance_to(q.global_position) < 8.0 and L.level_at(hero.global_position.y + 0.1) == L.level_at(q.global_position.y + 0.1))
+	if hud != null and not near.is_empty():
 		_line = (_line + rng.randi_range(1, LEAVE_LINES.size() - 1)) % LEAVE_LINES.size()   # never the same twice running
-		hud.flash(LEAVE_LINES[_line], 3.0)
+		for q: Node in near:
+			Net.flash(q, LEAVE_LINES[_line], 3.0)
 	return true
 
 # At the party and not on the way out.
 func _stays(g: Node) -> bool:
 	if is_gone(g):
 		return false
-	var b: Node = g.get_node("Brain")
-	return b.tasks.is_empty() or b.tasks[0].name != "leave"
+	var b: Node = g.get_node_or_null("Brain")   # none on a client
+	return b == null or b.tasks.is_empty() or b.tasks[0].name != "leave"
 
 # Guests who are neither gone nor on their way out (flatmates, DJs and table players not counted). Cached: asked
 # every frame.
 func staying() -> int:
 	if field == null:
 		return 0
+	if Net.client():
+		return _net_heads[0]
 	if Engine.get_physics_frames() - _stay_at >= STAY_FRAMES:
 		_stay_at = Engine.get_physics_frames()
 		_stay_n = field.staying()
@@ -439,13 +561,15 @@ func staying() -> int:
 
 # n gone extras come back in from the street.
 func arrive(n: int) -> void:
-	if field != null:
+	if field != null and not Net.client():
 		var k: int = field.arrive(n)
 		if Brain.log_tasks:
 			print("crowd: arrive ", k, " heads ", head_count())
 
 # The party is over: everybody walks out (heroes, flatmates, extras, table players, DJs).
 func leave_all() -> void:
+	if Net.client():
+		return
 	keep_clear([])
 	if field != null:
 		field.leave_all()
@@ -497,6 +621,8 @@ func is_gone(c: Node) -> bool:
 # Guests at the party right now (extras and heroes, flatmates included).
 func head_count() -> int:
 	var n: int = field.present() if field != null else 0
+	if Net.client():
+		return n + int(_net_heads[1])
 	for g: Node in guests:
 		if not is_gone(g):
 			n += 1
@@ -600,9 +726,7 @@ func toilets() -> Array:
 	return out
 
 func _player_in(key: String) -> bool:
-	if _player == null or not is_instance_valid(_player):
-		_player = Net.who()
-	return _player != null and Rooms.room_at(_player.global_position) == key
+	return Net.players().any(func(p: Node3D) -> bool: return Rooms.room_at(p.global_position) == key)
 
 # A hero has it reserved, or the player is inside.
 func bathroom_occupied(key: String) -> bool:
@@ -648,6 +772,9 @@ func release_bathroom(who: Node3D) -> void:
 # Door rule (door.gd): shut while the hero who reserved it is at the toilet. Not as soon as they are inside the
 # room rect: on the threshold the closing leaf pushed them back out, it reopened, and they never got in.
 func bathroom_locked(key: String) -> bool:
+	if Net.client():
+		var i := _bath_keys().find(key)
+		return i >= 0 and _net_locked & (1 << i) != 0
 	if not _couple.is_empty() and _couple.key == key:
 		return _couple.locked
 	if not _baths.has(key):
@@ -705,8 +832,10 @@ func _kitchen_tick() -> void:
 # Heroes with a lit cigarette indoors (not the player, not those told off and on their way out).
 func inside_smokers() -> int:
 	var n := 0
-	for g: CharacterBody3D in guests:
-		if g.held_l == null or is_gone(g):
+	if Net.client():
+		return n
+	for g: Variant in guests:   # a client's copy may be gone already
+		if not is_instance_valid(g) or g.held_l == null or is_gone(g):
 			continue
 		var b: Node = g.get_node("Brain")
 		if not b.outside_only and not b.is_flatmate and b.inside(g.global_position):
@@ -717,12 +846,13 @@ func inside_smokers() -> int:
 # room or nothing in between (the player's own cigarette is not one of them).
 func smoke_near(p: Vector3) -> float:
 	var out := 0.0
-	for g: CharacterBody3D in guests:
-		if g.held_l == null or is_gone(g):
+	for g: Variant in guests:   # a client's copy may be gone already
+		if not is_instance_valid(g) or g.held_l == null or is_gone(g):
 			continue
-		var at := g.global_position
-		var b: Node = g.get_node("Brain")
-		if b.outside_only or b.is_flatmate or not b.inside(at) or L.level_at(at.y + 0.1) != L.level_at(p.y + 0.1):
+		var at: Vector3 = g.global_position
+		var b: Node = g.get_node_or_null("Brain")   # none on a client
+		var room := Rooms.room_at(at)
+		if (b != null and (b.outside_only or b.is_flatmate)) or room == "" or Rooms.is_balcony(room) or L.level_at(at.y + 0.1) != L.level_at(p.y + 0.1):
 			continue
 		var k := clampf((3.5 - Vector2(at.x - p.x, at.z - p.z).length()) / 2.5, 0.0, 1.0)
 		if k <= out:
@@ -806,8 +936,8 @@ func _send_smoker() -> bool:
 	if pool.is_empty():
 		return false
 	var rooms: Array = SMOKE_ROOMS.duplicate()
-	if _player != null and is_instance_valid(_player):
-		var lvl := L.level_at(_player.global_position.y + 0.1)
+	for q: Node3D in Net.players():
+		var lvl := L.level_at(q.global_position.y + 0.1)
 		rooms.append_array(SMOKE_ROOMS.filter(func(k: String) -> bool: return Rooms.level_of(k) == lvl))
 	var p := point_in(rooms[rng.randi() % rooms.size()])
 	if p == Vector3.INF or not reachable(p):
@@ -874,7 +1004,7 @@ func _confronted(hero: Node) -> void:
 
 # Shown the door: walks to the street, gone for good.
 func kick_out(hero: CharacterBody3D) -> void:
-	if hero == null or is_gone(hero):
+	if Net.client() or hero == null or is_gone(hero):
 		return
 	var b: Node = hero.get_node_or_null("Brain")
 	if b == null or b.is_flatmate:
@@ -1105,7 +1235,7 @@ var _led := {}           # Character -> true: moved from here (anim_speed set)
 
 # Nobody enters the polygons (x, z) on level `l`; whoever is in there walks out. Call it again to change them, [] = over.
 func keep_clear(polys: Array, l := 0) -> void:
-	if field == null or (polys.is_empty() and not _kept):
+	if field == null or Net.client() or (polys.is_empty() and not _kept):
 		return
 	_kept = not polys.is_empty()
 	field.set_area(polys, l)
@@ -1140,7 +1270,7 @@ func clear_now(hide := false) -> void:
 	var taken := []
 	field.clear_area(taken)
 	for c: Node3D in get_tree().get_nodes_in_group("characters"):
-		if c.has_meta("police") or not field.in_area(c.global_position):
+		if c.has_meta("police") or c.is_in_group("bodies") or not field.in_area(c.global_position):
 			continue
 		var to: Vector3 = field.area_exit(c.global_position, taken) if _movable(c) else Vector3.INF
 		if to != Vector3.INF:

@@ -1,24 +1,3 @@
 [remap]
 
-importer="wav"
-type="AudioStreamWAV"
-uid="uid://bpl7w80lwoeie"
-path="res://.godot/imported/smash.wav-4d71cb2eb7f5f679a8378c0ec4540558.sample"
-
-[deps]
-
-source_file="res://sounds/gen/smash.wav"
-dest_files=["res://.godot/imported/smash.wav-4d71cb2eb7f5f679a8378c0ec4540558.sample"]
-
-[params]
-
-force/8_bit=false
-force/mono=false
-force/max_rate=false
-force/max_rate_hz=44100
-edit/trim=false
-edit/normalize=false
-edit/loop_mode=0
-edit/loop_begin=0
-edit/loop_end=-1
-compress/mode=2
+importer="keep"

@@ -378,6 +378,8 @@ func _arc(f: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in 9:
 		var p := cam.unproject_position(cup.global_transform * cup.wall(f, lerpf(0.0, PI, i / 8.0)))
+		if not warming:
+			p = Settings.on_frame(p, 50)
 		out.append((p - Vector2.ONE * 0.5).round() + Vector2.ONE * 0.5)
 	out.reverse()
 	return out

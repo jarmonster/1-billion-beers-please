@@ -62,7 +62,7 @@ func _run() -> void:
 	var feet := Node3D.new()
 	feet.position.y = -Bubble.HEAD_Y
 	vp.add_child(feet)
-	for kind: String in views:
+	for kind: String in ["cloud", "beer", "long"]:   # a sign of each (views is empty when the design paints its own drinks)
 		var bubble := Bubble.new()
 		vp.add_child(bubble)
 		bubble.setup(kind, views, feet)

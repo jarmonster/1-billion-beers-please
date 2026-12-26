@@ -86,7 +86,7 @@ func _snapped() -> Node3D:
 	var p: Vector3 = _game.table.to_global(_aim_local(0.0))
 	var best: Node3D = null
 	var bd := SNAP
-	for c: Node3D in _game.targets(_game.HUMAN_SEAT):
+	for c: Node3D in _game.targets(_game.mine):
 		var d := Vector2(c.global_position.x - p.x, c.global_position.z - p.z).length()
 		if d < bd:
 			bd = d
@@ -175,7 +175,7 @@ func _miss(p: Vector3, off: float) -> Vector3:
 	var q := p
 	for i in 40:
 		q = p + Vector3(off + 0.004 * i, 0, 0).rotated(Vector3.UP, randf() * TAU)
-		if _game.cup_at(_game.HUMAN_SEAT, q) == null:
+		if _game.cup_at(_game.mine, q) == null:
 			break
 	return q
 

@@ -26,6 +26,7 @@ var _sent := {}          # host: number -> what was sent last
 var _things := {}        # key -> node
 var _data := {}          # key -> last push
 var _next := 0
+var _asked := {}         # client: spot number -> ms of a click the host has not answered yet
 var _scan_t := 0.0
 var _move_t := 0.0
 var _root: Node3D        # client: the copies hang here
@@ -36,6 +37,7 @@ func clear() -> void:
 	_sent.clear()
 	_things.clear()
 	_data.clear()
+	_asked.clear()
 	_next = 0
 	if _root != null and is_instance_valid(_root):
 		_root.queue_free()
@@ -292,7 +294,7 @@ func _changed(id: int, data: Dictionary, xf: Transform3D) -> void:
 func _spot(id: int, xf: Transform3D, size: Vector3, hint: String) -> void:
 	var h: Area3D = _nodes.get(id)
 	if h == null or not is_instance_valid(h):
-		h = Hotspot.copy(size, hint, func() -> void: _click.rpc_id(1, id))
+		h = Hotspot.copy(size, hint, _press.bind(id))
 		_put(id, h)
 	h.global_transform = xf
 	h.set("hint", hint)
@@ -317,8 +319,26 @@ func _crowd(b: PackedByteArray) -> void:
 	if c != null and c.has_method("net_extras"):
 		c.net_extras(b)
 
+# A second click on the same spot while the first is still on the way would do it again (a beer taken and put back).
+func _press(id: int) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_asked.get(id, -20000)) < 15000:   # (longer than a line may hang; a lost answer does not lock the spot)
+		return
+	_asked[id] = now
+	_click.rpc_id(1, id)
+
+# Sent behind everything the click did (same reliable channel).
+@rpc("authority", "call_remote", "reliable")
+func _answered(id: int) -> void:
+	_asked.erase(id)
+
 @rpc("any_peer", "call_remote", "reliable")
 func _click(id: int) -> void:
+	_clicked(id)
+	if multiplayer.get_remote_sender_id() in multiplayer.get_peers():
+		_answered.rpc_id(multiplayer.get_remote_sender_id(), id)
+
+func _clicked(id: int) -> void:
 	var f := Net.player(multiplayer.get_remote_sender_id())
 	var h: Variant = _nodes.get(id)
 	if not Net.is_host() or f == null or f == Net.local() or not is_instance_valid(h) or not h is Area3D:

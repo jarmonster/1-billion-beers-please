@@ -88,7 +88,7 @@ var _talk_t := 0.0
 var _still := false
 const APPROACH_MAX := 20.0
 var _label: Label3D
-var _player: Node3D
+var talk_to: Node3D = null   # co-op: the player approach_player() is bound to
 
 static func load_presets() -> Array:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PRESETS_PATH)) if FileAccess.file_exists(PRESETS_PATH) else null
@@ -174,11 +174,12 @@ func task_name() -> String:
 
 # Walk up to the player and grab them (pull_in), then cb.call(true); cb.call(false) if that fails within 20 s.
 # Afterwards the guest stays put, facing the player, until end_talk().
-func approach_player(cb: Callable) -> void:
+func approach_player(cb: Callable, who: Node = null) -> void:
 	if talk_on or down or crowd.is_gone(me) or crowd.in_couple(me):
 		cb.call(false)
 		return
 	smoke_at = Vector3.INF
+	talk_to = (who if who != null else Net.who()) as Node3D
 	talk_on = true
 	_talk_cb = cb
 	_talk_t = 0.0
@@ -195,14 +196,14 @@ func end_talk() -> void:
 func may_grab() -> bool:
 	var jobs := get_tree().get_first_node_in_group("jobs")
 	var talk: Node = jobs.get_node_or_null("talk_job") if jobs != null else null
-	return talk == null or talk.player_ready(true)
+	return talk == null or bool(Net.as_player(talk_to if is_instance_valid(talk_to) else null, talk.player_ready.bind(true)))
 
 # Calls the approach callback, once.
 func answer_talk(ok: bool) -> void:
 	var cb := _talk_cb
 	_talk_cb = Callable()
 	if cb.is_valid():
-		cb.call(ok)
+		Net.as_player(talk_to if is_instance_valid(talk_to) else null, func() -> void: cb.call(ok))
 
 # Freeze the mind (fight, table game): no tasks, no steering, no hits or bumps.
 func hold_still(on: bool) -> void:
@@ -558,24 +559,31 @@ func _bumps(dt: float) -> void:
 	if _bump_decay <= 0.0:
 		_bump_decay = BUMP_DECAY
 		bump_count = maxi(0, bump_count - 1)
-	if _player == null or not is_instance_valid(_player):
-		_player = Net.who()
 	var now := Time.get_ticks_msec() * 0.001
-	var s := _player as CharacterBody3D
-	if s == null or me.has_meta("kid") or not s.sprinting or meters["aggressive"] < 4 or absf(s.global_position.y - me.global_position.y) > 1.0:
+	if me.has_meta("kid") or meters["aggressive"] < 4:
 		return   # only running into a hot-headed one is a shove
-	var d := me.global_position - s.global_position
-	d.y = 0.0
-	if d.length() > 0.7 or d.length() < 0.001:
+	for p: Node in Net.players():
+		var s := p as CharacterBody3D
+		var fast_one: bool = s.sprinting if "sprinting" in s else Vector2(s.velocity.x, s.velocity.z).length() > 4.5   # (a friend)
+		if not fast_one or absf(s.global_position.y - me.global_position.y) > 1.0:
+			continue
+		var d := me.global_position - s.global_position
+		d.y = 0.0
+		if d.length() > 0.7 or d.length() < 0.001:
+			continue
+		var rel := s.velocity - me.velocity
+		rel.y = 0.0
+		var sv := Vector3(s.velocity.x, 0.0, s.velocity.z)
+		if rel.dot(d.normalized()) <= 0.3 or sv.length() < 0.5 or sv.normalized().dot(d.normalized()) < 0.7:
+			continue   # the player must head straight at this guest
+		if now - _bump_at < BUMP_CD:
+			return
+		_bump_at = now
+		Net.as_player(s, _shoved)
 		return
-	var rel := s.velocity - me.velocity
-	rel.y = 0.0
-	var sv := Vector3(s.velocity.x, 0.0, s.velocity.z)
-	if rel.dot(d.normalized()) <= 0.3 or sv.length() < 0.5 or sv.normalized().dot(d.normalized()) < 0.7:
-		return   # the player must head straight at this guest
-	if now - _bump_at < BUMP_CD:
-		return
-	_bump_at = now
+
+# Run into by player Net.who().
+func _shoved() -> void:
 	bump_count += 1
 	report("shove")
 	if log_tasks:

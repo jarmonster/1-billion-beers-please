@@ -23,6 +23,7 @@ var out_cam := Camera3D.new()
 var out_vp: SubViewport
 var rng := RandomNumberGenerator.new()
 var rec := false
+var hud_layers: Array = []   # these stay on the picture (show_meters)
 var _n := 0
 var _frames: Array[Image] = []
 var _was := Vector3.INF
@@ -59,7 +60,7 @@ func run(s: Node) -> void:
 		out_vp.add_child(out_cam)
 		out_cam.cull_mask &= ~FP_ONLY
 		player.cam.cull_mask &= ~OUT_ONLY
-		body = make_body(Templates.avatar())
+		body = make_body(my_look())
 		player.acted.connect(func(kind: String) -> void:
 			if ONCE.has(kind):
 				body.net_act(ONCE[kind], []))
@@ -78,6 +79,9 @@ func run(s: Node) -> void:
 	_write()
 	get_tree().quit()
 
+func my_look() -> Dictionary:   # the player from outside
+	return Templates.avatar()
+
 func stage() -> void:
 	pass
 
@@ -88,6 +92,26 @@ func tick(_dt: float) -> void:
 	pass
 
 # ---------- helpers ----------
+
+# The party meters with their notes, and the aura's pops, on both pictures.
+func show_meters() -> void:
+	var hud := scene.get_node("Jobs/hud")
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	var party := scene.get_node("Party")
+	hud_layers = [hud._front, party.get_node("aura_pop")._layer]
+
+# A key of the player's, really down (holding on needs it). Without a captured mouse a pane's own flag stands in.
+func key(code: int, on: bool) -> void:
+	var was: bool = Settings.pane
+	Settings.pane = true
+	Settings.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var e := InputEventKey.new()
+	e.keycode = code as Key
+	e.physical_keycode = code as Key
+	e.pressed = on
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	Settings.pane = was
 
 func wait(secs: float) -> void:
 	for i in maxi(int(round(secs * FPS)), 1):
@@ -169,7 +193,7 @@ func _process(dt: float) -> void:
 		for c: Node in body_root.find_children("*", "StaticBody3D", true, false):   # friend.gd wear(): a carried crate is still solid
 			(c as StaticBody3D).collision_layer = 0
 	for c: CanvasLayer in _canvas_layers(get_tree().root):
-		c.visible = false
+		c.visible = c in hud_layers
 	if rec:
 		_n += 1
 		if _n % 2 == 0:
@@ -189,7 +213,16 @@ func _grab() -> void:
 	if not first_person:
 		_frames.append(main)
 		return
-	var out := out_vp.get_texture().get_image()
+	var out: Image
+	if hud_layers.is_empty():
+		out = out_vp.get_texture().get_image()
+	else:   # the same meters over the outside picture, then back
+		for c: CanvasLayer in hud_layers:
+			c.custom_viewport = out_vp
+		RenderingServer.force_draw(false)
+		out = out_vp.get_texture().get_image()
+		for c: CanvasLayer in hud_layers:
+			c.custom_viewport = get_tree().root
 	out.convert(Image.FORMAT_RGB8)
 	var both := Image.create(642, 240, false, Image.FORMAT_RGB8)
 	both.blit_rect(out, Rect2i(0, 0, 320, 240), Vector2i(0, 0))

@@ -25,6 +25,52 @@ var player_name := "":     # who plays, so the nights of different people can be
 var best := {}            # PRO: player name -> longest night, s
 var splash := {}          # ending -> splash variant shown last (party/ending.gd)
 var practice := false    # the tutorial: empty house, nothing happens by itself, nothing can be lost (never saved)
+var quick := false       # local co-op's quick lobby (scripts/local/quick.gd): the tutorial's empty house (practice is on, too) without Nico and
+                         # without missions; everything can be used freely (never saved)
+
+# Local co-op (scripts/local/pane.gd): a hidden copy of the game, played with a phone. It must never touch the Mac's mouse, so there
+# the mode is only remembered. Everybody uses this one, never Input.mouse_mode.
+var pane := false
+var stick := Vector2.ZERO  # walking with the phone's stick, length 0..1 (x right, y back)
+var pane_n := 0            # which player's copy, 1..; only number 1 plays the sounds everybody hears (own_sound_only())
+# what the buttons are called on the phone (data/pad/index.html)
+const PAD_NAMES := {"forward": "Swipe up", "back": "Swipe down", "left": "Swipe left", "right": "Swipe right", "run": "Stick", "jump": "Tap",
+	"phone": "Swipe up", "bag": "Swipe down", "sip": "Tap", "smoke": "Tap", "drop": "Swipe down"}
+var _mouse_mode := Input.MOUSE_MODE_VISIBLE
+var mouse_mode: Input.MouseMode:
+	get: return _mouse_mode if pane else Input.mouse_mode
+	set(v):
+		if pane:
+			_mouse_mode = v
+		else:
+			Input.mouse_mode = v
+
+# For texts that name the mouse or a fixed key: what they say here, what they say when a phone is the controller.
+var tall: Node = null      # local co-op: the picture is taller than 240 (scripts/local/tall.gd)
+
+# Where a point of Camera3D.unproject_position() is, for something drawn on CanvasLayer number `layer` (320x240). Everywhere else: p itself.
+func on_frame(p: Vector2, layer: int) -> Vector2:
+	if tall == null or tall.high == 240:
+		return p
+	var mid := Vector2(160.0, tall.high * 0.5)
+	return mid + (p - mid) * 240.0 / tall.high - Vector2(0, tall.top_of(layer))
+
+# The whole picture in the coordinates of layer `layer`'s 320x240 frame (in a tall pane it reaches over and under the frame).
+func picture(layer: int) -> Rect2:
+	if tall == null:
+		return Rect2(0, 0, 320, 240)
+	return Rect2(0, -tall.top_of(layer), 320, tall.high)
+
+# What to add to a y of layer `to`'s frame to get the same place on layer `from`. 0 at 320x240.
+func drop(from: int, to: int) -> float:
+	return picture(from).position.y - picture(to).position.y
+
+func pad(normal: String, on_phone: String) -> String:
+	return on_phone if pane else normal
+
+# All copies stand in one room, on one loudspeaker: music, crowd and other sounds of the house come from player 1's copy only.
+func own_sound_only() -> bool:
+	return pane and pane_n > 1
 
 func _ready() -> void:
 	var c := ConfigFile.new()
@@ -94,6 +140,8 @@ func hit(e: InputEvent, action: String) -> bool:
 	return e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == code(action)
 
 func key_name(action: String) -> String:
+	if pane:
+		return PAD_NAMES[action]
 	return OS.get_keycode_string(code(action) as Key)
 
 # "Press {phone}" -> "Press Tab"

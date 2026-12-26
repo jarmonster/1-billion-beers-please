@@ -58,7 +58,7 @@ func _process(dt: float) -> void:
 		party.kids = _spots.size()
 	if not _warned and not _spots.is_empty():
 		_warned = true
-		_flash("Someone underage got in. Everything gets more dangerous.")
+		Net.flash(null, "Someone underage got in. Everything gets more dangerous.", 4.0)
 
 # In the house or garden, not waiting at the shot table and not already on the way home.
 func _is_inside(g: Node) -> bool:
@@ -95,6 +95,7 @@ func _send_home(k: CharacterBody3D) -> void:
 	if not _spots.has(k):
 		return
 	_drop(k)
+	var by := Net.who()   # gone after the await
 	var who := str(k.get_meta("guest_name", "Teen"))
 	var party := get_tree().get_first_node_in_group("party")
 	if party != null:
@@ -103,12 +104,8 @@ func _send_home(k: CharacterBody3D) -> void:
 	var crowd := get_tree().get_first_node_in_group("crowd")
 	if crowd != null:
 		crowd.kick_out(k)
-	_flash(LINE, 1.6)
+	Net.flash(by, LINE, 1.6)
 	Sfx.play_any(self, "kid_reject")   # the user's recordings; at the shot table: door_shift_job.gd
 	await get_tree().create_timer(1.6, false).timeout
-	_flash(who + ": " + ANSWERS[randi() % ANSWERS.size()], 3.5)
-
-func _flash(text: String, secs := 4.0) -> void:
-	var hud: Node = jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.flash(text, secs)
+	if is_instance_valid(by):
+		Net.flash(by, who + ": " + ANSWERS[randi() % ANSWERS.size()], 3.5)

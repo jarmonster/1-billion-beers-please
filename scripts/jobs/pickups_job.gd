@@ -63,7 +63,7 @@ func _take(kind: String, bar := false) -> void:
 		return
 	var full: bool = not player.can_smoke() if kind == "cig" else player.held != null
 	if full:
-		var inv := jobs.get_node_or_null("inventory")
+		var inv := jobs.get_node_or_null("inventory")   # (for a friend it passes the word on to their computer)
 		if kind != "long" and inv != null:
 			if inv.pack(kind) and kind == "cig" and player.keys.has("kitchen"):
 				_flash("Cigarette pocketed. " + player.no_smoke_why())
@@ -79,6 +79,4 @@ func _take(kind: String, bar := false) -> void:
 	player.hold(n)
 
 func _flash(text: String) -> void:
-	var hud := jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.flash(text, 1.5)
+	Net.flash(Net.who(), text, 1.5)

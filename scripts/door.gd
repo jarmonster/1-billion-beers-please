@@ -101,6 +101,7 @@ func _ready() -> void:
 	if blocker == null:
 		return
 	add_to_group("kitchen_door")
+	Net.mirror.thing("kitchen_door", self)
 	var lw := w - 2.0 * (JAMB + CLEAR)
 	_spots.append(Hotspot.make(leaf, Vector3(lw, 2.0, 0.17), Vector3(lw * 0.5, 1.05, 0), _use_key))
 	_spots.append(Hotspot.make(self, Vector3(0.16, 0.4, 0.3), Vector3(w + 0.03, 1.1, 0), _use_key))
@@ -111,15 +112,12 @@ func _use_key() -> void:
 	if pl == null:
 		return
 	if not pl.keys.has("kitchen"):
-		var hud := get_tree().get_first_node_in_group("jobs")
-		if not unlocked and hud != null and hud.has_node("hud"):
-			hud.get_node("hud").flash("Locked. You need the key", 1.5)
+		if not unlocked:
+			Net.flash(pl, "Locked. You need the key", 1.5)
 		return
 	var who := inside_name() if unlocked else ""
 	if who != "":   # never lock anybody in
-		var jobs := get_tree().get_first_node_in_group("jobs")
-		if jobs != null and jobs.has_node("hud"):
-			jobs.get_node("hud").flash("%s is still in there" % who, 2.0)
+		Net.flash(pl, "%s is still in there" % who, 2.0)
 		return
 	set_unlocked(not unlocked)
 
@@ -142,10 +140,16 @@ func set_unlocked(on: bool) -> void:
 	if blocker == null or on == unlocked:
 		return
 	if not on and _doorway_taken():
-		var jobs := get_tree().get_first_node_in_group("jobs")
-		if jobs != null and jobs.has_node("hud"):
-			jobs.get_node("hud").flash("Somebody is in the doorway", 2.0)
+		Net.flash(Net.who(), "Somebody is in the doorway", 2.0)
 		return
+	_apply_lock(on)
+	Net.mirror.push("kitchen_door", [on])
+
+func net_apply(d: Array) -> void:
+	if bool(d[0]) != unlocked and blocker != null:
+		_apply_lock(d[0])
+
+func _apply_lock(on: bool) -> void:
 	unlocked = on
 	locked = not on
 	blocker.collision_layer = 0 if on else 1
@@ -173,6 +177,8 @@ func _doorway_taken() -> bool:
 func _hints() -> void:
 	var pl := Net.who() if is_inside_tree() else null
 	var has: bool = pl != null and pl.get("keys") != null and pl.keys.has("kitchen")
+	if Net.running:   # one hint for every screen: does any of them have it
+		has = Net.players().any(func(p: Node) -> bool: return p.keys.has("kitchen"))
 	var text := "Locked. Where is the key?" if not has else ("Lock the kitchen" if unlocked else "Unlock the kitchen")
 	if unlocked and not has:
 		text = ""

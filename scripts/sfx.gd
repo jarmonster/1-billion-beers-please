@@ -95,6 +95,23 @@ static func play_any(node: Node, group: String, db := 0.0) -> AudioStreamPlayer:
 	_last[group] = names.pick_random()
 	return play(node, _last[group], db)
 
+# Local co-op (all copies on one loudspeaker). A sound at a place in the world that every copy would make: only the copy whose
+# player is nearest plays it, the same choice in every copy. Outside a pane always true. (Autoloads by path: tools load this file.)
+static func mine(node: Node, at: Vector3) -> bool:
+	var root := node.get_tree().root
+	var cfg := root.get_node_or_null("Settings")
+	if cfg == null or not cfg.pane:
+		return true
+	var net := root.get_node("Net")
+	var best: Node3D = null
+	var far := INF
+	for p: Node3D in net.players():
+		var d := p.global_position.distance_squared_to(at)
+		if d < far or (d == far and net.id_of(p) < net.id_of(best)):
+			best = p
+			far = d
+	return not cfg.own_sound_only() if best == null else best == net.local()
+
 # One at a time.
 static func growl(node: Node) -> void:
 	if _growl != null and is_instance_valid(_growl):
@@ -325,6 +342,9 @@ static func _make_thunder(which: int) -> AudioStreamWAV:
 
 # One at a time, quiet under the music.
 static func thunder(node: Node) -> void:
+	var cfg := node.get_tree().root.get_node_or_null("Settings")
+	if cfg != null and cfg.own_sound_only():   # the house's weather: one copy plays it
+		return
 	if _rumble != null and is_instance_valid(_rumble):
 		return
 	var key := "thunder_%d" % randi_range(1, 3)

@@ -6,6 +6,9 @@ const Hotspot := preload("res://scripts/jobs/hotspot.gd")
 const Catalog := preload("res://scripts/props/catalog.gd")
 const Rooms := preload("res://scripts/rooms.gd")
 const L := preload("res://scripts/house_layout.gd")
+const Garage := preload("res://scripts/garage.gd")
+const SELF := "res://scripts/jobs/puke_job.gd"
+const NET := ["net_release"]   # a friend lets the button go (Watch below)
 const ID := "puke"
 const CLEAN_T := 2.5
 const KEY_WAIT := 60.0   # a flatmate waits this long for the player to return the key
@@ -21,6 +24,10 @@ var _k := 0.0                # cleaning progress 0..1
 var _helped := false
 var _text := ""
 var _t := 0.0
+var _by: Node                # who wipes
+var _let := false            # ... a friend who has let the button go
+var _share_t := 0.0
+var _seed := 0
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -29,7 +36,9 @@ func setup(j: Node) -> void:
 		if id == ID:
 			_clear()
 			if j.key_at == "player":   # deferred: after the "job done" note
-				_flash.call_deferred("Put the kitchen key back on the fridge", 4.0))
+				for p: Node in Net.players():
+					if p.keys.has("kitchen"):
+						Net.flash.call_deferred(p, "Put the kitchen key back on the fridge", 4.0))
 
 func _crowd() -> Node:
 	return get_tree().get_first_node_in_group("crowd")
@@ -53,8 +62,11 @@ func start(_id: String) -> void:
 	_anchor = Node3D.new()
 	jobs.get_parent().add_child(_anchor)
 	_anchor.global_position = _place()
-	_puddle = _make_puddle()
+	_seed = randi()
+	_by = null
+	_puddle = _make_puddle(_seed)
 	_anchor.add_child(_puddle)
+	Net.mirror.add(_puddle, SELF, {"seed": _seed, "by": 0})
 	_bin = _furniture("wheelie_bin")
 	if _bin == null:   # no bin in the furniture yet: a stand-in by the garage
 		_bin = Node3D.new()
@@ -135,7 +147,9 @@ func _valid(p: Vector3) -> Vector3:
 				return Vector3.INF
 	return Vector3(p.x, y + 0.03, p.z)   # above floor coverings
 
-func _make_puddle() -> MeshInstance3D:
+static func _make_puddle(seed_: int) -> MeshInstance3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
 	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var blobs := [[12, 12, 8.0], [17, 9, 4.0], [7, 16, 4.5], [8, 7, 3.0], [18, 17, 3.0], [21, 4, 1.5], [3, 9, 1.2]]
@@ -143,7 +157,7 @@ func _make_puddle() -> MeshInstance3D:
 		for x in 24:
 			for b: Array in blobs:
 				if Vector2(x - int(b[0]), y - int(b[1])).length() <= float(b[2]):
-					var r := randf()
+					var r := rng.randf()
 					var col := Color(0.62, 0.55, 0.2) if r > 0.3 else Color(0.5, 0.42, 0.14)
 					if r > 0.9:
 						col = Color(0.82, 0.62, 0.35) if r > 0.95 else Color(0.38, 0.45, 0.16)
@@ -160,7 +174,7 @@ func _make_puddle() -> MeshInstance3D:
 	q.material = m
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
-	mi.rotation.y = randf() * TAU
+	mi.rotation.y = rng.randf() * TAU
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -181,16 +195,47 @@ func _drop_spots() -> void:
 			n.queue_free()
 	_spots.clear()
 
-func _held() -> String:
-	var p := _player()
+# ---------- co-op: the puddle on a friend's computer ----------
+
+static func net_make(data: Dictionary) -> Node3D:
+	var p := _make_puddle(int(data.seed))
+	var w := Watch.new()
+	w.name = "Watch"
+	p.add_child(w)
+	return p
+
+static func net_update(n: Node3D, data: Dictionary) -> void:
+	n.get_node("Watch").by = int(data.by)
+
+# Tells the host when the one wiping lets the button go: the host cannot see their mouse.
+class Watch extends Node:
+	var by := 0
+
+	func _process(_dt: float) -> void:
+		if by == Net.me() and not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+			by = 0
+			Net.ask("puke_job", "net_release")
+
+func net_release() -> void:
+	if Net.who() == _by:
+		_let = true
+
+func _share() -> void:
+	if _puddle != null:
+		Net.mirror.update(_puddle, {"seed": _seed, "by": Net.id_of(_by) if _cleaning else 0})
+
+# ---------- the player ----------
+
+func _held(p: Node) -> String:
 	if p == null or p.held == null or not is_instance_valid(p.held):
 		return ""
 	return str(p.held.get_meta("item", ""))
 
 # A bag in the pockets (inventory.gd): the job goes on, but wiping and the bin need it in the hand.
-func _pocketed(item: String) -> bool:
+# (only the pockets on this computer: a friend's are on theirs)
+func _pocketed(item: String, p: Node) -> bool:
 	var inv: Node = jobs.get_node_or_null("inventory")
-	return inv != null and inv.pocketed(item)
+	return inv != null and Net.is_local(p) and inv.pocketed(item)
 
 func _take_out_text(what: String) -> String:
 	return "%s: take the %s out of your pockets" % [Settings.key_name("bag"), what]
@@ -202,22 +247,24 @@ func _from_pockets(what: String) -> Array:
 		return [{"label": "%s: put away what is in your hand" % Settings.key_name("bag")}]
 	return [{"label": _take_out_text(what)}]
 
-# May the player wipe with what is in the hands now? Without a cupboard in the house, empty hands do.
-func _equipped() -> bool:
-	return _held() == "trash_bag" or (_held() == "" and _group("trash_cupboard") == null)
+# May p wipe with what is in the hands now? Without a cupboard in the house, empty hands do.
+func _equipped(p: Node) -> bool:
+	return _held(p) == "trash_bag" or (_held(p) == "" and _group("trash_cupboard") == null)
 
 func _scrub() -> void:
-	if _equipped():
+	var p := Net.who()
+	if _cleaning and p != _by:
+		Net.flash(p, "%s is on it" % Net.name_of(_by), 1.5)
+		return
+	if _equipped(p):
 		_cleaning = true
-	elif _pocketed("trash_bag"):
-		_flash(_take_out_text("trash bag"), 2.5)
+		_let = false
+		_by = p
+		_share()
+	elif _pocketed("trash_bag", p):
+		Net.flash(p, _take_out_text("trash bag"), 2.5)
 	else:
-		_flash("You need a trash bag for this", 2.5)
-
-func _flash(text: String, secs: float) -> void:
-	var hud: Node = jobs.get_node_or_null("hud")
-	if hud != null:
-		hud.flash(text, secs)
+		Net.flash(p, "You need a trash bag for this", 2.5)
 
 func _wipe_up() -> void:
 	_cleaning = false
@@ -246,28 +293,29 @@ func _full_bag() -> Node3D:
 	n.set_meta("item", "trash_bag_full")
 	return n
 
-func _bagged() -> void:
-	var p := _player()
+func _bagged(p: Node) -> void:
 	_wipe_up()
 	_drop_spots()
 	_offer()
-	if _held() == "trash_bag":
+	if _held(p) == "trash_bag":
 		p.take().queue_free()
 	p.hold(_full_bag())
-	_flash("Got it. Now to the bin.", 2.5)
+	Net.flash(p, "Got it. Now to the bin.", 2.5)
 
 func _throw() -> void:
-	if _held() != "trash_bag_full" and _pocketed("trash_bag_full"):
-		_flash(_take_out_text("full bag"), 2.5)
+	var p := Net.who()
+	if _held(p) != "trash_bag_full" and _pocketed("trash_bag_full", p):
+		Net.flash(p, _take_out_text("full bag"), 2.5)
 		return
-	if _held() != "trash_bag_full":
-		_flash("Nothing to throw away yet", 2.0)
+	if _held(p) != "trash_bag_full":
+		Net.flash(p, "Nothing to throw away yet", 2.0)
 		return
-	_player().take().queue_free()
+	p.take().queue_free()
 	_lid()
 	jobs.complete(ID, true)
 
 func _lid() -> void:
+	Garage.tell(get_tree(), "lid")
 	var lid := _bin.find_child("*id*", true, false) as Node3D
 	if lid != null and lid.name.to_lower() == "lid":
 		var t := lid.create_tween()
@@ -288,20 +336,35 @@ func _clear() -> void:
 func _process(dt: float) -> void:
 	if _anchor == null:
 		return
+	if Net.running:   # blacked out: the bag goes on the floor beside them
+		for p: Node in Net.players():
+			if Garage.down(p) and _held(p).begins_with("trash_bag"):
+				var bag: Node3D = p.take()
+				jobs.get_parent().add_child(bag)
+				bag.global_position = p.global_position
+				Net.local().make_pickup(bag)
 	if _cleaning:
-		var p := _player() as Node3D
-		var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-		var far := p.global_position.distance_to(_anchor.global_position) > 2.3
-		if _puddle == null or not pressed or not _equipped() or far:
+		var p: Node = _by if is_instance_valid(_by) else null
+		var far: bool = p != null and p.global_position.distance_to(_anchor.global_position) > 2.3
+		var pressed := false
+		if p != null:
+			pressed = (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) if Net.is_local(p) else not _let
+		if _puddle == null or p == null or Garage.down(p) or not pressed or not _equipped(p) or far:
 			_cleaning = false
-			if _puddle != null and _equipped():
-				_flash("Get closer" if far else "Hold the button to clean", 1.5)
+			if _puddle != null and p != null and _equipped(p):
+				Net.flash(p, "Get closer" if far else Settings.pad("Hold the button to clean", "Hold still to clean"), 1.5)
+			_share()
 		else:
 			_k += dt / CLEAN_T
 			_puddle.scale = Vector3.ONE * lerpf(1.0, 0.25, minf(_k, 1.0))
-			_flash("Cleaning... %d%%" % mini(int(_k * 100.0), 100), 0.3)
+			Net.flash(p, "Cleaning... %d%%" % mini(int(_k * 100.0), 100), 0.3)
 			if _k >= 1.0:
-				_bagged()
+				_bagged(p)
+			else:
+				_share_t -= dt
+				if _share_t <= 0.0:
+					_share_t = 0.1
+					_share()
 	if _helped:
 		_helper_wipes()
 		return
@@ -314,16 +377,16 @@ func _process(dt: float) -> void:
 func guide_targets(_id: String) -> Array:
 	if _anchor == null or _spots.is_empty():
 		return []
-	var item := _held()
+	var item := _held(_player())
 	if _puddle == null:
 		if item == "trash_bag_full":
 			return [_spots[-1]]
-		if _pocketed("trash_bag_full"):
+		if _pocketed("trash_bag_full", _player()):
 			return _from_pockets("full bag")
 		return _free_hands([_lying("trash_bag_full")])
-	if _equipped():
+	if _equipped(_player()):
 		return [_spots[0]]
-	if _pocketed("trash_bag"):
+	if _pocketed("trash_bag", _player()):
 		return _from_pockets("trash bag")
 	if _lying("trash_bag") != null:
 		return _free_hands([_lying("trash_bag")])
@@ -342,25 +405,30 @@ func guide_targets(_id: String) -> Array:
 func _free_hands(to: Array) -> Array:
 	var p := _player()
 	if p.held != null and is_instance_valid(p.held):
-		return [{"label": "%s: put down what you carry" % Settings.key_name("drop")}]
+		return [{"label": Settings.pad("%s: put down what you carry" % Settings.key_name("drop"), "SWIPE DOWN: put away what you carry")}]
 	return to
 
 # A bag the player has put down (player.gd groups them), or null.
 func _lying(item: String) -> Node3D:
 	for n: Node in get_tree().get_nodes_in_group("trash_bags"):
-		if str(n.get_meta("item", "")) == item and not n.is_queued_for_deletion():
+		if str(n.get_meta("item", "")) == item and not n.is_queued_for_deletion() and not n.get_parent().is_in_group("player"):
 			return n as Node3D
 	return null
 
 func _update() -> void:
 	var text := ""
 	var at := _anchor.global_position
-	var item := _held()
+	var p: Node = _player()   # whose hands the ticket speaks of: whoever has a bag
+	for q: Node in Net.players():
+		if _held(q).begins_with("trash_bag"):
+			p = q
+			break
+	var item := _held(p)
 	if _puddle == null:
 		if item == "trash_bag_full":
 			text = "Take the full bag to the wheelie bin"
 			at = _bin.global_position
-		elif _pocketed("trash_bag_full"):
+		elif _pocketed("trash_bag_full", p):
 			text = _take_out_text("full bag")
 			at = _bin.global_position
 		else:
@@ -369,19 +437,19 @@ func _update() -> void:
 				bag = _drop_full_bag()
 			text = "Pick up the full trash bag"
 			at = bag.global_position
-	elif _equipped():
-		text = "Clean up the puke (hold click)"
-	elif _pocketed("trash_bag"):
+	elif _equipped(p):
+		text = Settings.pad("Clean up the puke (hold click)", "Clean up the puke (hold still)")
+	elif _pocketed("trash_bag", p):
 		text = _take_out_text("trash bag")
 	elif _lying("trash_bag") != null:
 		text = "Pick up the trash bag"
 		at = _lying("trash_bag").global_position
 	else:
 		var door := _group("kitchen_door")
-		var player := _player()
+		var keyed: bool = Net.players().any(func(q: Node) -> bool: return q.keys.has("kitchen"))
 		var cupboard := _group("trash_cupboard") as Node3D
 		if door != null and not door.unlocked:
-			if player != null and player.keys.has("kitchen"):
+			if keyed:
 				text = "Unlock the kitchen"
 				at = door.centre
 			elif jobs.key_at != "fridge":
@@ -406,9 +474,8 @@ func _drop_full_bag() -> Node3D:
 	var n := _full_bag()
 	jobs.get_parent().add_child(n)
 	n.global_position = _anchor.global_position
-	var p := _player()
-	if p != null and p.has_method("make_pickup"):
-		p.make_pickup(n)
+	if Net.local() != null:
+		Net.local().make_pickup(n)
 	return n
 
 # ---------- flatmates ----------

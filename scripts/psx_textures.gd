@@ -9,13 +9,13 @@ const DENSITY := {
 	"stucco": 1.0, "plaster": 0.6, "slate": 1.0, "soffit": 1.5, "wood": 1.5,
 	"laminate": 0.7, "tiles": 1.5, "grass": 0.5, "asphalt": 0.5, "concrete": 0.5,
 	"fence": 1.0, "glass": 1.0, "dark": 1.0, "metal": 1.0, "plinth": 1.0,
-	"leaves": 0.8, "bark": 1.0, "door": 1.0,
+	"leaves": 0.8, "bark": 1.0, "door": 1.0, "leaf": 0.8, "trunk": 1.0, "lawn": 0.5,
 	# interior (see docs/house_interior.md)
 	"stone_floor": 0.833, "bath_wall": 1.667, "bath_floor": 2.5, "carpet": 1.5, "beam": 1.0, "oak": 1.2,
 	"ceramic": 1.0, "radiator": 3.0, "pine": 1.0, "frosted": 2.0, "rug": 1.5, "mirror": 1.0, "bottle": 2.0,
 	# trim and finishes (interior/trim.gd, interior/facade.gd)
 	"trim": 1.0, "curtain": 1.6, "paving": 0.8, "tile_white": 1.667, "checker": 0.833, "parquet": 1.0,
-	"roller": 1.5, "brick": 1.0, "rooftile": 0.7, "flowers": 1.2,
+	"roller": 1.5, "brick": 1.0, "rooftile": 0.7,
 }
 const S := 64
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -218,16 +218,14 @@ static func _painter(kind: String) -> Callable:
 			var c := Color(0.24, 0.42, 0.165) * clampf(0.95 + r, 0.35, 1.75)
 			if r > 0.5: c = c.lerp(Color(0.45, 0.52, 0.2), 0.35)
 			return c
-		"flowers": return func(x: int, y: int) -> Color:   # flower bed: leaves with blossoms
-			var c := Color(0.17, 0.3, 0.12) * clampf(0.95 + _relief(2, x, y) * 0.5 + _n(3, x, y) * 0.15, 0.4, 1.6)
-			var bx := x / 8
-			var by := y / 8
-			var dx := (x % 8) - 3 - int(_h(bx, by, 9) * 3.0)
-			var dy := (y % 8) - 3 - int(_h(bx, by, 10) * 3.0)
-			if _h(bx, by, 11) > 0.45 and dx * dx + dy * dy < 3:
-				c = [Color(0.85, 0.25, 0.3), Color(0.9, 0.75, 0.3), Color(0.8, 0.75, 0.85)][int(_h(bx, by, 12) * 2.99)]
-				if dx == 0 and dy == 0: c *= 0.6
+		"leaf": return func(x: int, y: int) -> Color:      # the garden's plants (props/plants.gd): calm, the facets carry the shape
+			var c := Color(0.245, 0.4, 0.15) * (1.0 + _relief(1, x, y) * 0.09 + _n(2, x, y) * 0.07)
+			if _n(2, x + 9, y + 5) > 0.6: c *= 1.14
 			return c
+		"trunk": return func(x: int, y: int) -> Color:
+			return Color(0.3, 0.225, 0.16) * (1.0 + _relief(2, x * 2, y >> 1) * 0.38 + _n(3, x, y >> 2) * 0.12)
+		"lawn": return func(x: int, y: int) -> Color:      # the player's garden: calm patches of light and dark
+			return Color(0.29, 0.455, 0.175) * (1.0 + (0.14 if _n(0, x, y) + _n(1, x, y) * 0.5 > 0.1 else -0.1) + _n(3, x, y >> 1) * 0.07)
 		"bark": return func(x: int, y: int) -> Color:
 			return Color(0.29, 0.215, 0.15) * (1.0 + _relief(2, x * 2, y >> 1) * 0.35 + _n(3, x, y >> 2) * 0.12)
 		"stone_floor": return func(x: int, y: int) -> Color:   # beige limestone, 60x30 cm running bond, soft veins

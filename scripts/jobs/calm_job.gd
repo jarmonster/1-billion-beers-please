@@ -9,6 +9,8 @@ extends Node
 const Sfx = preload("res://scripts/sfx.gd")
 
 const Rooms := preload("res://scripts/rooms.gd")
+const Garage := preload("res://scripts/garage.gd")
+const NET := ["knob"]        # what a client may call (minigames/volume.gd)
 const ID := "calm"
 const MUSIC := "calm_music"  # helper task
 const TALK := "calm_talk"    # helper task while nobody has spoken to the neighbours
@@ -37,6 +39,7 @@ var _linked := false
 var _phase := ""
 var _left := 0.0             # s of patience left ("door" / "down")
 var _nagged := false
+var _by: Node                # who did something about it last: their aura
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -56,9 +59,18 @@ func _neighbours() -> Node:
 	return jobs.get_node_or_null("neighbours_job")
 
 func _flash(text: String, secs := 4.0) -> void:
-	var hud: Node = jobs.get_node_or_null("hud")
-	if hud != null and hud.has_method("flash"):
-		hud.flash(text, secs)
+	Net.flash(null, text, secs)
+
+# A knob turned or a window clicked, by the one who did it.
+func acted_by(p: Node) -> void:
+	_by = p
+
+func knob(key: String, v: float) -> void:
+	if not NAMES.has(key) or _sound() == null or not is_finite(v):
+		return
+	_by = Net.who()
+	if not Net.is_local(_by):
+		_sound().set_volume(key, v)
 
 func at_door() -> bool:   # the neighbours stand there
 	return _phase in ["door", "down"]
@@ -100,6 +112,7 @@ func can_start(_id: String) -> bool:
 
 func start(_id: String) -> void:
 	_on = true
+	_by = null
 	_quiet = {}
 	var nb := _neighbours()
 	if nb != null:
@@ -117,6 +130,7 @@ func start(_id: String) -> void:
 func _talked(cheeky: bool) -> void:
 	if not _on or _phase != "door":
 		return
+	_by = Net.who()
 	_phase = "down"
 	_left = DOWN * (CHEEKY if cheeky else 1.0)
 	_nagged = false
@@ -139,7 +153,7 @@ func _clock(dt: float) -> void:
 		return
 	if _on and _phase != "plain" and not _party().raided:   # they are standing there: nobody calls the police yet
 		_party().danger = minf(_party().danger, DANGER_CAP)
-	if not _on or jobs.locked or jobs.claimed.has(TALK) or jobs.claimed.has(MUSIC) or (_phase == "door" and not nb.arrived()):
+	if not _on or Net.players().all(func(p: Node) -> bool: return Net.state(p).locked) or jobs.claimed.has(TALK) or jobs.claimed.has(MUSIC) or (_phase == "door" and not nb.arrived()):
 		return
 	_left -= dt / _party().patience()
 	if _left <= 0.0:
@@ -173,8 +187,9 @@ func _step() -> void:
 	var loud := _todo_rooms()
 	var windows := _windows()
 	if loud.is_empty() and windows.is_empty():
-		_party().event("calmed")
-		jobs.complete(ID, true)
+		Net.as_player(_by, func() -> void:
+			_party().event("calmed")
+			jobs.complete(ID, true))
 		return
 	if _phase == "door":
 		var door: Vector3 = _neighbours().DOOR
@@ -199,23 +214,24 @@ func _step() -> void:
 
 func _process(dt: float) -> void:
 	var party := _party()
-	if party == null or jobs.busy:
+	if party == null or Garage.all_busy():
 		return
 	if not _linked:
 		_linked = true
 		party.limit.connect(func(meter: String) -> void:
 			if meter == "danger" and _on:   # too late, the police are coming
 				jobs.complete(ID, false))
-	if party.stage == "":
-		_clock(dt)
+	var idle: bool = Net.players().any(func(p: Node) -> bool: return Net.as_player(p, func() -> bool: return party.stage == ""))
+	if idle:
+		_clock(dt * party.time_k)
 	_t -= dt
 	_wait -= dt
-	if _t > 0.0 or not party.hands_free():
+	if _t > 0.0 or not Net.players().any(func(p: Node) -> bool: return party.hands_free(p)):
 		return
 	_t = 0.5
 	if _on:
 		_step()
-	elif party.stage == "" and jobs.events and _wait <= 0.0 and not jobs.locked and not _loud(BLAST).is_empty():
+	elif idle and jobs.events and _wait <= 0.0 and not jobs.locked and not _loud(BLAST).is_empty():
 		jobs.start(ID)
 
 # ---------- flatmates ----------

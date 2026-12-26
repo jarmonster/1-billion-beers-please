@@ -1,0 +1,19 @@
+# Phase 2 progress (main session)
+- Dance done: 8th joint miss ends it (plan said 5th; 85 % players finish ~70 %): TELL USER. +0.7 aura per joint hit, -1 per own miss. Unverified: C in the night, blackout mid-dance.
+- phone.gd:240 guarded, clips/dance_b.gd removed.
+- Crowd done. Open: clients walk through guest copies (puppets without collision); friend's shoves not exercised; phone on a client: `crowd.flatmates == null` (orders must go to the host), phone.gd NAMES.pick_random() may name a missing flatmate -> Screen. `crowd.kick_out` only works on the host -> Fights (told).
+- Wave 2 started early: Screen, House tasks. Then: Shot table (needs Bar's open_for), Big scenes.
+- Bar done (duo_bar.open_for(players)); party.gd _on_it/load_of/heat know duo_bar. Unverified: balance, flatmate crate, blackout drop, 3-4 player slots. Shot table + Big scenes started.
+- git index was missing with a stale index.lock (18:46, my push); lock moved aside, `git reset -q` rebuilt it.
+- Games done (pong 1v1, cage up to 4, bot hook ctx.bot / root meta bot_skill). Unverified: 3-4 players, lag, blackout mid-game, looks.
+- Clouds done: STYLE in thought_bubble.gd (today/cumulus/grump/tower/smoke/scribble), page opened for the user, WAITING FOR PICK (agent recommends grump). After the pick: set STYLE, delete the others.
+- Clouds: user picked CUMULUS (set, others in docs/designs/storm_clouds_unused). Shot table done; its fixes in player.gd / crowd.gd applied. 19:40 usage limit cut Animations, Fights, House, Screen, Big scenes; resumed 21:45.
+- Animations done, user: "animations looking good". First-person smoke, warm arm light (psx_viewmodel), beer hand-over in duo bar are in the game. Fights, Big scenes, Screen done (hand_over_job registered). Left: House tasks (running), Test friend (running), then integration check, builds (export templates), README co-op part, docs, memory, commit/push when the user says so.
+- Known limits to tell: friend walks through guests; other's panting not heard; one garden fight at a time; brawl timeout / leaving mid-scene / 3-4 players unverified.
+- House tasks done; drag interface is in fresh_air_job.gd. Not tested: couple, garage door, leaving/blackout mid-task.
+- Trial Mac build OK incl. sounds (importer=keep). export_presets.cfg ready; final builds after the test friend.
+- DONE 22:35: test friend, 4-player night and opening (four.sh, S=tasks/coop/open.gd), solo SAME, builds. Next: user's bug round; commit + push when the user says so.
+- Never run: Windows build, internet play, rage cage bot, couple/garage door in co-op, leaving mid-scene.
+- User tuning: duo bar fun per drink 75 % (BABY) / 50 % (NORMAL, PRO) of solo (duo_bar_job.gd FUN); bots slower at the bar. First co-op night (BABY, 3 bots, 81 s): fun 94 at 80 s, watch if co-op is too easy.
+- 23:39 user's full BABY co-op night (3 bots, survived, fun 95-100 throughout; user: good for BABY). Lag confirmed: slowest frame per s median 44 ms (solo 24). Cause: 3 bot games on the same Mac; bots now run with `taskpolicy -b` (slow cores): host script time 18+20 -> 10+9 ms per frame (solo 4.5+5). Net code itself ~0.4 ms. Tool: tasks/coop/perf.gd.
+- Menu: PLAY -> ALONE / TOGETHER (page "play"). Picture of it not taken yet (user's game was open).

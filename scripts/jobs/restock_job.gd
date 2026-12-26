@@ -1,8 +1,10 @@
 # Job "restock_bar": the bar has run dry (crates and free drinks gone, kegs empty). Carry one beer crate and one bottle
 # box from the garage shelves to the bar counter, in any order. Shelves, carrying, counter and stock look come from
 # bar_shift_job.gd; no shift runs while the bar is dry (an open shift ticket waits, the counter restocks first).
+# Quick lobby (Settings.quick): the shelves hand out crates at any time and the counter takes them without a shift.
 extends Node
 
+const Hotspot = preload("res://scripts/jobs/hotspot.gd")
 const ID := "restock_bar"
 const Catalog = preload("res://scripts/props/catalog.gd")
 const KINDS := {   # kind -> [shelf type, carried item, name, the bar's take node]
@@ -15,6 +17,7 @@ var _missing: Array[String] = []
 var _spots := {}   # kind -> shelf hotspots
 var _text := ""
 var _t := 0.0
+var _quick_spots := {}   # quick lobby: kind -> shelf hotspots of its own
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -28,7 +31,7 @@ func can_start(_id: String) -> bool:
 	var s := _shift()
 	# only when something is really missing (the tutorial asks for it with a full bar)
 	return s != null and (Settings.practice or short_of(s._beer, s._long, s.STOCK, s.LOW)) \
-		and s._find_bar() != null and not s._on \
+		and s._find_bar() != null and not s._on and not (s._duo() != null and s._duo()._on) \
 		and s._shelf_node("shelf_beer") != null and s._shelf_node("shelf_bottles") != null
 
 # 4 or more drinks gone in total, or one kind nearly out.
@@ -85,6 +88,9 @@ func _update() -> void:
 	if not is_instance_valid(s._bar):
 		return
 	var item: String = s._held_item()
+	for p: Node in Net.players():   # co-op: whoever carries one
+		if p.held != null and is_instance_valid(p.held) and str(p.held.get_meta("item", "")).begins_with("crate_"):
+			item = p.held.get_meta("item")
 	for c: Area3D in s._counter_spots:
 		if is_instance_valid(c):
 			c.set("hint", "Restock the bar" if item.begins_with("crate_") else "The bar is empty")
@@ -145,6 +151,8 @@ func _done(id: String, _ok: bool) -> void:
 			c.set("hint", "Start the bar shift")
 
 func _process(dt: float) -> void:
+	if Settings.quick and Net.going:
+		_quick()
 	if not jobs.active.has(ID):
 		return
 	_t -= dt
@@ -152,6 +160,80 @@ func _process(dt: float) -> void:
 		_t = 0.5
 		_apply()
 	_update()
+
+# ---------- quick lobby ----------
+
+# One click box per shelf: whoever else put one there (a shift, a job) serves the one who clicked, too, and ours steps back.
+func _quick() -> void:
+	var s := _shift()
+	if s == null:
+		return
+	var duo: Node = s._duo()
+	var fridge: Node = jobs.modules.get("fridge")
+	for kind: String in KINDS:
+		var type: String = KINDS[kind][0]
+		if (_quick_spots.get(kind, []) as Array).is_empty():
+			_quick_spots[kind] = s._shelf_spots(type)
+			for n: Area3D in _quick_spots[kind]:
+				n.on_interact = _quick_shelf.bind(kind)
+		var others: Array = []
+		others.append_array(s._shelves.get(type, []))
+		others.append_array(_spots.get(kind, []))
+		if kind == "beer" and fridge != null:
+			others.append_array(fridge._shelves)
+		var taken := false
+		for n: Variant in others:
+			if is_instance_valid(n) and not n.is_queued_for_deletion():
+				n.on_interact = _quick_shelf.bind(kind)   # (the shift's would hand the crate to the bartender)
+				taken = true
+		if duo != null and duo._shelves.any(func(n: Variant) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion()):
+			taken = true
+		for n: Area3D in _quick_spots[kind]:
+			n.collision_layer = 0 if taken else Hotspot.LAYER
+	var carried: bool = Net.players().any(func(p: Node) -> bool: return _crate_of(p) != "")
+	for c: Variant in s._counter_spots:
+		if not is_instance_valid(c):
+			continue
+		c.on_interact = _quick_counter
+		if not s._on and not jobs.active.has(ID):
+			if carried:
+				c.hint = "Restock the bar"
+			elif c.hint == "Restock the bar":
+				c.hint = "Start the bar shift"
+
+# The crate p carries, "" = none.
+func _crate_of(p: Node) -> String:
+	if p.held == null or not is_instance_valid(p.held):
+		return ""
+	var item := str(p.held.get_meta("item", ""))
+	return item if item.begins_with("crate_") else ""
+
+func _quick_shelf(kind: String) -> void:
+	var p := Net.who()
+	var had := _crate_of(p)
+	if had != "":   # put back; from the other kind of shelf: swap
+		p.take().queue_free()
+		if had == KINDS[kind][1]:
+			return
+	elif p.held != null and is_instance_valid(p.held):
+		return
+	give(kind)
+
+func _quick_counter() -> void:
+	var s := _shift()
+	var p := Net.who()
+	var crate := _crate_of(p)
+	var duo: Node = s._duo()
+	if crate == "" or s._on or jobs.active.has(ID) or (duo != null and duo._on):
+		s._counter()
+		return
+	p.take().queue_free()
+	if crate == "crate_beer":
+		s._beer = s.STOCK
+	else:
+		s._long = s.STOCK
+	s._bar = s._find_bar()
+	s._look(s._beer, s._long)
 
 # ---------- flatmates ----------
 

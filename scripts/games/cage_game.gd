@@ -18,17 +18,27 @@ const STACK_T := 0.9         # s the neighbour's stack takes to reach the player
 const SPREAD := Vector2(0.13, 0.035)     # sigma (m) of a cup's place: along the table edge, toward the middle
 const SPREAD_MAX := Vector2(0.3, 0.06)
 const HUMAN_DRINK := 1.8     # the player's rig gives no "done" signal
+const GRACE := 0.7           # co-op: a friend's victim cup waits this much longer for their throw to arrive
 
 var stacked: Array[int] = []   # times each seat got stacked
 var _at: Array = []            # per seat: its stack Node3D or null. Origin = base of the top cup
 var _tries: Array[int] = []    # per seat: throws at the cup in front of it
 var _wait: Array[float] = []   # per seat: idle time left before its NPC throws
 var _incoming: Node3D = null   # the stack on its way onto the player's cup (in no seat of _at until it lands)
-var played := false            # the player has thrown in this round
-var fun_got := 0.0             # ... and the fun that gave so far
+var played: bool:              # this computer's player has thrown in this round
+	get: return _played[mine] or (replica and _sent > _sent_from)
+var fun_got: float:            # ... and the fun that gave so far
+	get: return _fun[mine]
+var _played: Array = []        # per seat
+var _fun: Array = []
+var _sent_from := 0
+var _victim := -1              # the seat _incoming is for
+var _inc_left := 0.0           # s until it lands
+var _claimed := false          # a friend got away on their own screen: it waits for their ball
+var _copies := {}              # replica: host's stack id -> node
 var _over := false
 var _pause := 0.0
-var _drinking := 0.0           # player only
+var _drinking: Array = []      # per seat, players only
 
 func _init() -> void:
 	needs_bounce = true
@@ -61,7 +71,127 @@ func _moving(s: Node3D) -> bool:
 	return bool(s.get_meta("moving", false))
 
 func can_human_throw() -> bool:
-	return not _over and not targets(HUMAN_SEAT).is_empty() and _drinking <= 0.0
+	if replica and _victim == mine and _inc_left <= 0.0:   # it has landed on this screen
+		return false
+	return _can(mine)
+
+func _can(seat: int) -> bool:
+	return not _over and not targets(seat).is_empty() and _drinking[seat] <= 0.0
+
+# Seats players take: opposite first, then the two ends.
+func seat_order() -> Array:
+	return [HUMAN_SEAT, 3, 1, 5]
+
+# Joining never stops a round that somebody is playing; an NPC gets up and the player takes over their cup.
+func _joined(seat: int, first: bool) -> void:
+	if first or _over:
+		restart()
+		return
+	stacked[seat] = 0
+	_played[seat] = false
+	_fun[seat] = 0.0
+	_drinking[seat] = 0.0
+
+func _left(seat: int) -> void:
+	# got up before the first throw: the stacks of that time cost nothing (rage_cage.gd does it for the local player)
+	var party := get_tree().get_first_node_in_group("party")
+	if party != null and _remote(seat) and not _played[seat] and is_instance_valid(people[seat]):
+		var st := Net.state(people[seat])
+		st.aura = minf(st.aura + party.AURA_LOSS.stacked * stacked[seat], 100.0)
+	_drinking[seat] = 0.0
+	_wait[seat] = rng.randf_range(0.6, 1.2)
+	# got up with a stack on the way while others play on: it lands now, on the NPC (alone, the round restarts anyway)
+	if _incoming != null and seat == _victim and people.size() > 1:
+		people.erase(seat)
+		_claimed = false
+		_land()
+
+# A friend's aim is judged on their screen; here only that the cup really is about there.
+func _hit_cup(seat: int, point: Vector3) -> Node3D:
+	if not _remote(seat):
+		return cup_at(seat, point)
+	var s: Node3D = _at[seat]
+	if s == null:
+		return null
+	var to: Vector3 = s.get_meta("to", s.global_position)
+	return s if Vector2(to.x - point.x, to.z - point.z).length() <= CUP_CATCH + 0.02 else null
+
+func _still_there(seat: int, cup: Node3D) -> bool:
+	return _at[seat] == cup
+
+func _may_throw(seat: int) -> bool:
+	return not _over and _at[seat] != null
+
+# claim: -1 = they saw nothing coming, 1 = their ball beats it, 0 = too late.
+func _remote_throw(seat: int, _trick_: String, claim: int) -> void:
+	if _incoming != null and seat == _victim and claim != 0:
+		_claimed = true
+
+func _claim(seat: int, ball: Node3D) -> int:
+	if _victim != seat:
+		return -1
+	var secs := 0.0
+	for leg: Array in ball._legs:
+		secs += float(leg[2])
+	return 1 if _inc_left > secs else 0
+
+func _local_thrown() -> void:
+	_played[mine] = true
+
+func _state() -> Array:
+	var stacks := []
+	for c: Node in get_children():
+		if c.has_meta("count") and not c.is_queued_for_deletion():
+			var s := c as Node3D
+			var moving := _moving(s)
+			stacks.append([s.get_instance_id(), int(s.get_meta("count")), s.global_position.snapped(Vector3.ONE * 0.005), _at.find(s), moving or s == _incoming])
+	return [stacks, stacked.duplicate(), _drinking.map(func(d: float) -> bool: return d > 0.0), _played.duplicate(),
+		_fun.map(func(f: float) -> float: return snappedf(f, 0.1)), _over, _victim if _incoming != null else -1,
+		snappedf(maxf(_inc_left, 0.0), 0.05)]
+
+func _set_state(a: Array) -> void:
+	var here := {}
+	_at.fill(null)
+	for d: Array in a[0]:
+		var id: int = d[0]
+		var s: Node3D = _copies.get(id)
+		if s == null:
+			s = Node3D.new()
+			add_child(s)
+			s.global_position = d[2]
+			_copies[id] = s
+		if int(s.get_meta("count", 0)) != int(d[1]):
+			_set_count(s, d[1])
+		s.set_meta("to", d[2])
+		s.set_meta("moving", d[4])
+		here[s] = true
+		if int(d[3]) >= 0:
+			_at[d[3]] = s
+	for c: Node in get_children():
+		if c.has_meta("count") and not here.has(c):
+			_copies.erase(_copies.find_key(c))
+			c.queue_free()
+	stacked.assign(a[1])
+	for i in SEATS:
+		_drinking[i] = HUMAN_DRINK if a[2][i] else 0.0
+	_played = a[3]
+	_fun = a[4]
+	_over = a[5]
+	if int(a[6]) != _victim or float(a[7]) < _inc_left:
+		_inc_left = a[7]
+	_victim = a[6]
+
+func take_seat(player: Node, cam: Camera3D) -> int:
+	var seat: int = await super.take_seat(player, cam)
+	_sent_from = _sent
+	return seat
+
+func _view(dt: float) -> void:
+	_inc_left -= dt
+	for c: Node in get_children():
+		if c.has_meta("count"):
+			var s := c as Node3D
+			s.global_position = s.global_position.lerp(s.get_meta("to"), 1.0 - exp(-25.0 * dt))
 
 func middle_left() -> int:
 	var n := 0
@@ -92,9 +222,11 @@ func _begin() -> void:
 		if c != null:
 			c.visible = true
 	_over = false
-	played = false
-	fun_got = 0.0
-	_drinking = 0.0
+	_played = []
+	_fun = []
+	_drinking = []
+	_victim = -1
+	_claimed = false
 	_at = []
 	_wait = []
 	stacked = []
@@ -105,6 +237,9 @@ func _begin() -> void:
 		_wait.append(rng.randf_range(0.8, 1.6))
 		stacked.append(0)
 		_tries.append(0)
+		_played.append(false)
+		_fun.append(0.0)
+		_drinking.append(0.0)
 	for seat: int in [0, 3]:
 		var s := Node3D.new()
 		s.name = "Stack%d" % seat
@@ -168,17 +303,23 @@ func _hop(tw: Tween, s: Node3D, to: Vector3) -> void:
 		0.0, 1.0, MOVE_T).set_trans(Tween.TRANS_SINE)
 
 func _tick(dt: float) -> void:
-	_drinking -= dt
+	for i in SEATS:
+		_drinking[i] -= dt
+	_inc_left -= dt
 	if _over:
 		if not human:
 			_pause -= dt
 			if _pause <= 0.0:
 				restart()
 		return
-	if human and played:
-		var party := get_tree().get_first_node_in_group("party")
-		if party != null:
-			fun_got += party.play_fun(dt)
+	var party := get_tree().get_first_node_in_group("party")
+	if party != null:   # fun once for the party, however many play
+		var got := -1.0
+		for s: int in people:
+			if _played[s]:
+				if got < 0.0:
+					got = Net.as_player(people[s], party.play_fun.bind(dt))
+				_fun[s] += got
 	for i in SEATS:
 		if is_human(i) or _at[i] == null or not idle(i):
 			continue
@@ -187,50 +328,61 @@ func _tick(dt: float) -> void:
 			npc_throw(i)
 
 func _launched(seat: int, _ball: Node3D) -> void:
-	if is_human(seat):
-		played = true
+	if is_human(seat) and not replica:
+		_played[seat] = true
 
 func _resolved(seat: int, cup: Node3D) -> void:
 	if _over:
 		return
+	# a friend's ball while something comes over: their screen says who was first
+	if _incoming != null and seat == _victim and _remote(seat) and (cup != null) != _claimed:
+		_claimed = false
+		_land()
+		return
 	_wait[seat] = rng.randf_range(0.1, 0.4)
 	_tries[seat] += 1
 	if cup == null:
-		if is_human(seat) and can_human_throw():
-			message.emit("MISS")
+		if is_human(seat) and _can(seat):
+			say(seat, "MISS")
 		return
 	var next := (seat + 1) % SEATS
-	var close := is_human(seat) and _incoming != null
+	var close := is_human(seat) and _incoming != null and seat == _victim
 	if is_human(seat):   # always for a first try, for stacking them and for a close call
-		cheer(_tries[seat] == 1 or _at[next] != null or close)
-	var mine: Node3D = _at[seat]
+		_cheer(seat, _tries[seat] == 1 or _at[next] != null or close)
+	var mine_: Node3D = _at[seat]
 	_at[seat] = null
 	if _at[next] == null:
 		var first := _tries[seat] == 1
 		if first:   # first try: to the right of the other stack (in a close call: the one arriving at the player)
 			for i in SEATS:
-				if _at[i] != null or (close and i == HUMAN_SEAT):
+				if _at[i] != null or (close and i == _victim):
 					next = (i - 1 + SEATS) % SEATS
 					break
-		_place(mine, next)
+		_place(mine_, next)
 		if close:
 			_close_call()
-		elif is_human(seat):
-			message.emit("FIRST TRY!" if first else "SUNK!")
-		elif is_human(next):
-			message.emit("YOUR CUP!")
+		else:
+			if is_human(seat):
+				say(seat, "FIRST TRY!" if first else "SUNK!")
+			if is_human(next):
+				say(next, "YOUR CUP!")
 	elif is_human(next):
-		_send_over(mine)
+		if is_human(seat):
+			say(seat, "SUNK!")
+		_send_over(mine_, next)
 	else:
 		if is_human(seat):
-			message.emit("YOU STACKED THEM!")
-		_stack(next, mine)
+			say(seat, "YOU STACKED THEM!")
+		_stack(next, mine_)
 
 # The neighbour's stack travels onto the player's cup, which stays a target until it lands.
-func _send_over(s: Node3D) -> void:
+func _send_over(s: Node3D, victim: int) -> void:
 	_incoming = s
-	message.emit("THEY'RE STACKING YOU!")
-	var theirs: Node3D = _at[HUMAN_SEAT]
+	_victim = victim
+	_inc_left = STACK_T
+	_claimed = false
+	say(victim, "THEY'RE STACKING YOU!")
+	var theirs: Node3D = _at[victim]
 	var from := s.global_position
 	var up := Vector3(0, int(s.get_meta("count")) * STEP, 0)
 	var tw := s.create_tween()
@@ -239,25 +391,40 @@ func _send_over(s: Node3D) -> void:
 	tw.tween_method(func(u: float) -> void:
 		s.global_position = from.lerp((theirs.get_meta("to", theirs.global_position) as Vector3) + up, u) + Vector3(0, 0.3 * sin(PI * u), 0),
 		0.0, 1.0, STACK_T).set_trans(Tween.TRANS_SINE)
+	if _remote(victim):
+		tw.tween_interval(GRACE)
 	tw.tween_callback(func() -> void:
-		if not _over:
-			_incoming = null
-			_stack(HUMAN_SEAT, s, true))
+		if not _over and not _claimed:
+			_land())
+
+func _land() -> void:
+	var s := _incoming
+	if s == null:
+		return
+	_incoming = null
+	if s.has_meta("tw"):
+		(s.get_meta("tw") as Tween).kill()
+	var victim := _victim
+	_victim = -1
+	_stack(victim, s, true)
 
 # The player got away: what was coming over is simply the player's next cup.
 func _close_call() -> void:
 	var s := _incoming
+	var seat := _victim
 	_incoming = null
-	_place(s, HUMAN_SEAT)   # also ends the flight onto the old cup
-	message.emit("CLOSE CALL!")
-	voice("shit_talk")
+	_victim = -1
+	_claimed = false
+	_place(s, seat)   # also ends the flight onto the old cup
+	say(seat, "CLOSE CALL!")
+	_voice(seat, "shit_talk")
 	var party := get_tree().get_first_node_in_group("party")
 	if party != null:
-		party.event("close_call")
+		party.event("close_call", _body(seat))
 	var gen := _gen
 	s.create_tween().tween_callback(func() -> void:   # dies with the stack (restart, leaving)
-		if gen == _gen and not _over and _at[HUMAN_SEAT] == s:
-			message.emit("YOUR CUP!")).set_delay(1.0)
+		if gen == _gen and not _over and _at[seat] == s:
+			say(seat, "YOUR CUP!")).set_delay(1.0)
 
 # `mine` lands on the stack of seat `next`: they drink and start over with a middle cup, both stacks move on as one.
 # landed: `mine` is already on top of theirs, otherwise a ghost of it still flies over.
@@ -267,12 +434,12 @@ func _stack(next: int, mine: Node3D, landed := false) -> void:
 	_queue[next] = (_queue[next] as Array).filter(func(a: Array) -> bool: return a[0] != "throw")
 	drink(next)
 	if is_human(next):
-		_drinking = HUMAN_DRINK
-		message.emit("STACKED! DRINK")
-		voice("moan")
+		_drinking[next] = HUMAN_DRINK
+		say(next, "STACKED! DRINK")
+		_voice(next, "moan")
 		var party := get_tree().get_first_node_in_group("party")
 		if party != null:
-			party.event("stacked")
+			party.event("stacked", _body(next))
 	var fresh: Node3D = null
 	for i in MIDDLE:
 		var c := _middle_cup(i)
@@ -303,10 +470,10 @@ func _stack(next: int, mine: Node3D, landed := false) -> void:
 	var on := (next + 1) % SEATS   # ... and both stacks move on as one
 	_place(theirs, on, delay, n)
 	if is_human(on):
-		message.emit("YOUR CUP!")
+		say(on, "YOUR CUP!")
 
 func _finish() -> void:
 	_over = true
 	_pause = 4.0
 	if human:
-		game_over.emit(true)
+		_game_is_over(-1)

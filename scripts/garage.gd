@@ -11,6 +11,152 @@ const FRONT := 0.15   # front wall thickness
 const OPEN_H := 2.4   # door opening height
 const OPEN_W := 4.2
 
+# ---------- co-op, shared by the house tasks ----------
+
+# What only the host runs but every computer should see or hear. One on every computer (built with the garage), group
+# "house_echo". sfx() is safe to call solo; tell() does nothing there.
+class Echo extends Node:
+	var n := 0
+	var _shown: Array[Node3D] = []   # client: copies of receivers
+	var _hidden: Array[Node3D] = []  # ... and the placed ones they stand for
+	var _t := 0.0
+
+	func _ready() -> void:
+		add_to_group("house_echo")
+		for key: String in ["house", "vol", "receivers"]:
+			Net.mirror.thing(key, self)
+
+	func _sound() -> Node:
+		var party := get_tree().get_first_node_in_group("party")
+		return party.get_node_or_null("sound") if party != null else null
+
+	func _process(dt: float) -> void:   # host: the knobs of the two rooms
+		if not Net.running or Net.client():
+			return
+		_t -= dt
+		var s := _sound()
+		if _t <= 0.0 and s != null:
+			_t = 0.2
+			var v := []
+			for key: String in s.SETS:
+				v.append([key, snappedf(float(s.volume[key]), 0.1)])
+			Net.mirror.push("vol", [0, "vol", v])
+
+	func net_apply(d: Array) -> void:
+		var a: Array = d[2]
+		match str(d[1]):
+			"sfx":
+				var s := _sound()
+				if s != null:
+					s.sfx(a[0], a[1])
+			"vol":
+				var s := _sound()
+				var jobs := get_tree().get_first_node_in_group("jobs")
+				if s == null or (jobs != null and jobs.current != null and str(jobs.current.id) == "volume"):
+					return
+				for e: Array in a:
+					s.volume[e[0]] = e[1]
+			"fridge":
+				_fridge(a[0], a[1])
+			"lid":
+				var bin := _furniture("wheelie_bin")
+				var lid: Node3D = bin.find_child("*id*", true, false) if bin != null else null
+				if lid != null:
+					var t := lid.create_tween()
+					t.tween_property(lid, "rotation:x", lid.rotation.x - 1.4, 0.25)
+					t.tween_property(lid, "rotation:x", lid.rotation.x, 0.35).set_delay(0.4)
+			"key", "key_back":
+				if int(a[0]) != Net.me():
+					return
+				var Get: Script = load("res://scripts/jobs/item_get.gd")
+				if str(d[1]) == "key_back":
+					Get.put_back(get_tree())
+				else:
+					var lines: Array = (load("res://scripts/props/kitchen.gd") as Script).get_script_constant_map().get("KEY_LINES", [])
+					var key := get_tree().get_first_node_in_group("kitchen_key")
+					if key != null:
+						Get.show(get_tree(), key.get_parent(), "KITCHEN KEY", lines)
+			"cry":
+				var jobs := get_tree().get_first_node_in_group("jobs")
+				if int(a[0]) == Net.me() and jobs != null:
+					var scene: Node = load("res://scripts/jobs/cry_job.gd").new()
+					jobs.add_child(scene)
+					scene.play_here(jobs)
+			"receivers":
+				_receivers(a[0], a[1])
+
+	func _furniture(type: String) -> Node3D:
+		for f: Node in get_tree().get_nodes_in_group("furniture"):
+			if f.get_meta("type", "") == type:
+				return f as Node3D
+		return null
+
+	func _fridge(method: String, a: Array) -> void:
+		var fridge := _furniture("hall_fridge")
+		var door: Node = fridge.get_node_or_null("FridgeDoor") if fridge != null else null
+		if door == null:
+			return
+		if method == "pour":
+			var base: Vector3 = a[0]
+			door.pour(func(i: int) -> Vector3: return base + Vector3(-0.08 if i % 2 == 0 else 0.08, 0.0, 0.0), a[1])
+		else:
+			door.callv(method, a)
+
+	# The hosts receivers: [[fid, type, placed one hidden, where ("" / "place" / "floor"), transform, hot]], [[type, transform]]
+	func _receivers(sets: Array, parked: Array) -> void:
+		for c in _shown:
+			if is_instance_valid(c):
+				c.queue_free()
+		_shown.clear()
+		for o in _hidden:
+			if is_instance_valid(o):
+				o.visible = true
+		_hidden.clear()
+		var house := get_tree().current_scene.get_node_or_null("House")
+		if house == null:
+			return
+		var Job: Script = load("res://scripts/jobs/receiver_job.gd")
+		for e: Array in sets:
+			var orig: Variant = house.furniture.get(e[0])
+			if bool(e[2]) and is_instance_valid(orig):
+				(orig as Node3D).visible = false
+				_hidden.append(orig)
+			if str(e[3]) != "":
+				_copy(Job, e[1], e[4], 2 if bool(e[5]) else 1)
+		for e: Array in parked:
+			_copy(Job, e[0], e[1], 0)
+
+	func _copy(Job: Script, type: String, xf: Transform3D, smoke: int) -> void:
+		var c: Node3D = Job.burnt_copy(type, smoke)
+		get_tree().current_scene.add_child(c)
+		c.global_transform = xf
+		_shown.append(c)
+
+static func tell(tree: SceneTree, kind: String, args := []) -> void:
+	if not Net.running or not Net.is_host():
+		return
+	var e := tree.get_first_node_in_group("house_echo")
+	if e != null:
+		e.n += 1
+		Net.mirror.push("house", [e.n, kind, args])
+
+# A sound of party/sound.gd at its place, on every computer.
+static func sfx(tree: SceneTree, name_: String, at: Vector3) -> void:
+	var party := tree.get_first_node_in_group("party")
+	var snd: Node = party.get_node_or_null("sound") if party != null else null
+	if snd != null and snd.has_method("sfx"):
+		snd.sfx(name_, at)
+	tell(tree, "sfx", [name_, at])
+
+# Are all of them in a game? (solo: jobs.busy)
+static func all_busy() -> bool:
+	var all: Array = Net.players()
+	return not all.is_empty() and all.all(func(p: Node) -> bool: return Net.state(p).busy)
+
+# Co-op: is p blacked out? What they carry is dropped, their task let go.
+static func down(p: Node) -> bool:
+	return Net.running and Net.state(p).stage == "blackout"
+
 # Sectional door driver: panels are AnimatableBody3D (sync_to_physics) so collision follows.
 class Opener extends Node3D:
 	const PANELS := 4
@@ -28,9 +174,9 @@ class Opener extends Node3D:
 	var inside := AABB()     # garage interior: the door stays open while the player is in here
 
 	func _physics_process(dt: float) -> void:
-		var pl := Net.who() as Node3D
-		if pl:
-			open = pl.global_position.distance_to(centre) < DIST or inside.has_point(pl.global_position)
+		var all: Array = Net.players()
+		if not all.is_empty():   # any of them; every computer works it out by itself
+			open = all.any(func(pl: Node3D) -> bool: return pl.global_position.distance_to(centre) < DIST or inside.has_point(pl.global_position))
 		t = move_toward(t, 1.0 if open else 0.0, dt / TIME)
 		var u := U_MAX * smoothstep(0.0, 1.0, t)
 		for i in panels.size():
@@ -54,6 +200,8 @@ class Opener extends Node3D:
 		p.transform = Transform3D(Basis(Vector3.RIGHT, -phi), Vector3(centre.x, y, z))
 
 static func build(h) -> void:
+	if not Engine.is_editor_hint():
+		h.add_child(Echo.new())
 	var x0: float = L.X0
 	var gx0 := x0 - 5.675
 	var gx1 := x0 - 0.075   # east face tucked 5 cm into the house wall: no crack

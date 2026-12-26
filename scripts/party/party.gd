@@ -126,7 +126,8 @@ const TASKS := {
 	"dj_overheat": ["music", 1.0, 90.0], "room5_overheat": ["music", 1.0, 90.0],
 	"restock_bar": ["fun", 1.0, 150.0], "bar_shift": ["fun", 1.0, 150.0],
 	"tidy": ["fun", 0.7, 200.0], "fridge": ["fun", 0.7, 200.0],
-	"door_shift": ["danger", 0.2, 130.0], "fresh_air": ["danger", 0.2, 150.0], "calm": ["danger", 0.15, 90.0]}
+	"door_shift": ["danger", 0.2, 130.0], "fresh_air": ["danger", 0.2, 150.0], "calm": ["danger", 0.15, 90.0],
+	"duo_bar": ["fun", 1.0, 150.0], "brawl": ["danger", 0.35, 60.0], "dance": ["fun", 0.7, 200.0]}   # co-op
 const DRAIN_FROM := 0.15
 const DRAIN_K := [0.6, 1.0, 1.25]   # what open tasks cost, by difficulty
 const HOT := 0.5             # from this heat on the puke gets a warning
@@ -374,9 +375,9 @@ func give_fun(minutes: float, what: String) -> float:
 	happened.emit(what, v)
 	return v
 
-# A guest got their drink; fast = how many fast serves in a row came right before this one.
-func bar_serve(fast: int) -> float:
-	return give_fun(minf(BAR_FIRST + BAR_STEP * maxi(fast, 0), BAR_MAX), "bar")
+# A guest got their drink; fast = how many fast serves in a row came right before this one; share: the duo shift gives less.
+func bar_serve(fast: int, share := 1.0) -> float:
+	return give_fun(minf(BAR_FIRST + BAR_STEP * maxi(fast, 0), BAR_MAX) * share, "bar")
 
 # Playing without winning (rage cage): call every tick, returns the fun it gave. No note over the meter.
 func play_fun(dt: float) -> float:
@@ -411,7 +412,7 @@ func _shift_missed() -> bool:
 # What open job `id` counts right now, in normal tasks (0: it drains no fun).
 func load_of(id: String) -> float:
 	var jobs := _jobs()
-	if jobs == null or not TASKS.has(id) or TASKS[id][0] != "fun" or _on_it(jobs, id) or (id == "bar_shift" and _shift_missed()):
+	if jobs == null or not TASKS.has(id) or TASKS[id][0] != "fun" or _on_it(jobs, id) or (id in ["bar_shift", "duo_bar"] and _shift_missed()):
 		return 0.0
 	return float(TASKS[id][1]) * lerpf(AGE.x, AGE.y, heat(id)) * float(DRAIN_K[Settings.difficulty]) * hardness() * (HELPED if jobs.claimed.has(id) else 1.0)
 
@@ -781,13 +782,13 @@ func heat(id: String) -> float:
 	var jobs := _jobs()
 	if jobs == null or not TASKS.has(id):
 		return 0.0
-	if id == "bar_shift" and _shift_missed():
+	if id in ["bar_shift", "duo_bar"] and _shift_missed():
 		return 1.0
 	return clampf(jobs.age(id) / (float(TASKS[id][2]) * patience()), 0.0, 1.0)
 
 # The two shifts take their time: nothing drains while the player is working them.
 func _on_it(jobs: Node, id: String) -> bool:
-	var m: Node = jobs.get_node_or_null({"door_shift": "door_shift_job", "bar_shift": "bar_shift_job"}.get(id, "-"))
+	var m: Node = jobs.get_node_or_null({"door_shift": "door_shift_job", "bar_shift": "bar_shift_job", "duo_bar": "duo_bar_job"}.get(id, "-"))
 	return m != null and bool(m.get("running" if id == "door_shift" else "_on"))
 
 # Open jobs beyond the first; those a flatmate is on weigh less.

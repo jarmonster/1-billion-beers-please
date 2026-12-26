@@ -9,6 +9,8 @@ extends Node
 const Character := preload("res://scripts/character/character.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Ragdoll := preload("res://scripts/character/ragdoll.gd")
+const SELF := "res://scripts/jobs/drag_guest.gd"
+const SEND := 0.05           # co-op: s between two pictures of the body for the clients
 const ALL := ["pelvis", "spine", "neck", "shoulder_l", "elbow_l", "shoulder_r", "elbow_r",
 	"hip_l", "knee_l", "ankle_l", "hip_r", "knee_r", "ankle_r"]
 const SOLID := 1 | 1 << 11   # walls, furniture, shut and open door leaves
@@ -48,6 +50,13 @@ var _way := false
 var _travel := 0.0
 var _depth := {}              # arm mesh -> its own material
 var _shoe: Node
+var mine := true              # the dragger sits at this computer: their arms are moved (else the arms of their body)
+var player_id := 0            # co-op: the body is a stand-in for this blacked-out player, 0 = a guest
+var drop_after := true        # end(): let the body sink to the floor (not a stand-in's)
+var _share: Node3D            # co-op host: what the clients are shown (Shown)
+var _send_t := 0.0
+var _hu := 0.0                # the last _hands()
+var _take := 0.0
 
 # The shoe that came off stays on the floor until they are on their feet again (or gone).
 class Shoe extends Node:
@@ -98,6 +107,7 @@ func start(j: Node, player: CharacterBody3D, guest: CharacterBody3D) -> void:
 	job = j
 	p = player
 	g = guest
+	mine = Net.is_local(player)
 	process_physics_priority = 100   # after the player has moved and posed the arms
 	g.set_process(false)
 	g.velocity = Vector3.ZERO
@@ -131,7 +141,8 @@ func start(j: Node, player: CharacterBody3D, guest: CharacterBody3D) -> void:
 	p.lean_to = _stand
 	p.look_at_point(hips + Vector3(0, 0.3, 0), 0.5)
 	_track = [p.global_position]
-	_real_depth()
+	if mine:
+		_real_depth()
 	_shoe = g.get_meta("shoe") if g.has_meta("shoe") else null
 
 # Free floor to pull from: at the head end if it can be, else the nearest free way round.
@@ -180,11 +191,15 @@ func _sit() -> void:
 # Give the body back. seated: it sits against the wall; else it sinks to the floor where it is.
 func end(seated := false) -> void:
 	set_physics_process(false)
+	if not mine and p != null and is_instance_valid(p):
+		p.body.drag_pose(false)
+	if _share != null and is_instance_valid(_share):
+		_share.queue_free()
 	if g != null and is_instance_valid(g):
 		if seated:
 			if g.get("_action") != "sit_wall":
 				_sit()
-		else:
+		elif drop_after:
 			var yaw := atan2(_u.x, _u.z)
 			var at := puck.global_position
 			at.y = _floor(at, at.y)
@@ -223,6 +238,126 @@ func _physics_process(dt: float) -> void:
 			_pick(dt)
 		"walk":
 			_walk(dt)
+	if not mine and t > 0.35:   # their body pulls, on the wrists
+		p.body.drag_pose(true)
+		p.body.drag_hands(doll.at[Ragdoll.WL], doll.at[Ragdoll.WR])
+	if Net.running:
+		_send(dt)
+
+# ---------- co-op: the same picture on the other computers ----------
+
+func _send(dt: float) -> void:
+	_send_t -= dt
+	if _send_t > 0.0:
+		return
+	_send_t = SEND
+	var pose := [g.global_transform]
+	for n: String in ALL:
+		pose.append((g.joints[n] as Node3D).transform)
+	var data := {"g": null if player_id != 0 else g, "pid": player_id, "by": Net.id_of(p), "pose": pose,
+		"w": [doll.at[Ragdoll.WL], doll.at[Ragdoll.WR]], "u": _u, "hu": _hu, "take": _take,
+		"eye": (g.joints["neck"] as Node3D).global_position, "hips": puck.global_position}
+	if _share == null:
+		_share = Node3D.new()
+		add_child(_share)
+		Net.mirror.add(_share, SELF, data)
+	else:
+		Net.mirror.update(_share, data)
+
+static func net_make(data: Dictionary) -> Node3D:
+	var n := Shown.new()
+	n.data = data
+	return n
+
+static func net_update(n: Node3D, data: Dictionary) -> void:
+	n.data = data
+
+# The dragged player's own view: from their eyes, looking at whoever pulls them.
+static func own_view(player: Node3D, hips: Vector3, eye: Vector3, by: Vector3) -> void:
+	player.global_position = hips
+	player.velocity = Vector3.ZERO
+	var cam: Camera3D = player.cam
+	cam.global_position = eye + Vector3(0, 0.14, 0)
+	if cam.global_position.distance_to(by + Vector3(0, 1.3, 0)) > 0.1:
+		cam.look_at(by + Vector3(0, 1.3, 0), Vector3.UP)
+
+# A client's picture of a drag: the body as the host's ragdoll has it, the dragger's hands on its wrists.
+class Shown extends Node3D:
+	var data := {}
+	var _body: Node3D            # posed here, its own processing off
+	var _friend: Node3D          # ... a blacked-out friend's: their node stands still meanwhile
+	var _by: Node3D              # the dragger's body, hauling
+	var _hands: Node             # ... or my own arms
+	var _me: Node                # my player, while dragger or dragged
+
+	func _init() -> void:
+		process_physics_priority = 100
+
+	func _physics_process(dt: float) -> void:
+		var pid := int(data.pid)
+		var me: Node3D = Net.local()
+		var dragger: Node3D = Net.player(int(data.by))
+		if pid == Net.me():
+			_me = me
+			if dragger != null:
+				load(SELF).own_view(me, data.hips, data.eye, dragger.global_position)
+		elif _body == null:
+			var friend: Node3D = Net.player(pid) if pid != 0 else null
+			var body: Variant = friend.body if friend != null else data.get("g")
+			if body == null or not is_instance_valid(body):
+				return
+			_friend = friend
+			_body = body
+			if _friend != null:
+				_friend.set_physics_process(false)
+			_body.set_process(false)
+			_body.set_physics_process(false)
+		if _body != null and is_instance_valid(_body):
+			var w := 1.0 - exp(-25.0 * dt)
+			var pose: Array = data.pose
+			_body.global_transform = _body.global_transform.interpolate_with(pose[0], w)
+			var names: Array = load(SELF).get_script_constant_map()["ALL"]
+			for i in names.size():
+				var j: Node3D = _body.joints[names[i]]
+				j.transform = j.transform.interpolate_with(pose[i + 1], w)
+			_body.set("arm_over", 1.0)
+			_body.set("_hips", 0.93)
+			_body.set("_stum", 1.0)
+			if _friend != null:
+				_friend.global_position = data.hips
+		if int(data.by) != Net.me():
+			if dragger != null:
+				_by = dragger.body
+				_by.drag_pose(true)
+				_by.drag_hands(data.w[0], data.w[1])
+		elif me != null:
+			_me = me
+			me.lean_off = func() -> void: Net.ask("fresh_air_job", "net_let_go")
+			if _body != null:
+				if _hands == null:
+					_hands = load(SELF).new()
+					_hands.p = me
+					_hands.g = _body
+					_hands._real_depth()
+				_hands._u = data.u
+				_hands._hands(float(data.hu), float(data.take))
+
+	func _exit_tree() -> void:
+		if _body != null and is_instance_valid(_body):
+			_body.set_process(true)
+			_body.set_physics_process(true)
+		if _friend != null and is_instance_valid(_friend):
+			_friend.set_physics_process(true)
+		if _by != null and is_instance_valid(_by):
+			_by.drag_pose(false)
+		if _hands != null:
+			for mi in _hands._depth:
+				if is_instance_valid(mi):
+					mi.material_override = _hands._depth[mi]
+			_hands.free()
+		if _me != null and is_instance_valid(_me):
+			_me.cam.position = Vector3(0, 1.6, 0)
+			_me.cam.rotation.z = 0.0
 
 func _pick(dt: float) -> void:
 	var u := smoothstep(0.35, PICK_T, t)
@@ -240,7 +375,7 @@ func _pick(dt: float) -> void:
 		p.lean_lock = false
 		job._ph = "walk"
 		p.look_at_point(puck.global_position + _u * -0.4 + Vector3(0, 0.3, 0), 0.4)
-		job._flash("Click: let them lie down", 2.0)
+		job._flash(Settings.pad("Click: let them lie down", "Tap: let them lie down"), 2.0)
 
 func _walk(dt: float) -> void:
 	_steer(dt)
@@ -496,7 +631,9 @@ func _extras() -> void:
 
 # u: 0 = taking them by the wrists where they lie .. 1 = the drag grip; take: 0 = the player's own pose .. 1.
 func _hands(u: float, take: float) -> void:
-	if take <= 0.001:
+	_hu = u
+	_take = take
+	if not mine or take <= 0.001:
 		return
 	var face := atan2(-_u.x, -_u.z)   # as if the player faced along the body
 	var rb := Basis(Vector3.UP, face)

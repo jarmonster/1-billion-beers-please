@@ -11,8 +11,9 @@ const DUB := 0.17                   # s after the "lub"
 const CODE := "shader_type canvas_item;
 uniform float k = 0.0;
 void fragment() {
-	vec2 px = floor(UV * vec2(320.0, 240.0));
-	vec2 q = (px + 0.5) / vec2(160.0, 120.0) - 1.0;
+	vec2 size = round(1.0 / SCREEN_PIXEL_SIZE);
+	vec2 px = floor(UV * size);
+	vec2 q = (px + 0.5) / (size * 0.5) - 1.0;
 	float d = pow(pow(abs(q.x), 4.0) + pow(abs(q.y), 4.0), 0.25);   // rounded box: the middle stays clear
 	float a = smoothstep(0.72, 1.18, d) * k;
 	vec2 c = mod(px, 2.0);

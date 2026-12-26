@@ -26,6 +26,8 @@ func setup(j: Node) -> void:
 			"last": ""}
 	if j.modules.has("bar_shift"):   # at once: the player (or a takeover) needs the place
 		j.modules.bar_shift.began.connect(_leave.bind("bar"))
+	if j.modules.has("duo_bar"):
+		j.modules.duo_bar.began.connect(_leave.bind("bar"))
 
 func can_start(_id: String) -> bool:
 	return false
@@ -52,7 +54,8 @@ func _door() -> Node:
 
 func _blocked(slot: String) -> bool:
 	if slot == "bar":
-		return _shift() == null or _shift()._on or _shift()._find_bar() == null
+		return _shift() == null or _shift()._on or _shift()._find_bar() == null \
+			or (jobs.modules.has("duo_bar") and jobs.modules.duo_bar._on)
 	var door := _door()
 	return door == null or not door.has_method("post_spot") or bool(door.get("running")) or jobs.claimed.has("door_shift") \
 		or door.post_spot().is_empty()

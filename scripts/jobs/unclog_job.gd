@@ -1,7 +1,9 @@
 # Job "unclog": a toilet clogs; E on it plays the unclog minigame.
+# Quick lobby (Settings.quick): every toilet starts the game on a tap, clogged or not.
 extends Node
 
 const Hotspot := preload("res://scripts/jobs/hotspot.gd")
+const SELF := "res://scripts/jobs/unclog_job.gd"
 var random := true
 var jobs: Node
 var _key := ""
@@ -10,6 +12,9 @@ var _spot: Node
 var _pos := Vector3.ZERO   # stand point at the clogged toilet
 var _toilet: Node3D
 var _playing := false
+var _by: Node              # who is at it
+var _quick := {}           # quick lobby: toilet key -> its hotspot
+var _quick_by := {}        # ... -> who is playing there
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -46,7 +51,17 @@ func start(id: String) -> void:
 	_key = t.key
 	_crowd().set_clogged(_key, true)
 	var toilet: Node3D = t.toilet
-	_clog = MeshInstance3D.new()
+	_clog = net_make({})
+	_clog.position = Vector3(0, 0.36, 0.11)
+	toilet.add_child(_clog)
+	Net.mirror.add(_clog, SELF)
+	_toilet = toilet
+	_pos = t.pos
+	_offer()
+
+# The lump in the bowl (also the copy a co-op client shows).
+static func net_make(_data: Dictionary) -> Node3D:
+	var mi := MeshInstance3D.new()
 	var m := SphereMesh.new()
 	m.radius = 0.12
 	m.height = 0.1
@@ -55,26 +70,28 @@ func start(id: String) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.3, 0.18, 0.08)
 	m.material = mat
-	(_clog as MeshInstance3D).mesh = m
-	_clog.position = Vector3(0, 0.36, 0.11)
-	toilet.add_child(_clog)
-	_toilet = toilet
-	_pos = t.pos
-	_offer()
+	mi.mesh = m
+	return mi
 
 func _offer() -> void:
 	_spot = Hotspot.make(_toilet, Vector3(0.7, 1.0, 1.1), Vector3(0, 0.5, 0.15), _use.bind("unclog"), "Unclog the toilet")
 	jobs.set_step("unclog", "Unclog the toilet: " + _where(), _pos)
 
 func _use(id: String) -> void:
+	var who := Net.who()
+	if _playing:
+		if who != _by:
+			Net.flash(who, "%s is on it" % Net.name_of(_by), 1.5)
+		return
 	var g: Node = jobs.play("unclog", {"key": _key})
 	if g == null:
 		return
 	_playing = true
+	_by = who
 	var ok: bool = await g.finished
 	_playing = false
 	if ok:
-		_done()
+		Net.as_player(who, _done)
 
 func _done() -> void:
 	if _key != "":
@@ -88,6 +105,29 @@ func _clear() -> void:
 	if is_instance_valid(_spot):
 		_spot.queue_free()
 	_key = ""
+
+# ---------- quick lobby ----------
+
+func _process(_dt: float) -> void:
+	if not Settings.quick or not Net.going or _crowd() == null:
+		return
+	for t: Dictionary in _crowd().toilets():
+		if not _quick.has(t.key):
+			_quick[t.key] = Hotspot.make(t.toilet, Vector3(0.7, 1.0, 1.1), Vector3(0, 0.5, 0.15), _try.bind(t.key), "Unclog the toilet")
+		_quick[t.key].collision_layer = 0 if t.key == _key else Hotspot.LAYER   # the job's own is there
+
+func _try(key: String) -> void:
+	var who := Net.who()
+	if _quick_by.has(key):
+		if _quick_by[key] != who:
+			Net.flash(who, "%s is on it" % Net.name_of(_quick_by[key]), 1.5)
+		return
+	var g: Node = jobs.play("unclog", {"key": key})
+	if g == null:
+		return
+	_quick_by[key] = who
+	await g.finished
+	_quick_by.erase(key)
 
 # ---------- flatmates ----------
 

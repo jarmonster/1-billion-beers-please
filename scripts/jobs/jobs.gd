@@ -27,15 +27,18 @@ const JOBS := {   # id -> [number, title]
 	"puke": [6, "Clean up the puke"], "couple": [10, "Bathroom blocked"], "door_shift": [11, "Shot shift"],
 	"tidy": [12, "Collect the empties"], "fridge": [13, "Fill the hallway fridge"], "calm": [14, "Neighbours at the door"],
 	"fresh_air": [15, "Fresh air"],
+	"duo_bar": [16, "Duo bar shift"], "brawl": [17, "Break up the brawl"], "dance": [18, "Dance duet"],   # co-op only
 }
-const MODULES := ["unclog_job", "beer_pong_job", "rage_cage_job", "receiver_job", "bar_shift_job", "restock_job", "shots_job", "door_shift_job", "puke_job", "couple_job", "tidy_job", "fridge_job", "calm_job", "fresh_air_job", "kids_job", "cry_job", "neighbours_job", "posts_job", "pickups_job", "inventory", "talk_job", "hud", "phone", "guide", "debug"]
+const DUO := ["duo_bar", "brawl", "dance"]   # need two players (their can_start(): Net.count() >= 2)
+const MODULES := ["unclog_job", "beer_pong_job", "rage_cage_job", "receiver_job", "bar_shift_job", "duo_bar_job", "brawl_job", "dance_job", "hand_over_job", "restock_job", "shots_job", "door_shift_job", "puke_job", "couple_job", "tidy_job", "fridge_job", "calm_job", "fresh_air_job", "kids_job", "cry_job", "neighbours_job", "posts_job", "pickups_job", "inventory", "talk_job", "hud", "phone", "guide", "debug"]
 const WEIGHT := {"couple": 1.4, "dj_overheat": 0.6, "room5_overheat": 0.6, "puke": 1.6, "bar_shift": 1.5}     # random events: chance relative to the others (1)
 const MANDATORY := ["dj_overheat", "room5_overheat"]   # only the player can do them; the bar shift of the slot is the third
 const PRO_MANDATORY := 2                # PRO: never more of them open at once ...
 const PRO_SECOND := 0.25                # ... and while one is, another is this likely, compared to usual. Else they ignore each other
 const OVERDUE := 80.0                   # ... which doubles, triples ... with every so many s a job has not come up
+const COOP_SHIFT := 0.5                 # co-op: the solo bar shift comes up this much less, the duo shift is the big one
 const PER_PLAYER := 0.1                 # co-op: this many more tasks (and walk-ups of guests) per friend
-const CLIENT := ["guide", "phone", "tickets", "hud", "inventory", "debug"]   # modules a co-op client runs, the rest runs on the host
+const CLIENT := ["guide", "phone", "hand_over_job", "tickets", "hud", "inventory", "debug"]   # modules a co-op client runs, the rest runs on the host
 const MIN_OPEN := 2                     # below this the next event comes within HURRY s
 const HURRY := 10.0
 const MAX_OPEN := 8                     # no new event while this many jobs wait
@@ -226,7 +229,7 @@ func helper_takeover(id: String) -> bool:
 	return true
 
 func _weight(id: String) -> float:
-	return float(WEIGHT.get(id, 1.0)) * (1.0 + (_clock - float(_came.get(id, 0.0))) / OVERDUE)
+	return float(WEIGHT.get(id, 1.0)) * (COOP_SHIFT if Net.running and id == "bar_shift" else 1.0) * (1.0 + (_clock - float(_came.get(id, 0.0))) / OVERDUE)
 
 func _pick_event(ids: Array) -> String:
 	var total := 0.0
@@ -352,9 +355,10 @@ func play(game_id: String, ctx := {}, p: Node = null) -> Node:
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	get_tree().root.add_child(layer)
+	_game_layer = layer
 	var scene := get_tree().current_scene
 	var player := Net.local() if Net.local() != null else Net.who()
-	var mouse := Input.mouse_mode
+	var mouse := Settings.mouse_mode
 	layer.add_child(g)
 	if g.overlay:
 		if player != null:
@@ -383,10 +387,19 @@ func play(game_id: String, ctx := {}, p: Node = null) -> Node:
 		get_tree().root.disable_3d = false
 		if player != null and is_instance_valid(player):
 			player.frozen = false
-		Input.mouse_mode = mouse
+		Settings.mouse_mode = mouse
 		layer.queue_free())
 	g.begin(ctx)
 	return g
+
+var _game_layer: CanvasLayer
+
+# The house goes while a game is open (quick lobby -> real night): the game hangs under root and would come along.
+func _exit_tree() -> void:
+	if is_instance_valid(_game_layer) and not _game_layer.is_queued_for_deletion():
+		_music_through_the_wall(false)
+		get_tree().root.disable_3d = false
+		_game_layer.queue_free()
 
 func _lost(ok: bool, game_id: String, g: Node) -> void:
 	if Net.client():   # booked on the host

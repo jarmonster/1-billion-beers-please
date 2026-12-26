@@ -15,8 +15,9 @@ const Looks = preload("res://scripts/net/looks.gd")
 const Mirror = preload("res://scripts/net/mirror.gd")
 const FRIEND := "res://scripts/net/friend.gd"
 const MAIN := "res://scenes/main.tscn"
+const LOADING := "res://scenes/loading.tscn"
 const PORT := 24642              # UDP
-const VERSION := "coop-1"        # everybody needs the same: change it with every change of the packets
+const VERSION := "coop-3"        # everybody needs the same: change it with every change of the packets
 const MAX := 4
 const MOVE_EVERY := 0.05
 const METERS_EVERY := 0.2
@@ -43,6 +44,7 @@ var missing: Array = []  # flatmates who are not there tonight
 var mirror: Node
 var acting: Node = null  # see who()
 var states := {}         # peer id -> player_state.gd
+var _quick_lobby := false   # `--quick`: the first "night" is local co-op's quick lobby (scripts/local/quick.gd)
 var quick := false       # started from the command line: no lobby, no loading screen
 var _local: Node = null
 var _friends := {}       # peer id -> friend.gd
@@ -52,6 +54,8 @@ var _move_t := 0.0
 var _meters_t := 0.0
 var _body: Array = []
 var _own_level := -1
+var _jumps := 0          # client: teleports done, sent along with every position (friend.gd)
+var _gaps := PackedInt32Array()   # client: own ticks minus the host's when its last meters came in
 var _games := {}         # number -> remote_game.gd (host)
 var _game_n := 0
 var _port := PORT
@@ -71,16 +75,25 @@ func _ready() -> void:
 		if a.begins_with("--"):
 			args[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1) if "=" in a else ""
 	_port = int(args.get("port", PORT))
+	if args.has("pane"):   # one player's hidden copy in local co-op (scripts/local/)
+		var pane: Node = load("res://scripts/local/pane.gd").new()
+		pane.port = int(args.pane)
+		pane.number = int(args.get("pane-n", 1))
+		pane.name = "Pane"
+		add_child(pane)
 	_log = args.has("net-log")
 	_log_for = float(args.get("net-log", "0"))
 	var look := int(args.get("look", randi() % Looks.COUNT))
 	if args.has("host"):
 		quick = true
+		_quick_lobby = args.has("quick")
 		_wait_for = clampi(int(args.host), 2, MAX)
 		host.call_deferred(str(args.get("name", "Host")), look)
 	elif args.has("join"):
 		quick = true
 		join.call_deferred(str(args.join), str(args.get("name", "Friend")), look)
+		if args.has("bot"):   # the test friend plays by itself (net/bot.gd)
+			add_child(load("res://scripts/net/bot.gd").new())
 
 # ---------- lobby ----------
 
@@ -109,6 +122,15 @@ func join(address: String, player_name: String, look: int) -> Error:
 	on = true
 	return OK
 
+# Host, in the lobby: a test friend joins (a hidden instance of this game, net/bot.gd). Node "Bots" ends them again.
+func add_bot() -> bool:
+	var keeper := get_node_or_null("Bots")
+	if keeper == null:
+		keeper = load("res://scripts/net/bot.gd").Keeper.new()
+		keeper.name = "Bots"
+		add_child(keeper)
+	return keeper.add()
+
 # Out of the lobby or the night, back to playing alone.
 func leave() -> void:
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
@@ -126,6 +148,26 @@ func leave() -> void:
 	_friends.clear()
 	_games.clear()
 	mirror.clear()
+
+# The night is over, the connection stays: the same people meet in the lobby again (party/ending.gd).
+var returning := false   # until the menu shows the lobby: it must not leave (menu/together.gd)
+func to_lobby() -> void:
+	if _own_level >= 0:
+		Settings.difficulty = _own_level
+	_own_level = -1
+	running = false
+	going = false
+	missing = []
+	acting = null
+	states = {}
+	_friends.clear()
+	_games.clear()
+	mirror.clear()
+	_patience(LOAD_WAIT)
+	if is_host():
+		for r: Dictionary in roster.values():
+			r.loaded = false
+	returning = true
 
 func change_look(look: int) -> void:
 	if is_host():
@@ -170,7 +212,7 @@ func _hello(player_name: String, look: int, version: String) -> void:
 	roster[id] = {"name": n, "look": posmod(look, Looks.COUNT), "loaded": false}
 	_send_roster()
 	if _wait_for > 0 and roster.size() >= _wait_for:
-		start_night(Settings.difficulty)
+		start_night(Settings.difficulty, _quick_lobby)
 
 @rpc("authority", "call_remote", "reliable")
 func _refuse(why: String) -> void:
@@ -198,12 +240,12 @@ func _clean(n: String) -> String:
 
 # ---------- the night ----------
 
-func start_night(difficulty: int) -> void:
+func start_night(difficulty: int, quick_lobby := false) -> void:
 	if not is_host() or not on or running:
 		return
 	var names: Array = (load("res://scripts/crowd/flatmates.gd") as Script).get_script_constant_map()["MATES"].keys()
 	names.shuffle()
-	var info := {"seed": randi(), "level": difficulty, "missing": names.slice(0, roster.size() - 1)}
+	var info := {"seed": randi(), "level": difficulty, "missing": names.slice(0, roster.size() - 1), "quick": quick_lobby}
 	_go.rpc(info)
 	_go(info)
 
@@ -213,6 +255,8 @@ func _go(info: Dictionary) -> void:
 	missing = info.missing
 	_own_level = Settings.difficulty
 	Settings.difficulty = info.level
+	Settings.quick = info.get("quick", false)
+	Settings.practice = Settings.quick
 	running = true
 	going = false
 	for id: int in roster:
@@ -220,7 +264,19 @@ func _go(info: Dictionary) -> void:
 	mirror.clear()
 	night_starting.emit()
 	if quick:
-		get_tree().change_scene_to_file.call_deferred(MAIN)
+		get_tree().change_scene_to_file.call_deferred(LOADING if Settings.pane else MAIN)   # local co-op has the group chat and the intro
+
+# Host, from the quick lobby: the real night, for the same people.
+func leave_quick(difficulty: int) -> void:
+	if not is_host() or not running or not Settings.quick:
+		return
+	_from_quick.rpc()
+	_from_quick()
+	start_night(difficulty)
+
+@rpc("authority", "call_remote", "reliable")
+func _from_quick() -> void:
+	to_lobby()
 
 # This computer has the house and (host) the guests ready. main.tscn without the loading screen calls it by itself.
 func loaded() -> void:
@@ -297,7 +353,7 @@ func _host_gone() -> void:
 	elif was:
 		Engine.time_scale = 1.0
 		get_tree().paused = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		get_tree().change_scene_to_file.call_deferred("res://scenes/menu.tscn")
 
 # ---------- players ----------
@@ -369,6 +425,8 @@ func fresh_states() -> void:
 func register(p: Node) -> void:
 	_local = p
 	p.set_meta("net_id", me())
+	_jumps = 0
+	_gaps.clear()
 	if running:
 		_friends.clear()
 		(load("res://scripts/character/templates.gd") as Script).set_avatar(Looks.look(int(roster[me()].look)))
@@ -389,7 +447,7 @@ func _make_friends() -> void:
 		main.add_child(f)
 		f.global_position = (_local as Node3D).global_position + Vector3(0.7 * i, 0.0, 0.0)
 		_friends[id] = f
-	if quick:
+	if quick and not Settings.pane:   # (a pane has the loading screen, which says so itself)
 		var crowd := main.get_node_or_null("Crowd")
 		while crowd != null and not crowd.built:
 			await get_tree().process_frame
@@ -429,7 +487,7 @@ func _physics_process(dt: float) -> void:
 	_move_t -= dt
 	if _move_t <= 0.0:
 		_move_t = MOVE_EVERY
-		_moved.rpc(_local.global_position, _local.rotation.y, _local.cam.rotation.x)
+		_moved.rpc(_local.global_position, _local.rotation.y, _local.cam.rotation.x, _jumps)
 		var b: Array = load(FRIEND).describe(_local)
 		if b != _body:
 			_body = b
@@ -442,10 +500,10 @@ func _physics_process(dt: float) -> void:
 			_send_meters()
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _moved(pos: Vector3, yaw: float, pitch: float) -> void:
+func _moved(pos: Vector3, yaw: float, pitch: float, jumps: int) -> void:
 	var f: Node = _friends.get(multiplayer.get_remote_sender_id())
 	if f != null and pos.is_finite() and is_finite(yaw) and is_finite(pitch):
-		f.net_moved(pos, yaw, pitch)
+		f.net_moved(pos, yaw, pitch, jumps)
 
 @rpc("any_peer", "call_remote", "reliable")
 func _looks_like(b: Array) -> void:
@@ -470,16 +528,20 @@ func _send_meters() -> void:
 	if party == null or jobs == null:
 		return
 	var shared: Array = party.net_pack()
+	var ms := Time.get_ticks_msec()
 	for id: int in _there():
 		var s := state_of(id)
-		_meters.rpc_id(id, shared, [s.drunk, s.stress, s.aura, s.meltdown], jobs._clock)
+		_meters.rpc_id(id, shared, [s.drunk, s.stress, s.aura, s.meltdown], jobs._clock, ms)
 		var now := [s.stage, s.easy, s.locked]
 		if now != s.seen:
 			s.seen = now
 			_held_by.rpc_id(id, now)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
-func _meters(shared: Array, own: Array, clock: float) -> void:
+func _meters(shared: Array, own: Array, clock: float, host_ms: int) -> void:
+	_gaps.append(Time.get_ticks_msec() - host_ms)
+	if _gaps.size() > 50:
+		_gaps.remove_at(0)
 	var party := _node("party")
 	var jobs := _node("jobs")
 	if party == null or jobs == null:
@@ -636,9 +698,22 @@ func do(p: Node, method: String, args := []) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _do(method: String, args: Array) -> void:
 	if local() != null and method in DO:
+		if method == "teleport":
+			_jumps += 1
 		_local.callv("net_do", [method, mirror.dec(args)])
 
 # ---------- minigames on a client's computer ----------
+
+# A moment of the host's Time.get_ticks_msec() on this computer's: the usual one of the last meters took half a round trip.
+func _here(host_ms: int) -> int:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if _gaps.is_empty() or peer == null:
+		return host_ms
+	var gaps := _gaps.duplicate()
+	gaps.sort()
+	var link := peer.get_peer(1)   # (the mean still carries the loading screen's stall for a while)
+	var rtt := minf(link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), link.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME))
+	return host_ms + gaps[gaps.size() / 2] - int(rtt * 0.5)
 
 # jobs.gd play() for a friend: a stand-in with id, result and `finished`; the real game runs on their side.
 func play(p: Node, jobs: Node, game_id: String, ctx: Dictionary) -> Node:
@@ -656,12 +731,17 @@ func play(p: Node, jobs: Node, game_id: String, ctx: Dictionary) -> Node:
 @rpc("authority", "call_remote", "reliable")
 func _play(number: int, game_id: String, ctx: Dictionary) -> void:
 	var jobs := _node("jobs")
-	var g: Node = jobs.play(game_id, mirror.dec(ctx)) if jobs != null and game_id.is_valid_filename() else null
+	var mine: Dictionary = mirror.dec(ctx)
+	if mine.has("start_at"):   # the same moment everywhere, however long this message took
+		mine["start_ms"] = _here(int(mine.start_at))
+	var g: Node = jobs.play(game_id, mine) if jobs != null and game_id.is_valid_filename() else null
 	if g == null:
 		_over.rpc_id(1, number, false, {})
 		return
 	g.set_meta("net_number", number)
 	var ok: bool = await g.finished
+	if not on:   # the connection went meanwhile
+		return
 	_over.rpc_id(1, number, ok, mirror.enc(g.result) if is_instance_valid(g) else {})
 
 @rpc("any_peer", "call_remote", "reliable")

@@ -13,13 +13,13 @@ void vertex() {
 	b = MODEL_MATRIX[1].yz;
 	mid = MODEL_MATRIX[3].xy;
 	px = VERTEX.xy * a.x * 1.25;
-	vec2 clip = (mid + px) / vec2(160.0, 120.0) - 1.0;
+	vec2 clip = (mid + px) / (VIEWPORT_SIZE * 0.5) - 1.0;
 	VERTEX = in_view(clip, PROJECTION_MATRIX);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	POSITION = vec4(clip, MODEL_MATRIX[3].z, 1.0);
 }
 void fragment() {
-	vec2 at = floor(SCREEN_UV * vec2(320.0, 240.0)) + 0.5;
+	vec2 at = floor(SCREEN_UV * VIEWPORT_SIZE) + 0.5;
 	vec2 q = (at - mid) / a.x;
 	float d = bayer(at);
 	q += (vec2(noise(q * 3.0 + a.y * 37.0 + t * 0.5), noise(q * 3.0 + a.y * 91.0 - t * 0.5)) - 0.5) * 0.22;
@@ -47,7 +47,7 @@ void fragment() {
 		lit = mix(lit, max(lit, 0.62), s.x * b.x) - s.y * b.x * 0.8;
 		dens = max(dens, max(s.x * 0.5, s.y) * b.x * 0.8);
 	}
-	float alpha = steps(clamp(dens, 0.0, 1.0) * a.w * free_view(at), d);
+	float alpha = steps(clamp(dens, 0.0, 1.0) * a.w * free_view(at, VIEWPORT_SIZE.y), d);
 	if (alpha <= 0.0) {
 		discard;
 	}

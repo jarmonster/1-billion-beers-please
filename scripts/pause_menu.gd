@@ -10,6 +10,8 @@ const LINES := ["The night is young. You are not a bottle cap.", "Nico will hear
 	"Somebody is filming, by the way.", "That was the whole effort?"]
 const HELD_KEYS := ["jump", "bag"]   # actions that must be let go before it closes
 const NAMES := [["CONTINUE", "GIVE UP"], ["Yes, I'm a quitter", "No"]]
+# co-op, out of the night: [host, friend]
+const COOP_NAMES := [[["CONTINUE", "END THE NIGHT"], ["Yes, end it for all", "No"]], [["CONTINUE", "LEAVE THE NIGHT"], ["Yes, I'm off", "No"]]]
 const HINTS := [["Cold one. Back to the party.", "Drink some water and go to bed."], ["The night ends here.", "Stay. Obviously."]]
 const LABEL_Y := 199.0
 const STRIP_Y := 224.0
@@ -28,6 +30,7 @@ void fragment() {
 static var _backdrop: Shader
 
 var _on_give_up: Callable
+var _night := false    # co-op: "give up" is about the whole night, not a minigame
 var _mouse := Input.MOUSE_MODE_CAPTURED
 var _scale := 1.0
 var _was_paused := false
@@ -51,6 +54,7 @@ static func open(tree: SceneTree, on_give_up: Callable) -> Node:
 		return null
 	var m: CanvasLayer = load("res://scripts/pause_menu.gd").new()
 	m._on_give_up = on_give_up
+	m._night = Net.running and on_give_up.is_valid() and on_give_up.get_object() is Node and (on_give_up.get_object() as Node).is_in_group("player")
 	tree.root.add_child(m)
 	return m
 
@@ -59,14 +63,15 @@ func _ready() -> void:
 	layer = 80   # over the HUD (20), minigames (50) and the ending (60), under the notes window (100)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_born = Engine.get_process_frames()
-	_mouse = Input.mouse_mode
+	_mouse = Settings.mouse_mode
 	_scale = Engine.time_scale
 	_was_paused = get_tree().paused
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if Net.running:   # co-op: the night goes on, only this player stands still
 		_froze = Net.local() != null and not Net.local().frozen
 		if _froze:
 			Net.local().frozen = true
+		Net.host_lost.connect(_host_lost)
 	else:
 		Engine.time_scale = 0.0
 		get_tree().paused = true
@@ -74,8 +79,23 @@ func _ready() -> void:
 
 var _froze := false   # co-op, see _ready()
 
+# The night is gone under the menu: away with it, the main menu has the mouse.
+func _host_lost() -> void:
+	_mouse = Input.MOUSE_MODE_VISIBLE
+	_scale = 1.0
+	_was_paused = false
+	_froze = false
+	_leaving = false
+	queue_free()
+
+# Co-op: something else still holds the player (a game, a scene).
+func _held() -> bool:
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	var party := get_tree().get_first_node_in_group("party")
+	return (jobs != null and jobs.busy) or (party != null and party.stage != "" and not party.easy)
+
 func _exit_tree() -> void:
-	if _froze and Net.local() != null:
+	if _froze and Net.local() != null and not _held():
 		Net.local().frozen = false
 	if not _leaving or is_inside_tree() and get_tree().paused != _was_paused:
 		_restore()
@@ -99,7 +119,8 @@ func _build() -> void:
 		_backdrop.code = BACKDROP
 	var back := ShaderMaterial.new()
 	back.shader = _backdrop
-	_rect(Rect2(0, 0, 320, 240), Color.WHITE).material = back
+	var view := Settings.picture(layer)   # a tall pane: the backdrop and the strip reach its edges
+	_rect(view, Color.WHITE).material = back
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(320, 240)
 	_vp.own_world_3d = true
@@ -115,9 +136,9 @@ func _build() -> void:
 	pre.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	pic.material = pre
 	_root.add_child(pic)
-	_rect(Rect2(0, STRIP_Y, 320, 240 - STRIP_Y), Color(0.03, 0.015, 0.04, 0.82))
+	_rect(Rect2(0, STRIP_Y, 320, view.end.y - STRIP_Y), Color(0.03, 0.015, 0.04, 0.82))
 	_hint = _text(Rect2(60, STRIP_Y, 254, 16), 10, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(Rect2(6, STRIP_Y, 60, 16), 10, HORIZONTAL_ALIGNMENT_LEFT).text = "ESC  back"
+	_text(Rect2(6, STRIP_Y, 60, 16), 10, HORIZONTAL_ALIGNMENT_LEFT).text = Settings.pad("ESC  back", "BACK")
 	_line = _text(Rect2(0, 56, 320, 16), 10, HORIZONTAL_ALIGNMENT_CENTER)
 	_line.add_theme_color_override("font_outline_color", Tape.INK)
 	_line.add_theme_constant_override("outline_size", 4)
@@ -125,7 +146,8 @@ func _build() -> void:
 	for page in 2:
 		var row: Array = []
 		for i in 2:
-			var t := Tape.new(marker, NAMES[page][i], Vector2(160, LABEL_Y), 14)
+			var names: Array = COOP_NAMES[int(Net.client())] if _night else NAMES
+			var t := Tape.new(marker, names[page][i], Vector2(160, LABEL_Y), 14)
 			_root.add_child(t)
 			row.append(t)
 		_items.append(row)
@@ -166,6 +188,10 @@ func _page(confirm: bool, sel: int) -> void:
 	_confirm = confirm
 	_table.go(int(confirm))
 	_line.text = LINES[randi() % LINES.size()] if confirm else ""
+	if confirm and _night:
+		var warn := not Net.client()   # the host takes everybody with them
+		_line.text = "THIS ENDS THE NIGHT FOR ALL %d OF YOU!" % Net.count() if warn else "The others party on without you."
+		_line.add_theme_color_override("font_color", Color(1.0, 0.3, 0.2) if warn else Color(1.0, 0.95, 0.85))
 	_select(sel)
 	_place()
 
@@ -173,6 +199,8 @@ func _select(i: int) -> void:
 	_sel = i
 	_table.select(i)
 	_hint.text = HINTS[int(_confirm)][i]
+	if _night and (i == 1 if not _confirm else i == 0):
+		_hint.text = ("Leave. The night goes on." if Net.client() else "Ends the night for everybody.")
 	for p in 2:
 		for j in 2:
 			var t: Control = _items[p][j]
@@ -247,6 +275,9 @@ func _leave(give: bool, key: int) -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _process(_dt: float) -> void:
+	if Net.running and not _leaving and Net.local() != null and not Net.local().frozen:   # something let go of them meanwhile
+		Net.local().frozen = true
+		_froze = true
 	var now := Time.get_ticks_usec()
 	var dt := minf((now - _last) / 1e6, 0.1)
 	_last = now
@@ -272,5 +303,5 @@ func _process(_dt: float) -> void:
 
 func _restore() -> void:
 	Engine.time_scale = _scale
-	Input.mouse_mode = _mouse
+	Settings.mouse_mode = _mouse
 	get_tree().paused = _was_paused

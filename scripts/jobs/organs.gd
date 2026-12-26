@@ -294,7 +294,7 @@ func tick(party: Node, dt: float) -> void:
 	raided = party.raided and not fake.has("danger")
 	cops = party.cops_here and not fake.has("danger")
 	fun = float(fake.get("fun", party.fun))
-	need = party.drunk_needed() / party.DRUNK_MAX * 100.0
+	need = (party.PRO_DRUNK if party.drunk_needed() > 0.0 else 0.0) / party.DRUNK_MAX * 100.0   # co-op: one's share of the sum
 	sober = need > 0.0 and party.sober_left >= 0.0
 	spin += dt
 	advance(dt)

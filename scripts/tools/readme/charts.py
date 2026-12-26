@@ -60,14 +60,14 @@ def bars(name, title, sub, rows):
 lo, hi, curve = const(party, "AURA_LOW"), const(party, "AURA_HIGH"), const(party, "AURA_CURVE")
 def factor(a):
     return 1 + ((hi if a >= 0 else lo) - 1) * (abs(a) / 100) ** curve
-lines("chart_aura.svg", "Aura bends your fun", "Multiplier on fun, by hidden aura", (-100, 100), (0, 2.2),
+lines("chart_aura.svg", "Radiant or stinky bends your fun", "Multiplier on fun: stinky on the left, radiant on the right", (-100, 100), (0, 2.2),
       [("fun you gain", factor), ("fun you lose", lambda a: 1 / factor(a))], [-100, -50, 0, 50, 100], [0, 0.5, 1, 1.5, 2], "aura",
       lambda v: f"×{v:g}")
 
 # ---------- fights ----------
 frm, low_talk = const(party, "FIGHT_FROM"), const(party, "LOW_TALK")
 mood = lambda d: min(max((d - frm) / (100 - frm), 0), 1)
-lines("chart_fight.svg", "Will it come to a fight?", "Chance per roll, aura 0 or better, no cool-guy protection, peace after the last fight over",
+lines("chart_fight.svg", "Will it come to a fight?", "Chance per roll, not stinky, no cool-guy protection, peace after the last fight over",
       (0, 100), (0, 100), [(f"{n} (×{e:g})", lambda d, e=e: 100 * min(mood(d) * e, 1)) for n, e in
       [("walk-up", 1.0), ("unserved guest", 1.5), ("very aggressive, turned away", 2.0)]],
       [0, 25, 50, 75, 100], [0, 25, 50, 75, 100], "danger", lambda v: f"{v:g}%")

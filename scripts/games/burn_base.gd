@@ -110,6 +110,7 @@ func spawn(kind: int, at: Vector2, vel: Vector2, life: float, px := 1) -> void:
 		"wob": randf_range(3.0, 7.0), "sway": randf_range(6.0, 22.0)})
 
 func _draw_bits() -> void:
+	_over.draw_set_transform(Vector2(0, maxf(size.y - 240.0, 0.0)))   # they rise from the bottom edge (tall pane: lower)
 	for b in _bits:
 		var k: float = b.age / b.life
 		var at := (b.pos as Vector2).floor()

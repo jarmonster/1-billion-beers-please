@@ -21,6 +21,9 @@ const Rooms = preload("res://scripts/rooms.gd")
 const Fried = preload("res://scripts/fried.gd")
 const ChoreApp = preload("res://scripts/jobs/chore_app.gd")
 
+# Co-op: the flatmates and the errands are the host's. A friend's phone asks for them (net_watch -> net_state), sends its
+# orders there (net_order) and gets the answers of whom it sent (net_say).
+const NET := ["net_watch", "net_order", "net_state", "net_say", "close"]
 const HOUSE := "The House"
 const NAMES := ["Juan", "Sophia", "Katharina", "Sophie", "Caro", "Johannes", "Pia"]
 const STATE_COL := {"sober": Color(0.16, 0.62, 0.28), "tipsy": Color(0.85, 0.55, 0.05), "drunk": Color(0.82, 0.15, 0.12)}
@@ -87,6 +90,9 @@ var _question_t := 0.0        # ... and how long they have been up
 var _calm_t := 0.0            # s since a key other than Enter
 var _app := false             # the pinned chat is drawn as FLATTASTIC
 var _typing := ""             # who is writing right now ("" = nobody)
+var _watch := {}              # host: peer ids of the friends whose phone is up
+var _watch_t := 0.0
+var _far := {}                # client: {"mates": [...], "todos": [...]} as the host said
 
 func setup(j: Node) -> void:
 	jobs = j
@@ -232,12 +238,15 @@ func _styled(who: String, line: String) -> String:
 	return out.left(1).to_upper() + out.substr(1) + tail
 
 func _say(who: String, key: String, sub := "") -> void:
+	if _away():   # they ordered it: it goes to their phone
+		Net.tell(Net.who(), "phone", "net_say", [who, key, sub])
+		return
 	message(who, _styled(who, _line(key, sub)))
 
 # Where the job is: the module knows (place()), else its marker.
 func _place(id: String) -> String:
 	var at: Vector3 = jobs.active[id].where if jobs.active.has(id) else Vector3.INF
-	if jobs.active.has(id) and jobs.modules[id].has_method("place"):
+	if jobs.active.has(id) and jobs.modules.has(id) and jobs.modules[id].has_method("place"):
 		at = jobs.modules[id].place()
 	if at == Vector3.INF:
 		return ""
@@ -257,19 +266,83 @@ func _job_started(id: String) -> void:
 
 # Somebody writes that job `id` has come up.
 func announce(id: String) -> void:
-	var who: String = NAMES.pick_random()
+	var who: String = _here().pick_random()
 	var table: Dictionary = _text.get("jobs", {})
 	var line := str(table.get(id, table.get("default", ["{title}"])).pick_random())
 	message(who, _styled(who, line.replace("{place}", _place(id)).replace("{title}", jobs.title(id))))
 
 func _too_loud(key: String) -> void:
-	var who: String = NAMES.pick_random()
+	var who: String = _here().pick_random()
 	var room := str(_text.get("rooms", {}).get("room5" if key == "1:Room 5" else "attic", key))
 	message(who, _styled(who, _line("too_loud").replace("{room}", room)))
 
 func _report(who: String, task: String, what: String) -> void:
 	if what != "gave_up":   # they already wrote why
-		_say(who, what, who if what.ends_with("_drunk") else task)   # drunk lines: each their own
+		var sub := who if what.ends_with("_drunk") else task   # drunk lines: each their own
+		if what == "own":   # nobody sent them: everybody hears it
+			Net.tell(null, "phone", "net_say", [who, what, sub])
+			message(who, _styled(who, _line(what, sub)))
+			return
+		_say(who, what, sub)
+
+# Who is at the party tonight (co-op: some are missing).
+func _here() -> Array:
+	return NAMES.filter(func(n: String) -> bool: return not n in Net.missing)
+
+# ---------- co-op ----------
+
+# The one being served is on another computer.
+func _away() -> bool:
+	return Net.running and not Net.is_local(Net.who())
+
+func net_say(who: String, key: String, sub: String) -> void:
+	_say(who, key, sub)
+
+func net_watch(on: bool) -> void:
+	if not _away():
+		return
+	if on:
+		_watch[Net.id_of(Net.who())] = true
+		_watch_t = 0.0
+	else:
+		_watch.erase(Net.id_of(Net.who()))
+
+func net_order(key: String, who: String) -> void:
+	if not _away() or not who in _here() or not Net.state().stage == "" and not Net.state().easy:
+		return
+	for t: Dictionary in _todos():
+		if t.key == key:
+			t.go.call(who)
+			return
+	_say(who, "no")
+
+func net_state(d: Dictionary) -> void:
+	_far = d
+	_refresh()
+
+# What a friend's phone needs: plain values.
+func _pack() -> Dictionary:
+	var mates := _mates_list().map(func(m: Dictionary) -> Dictionary:
+		return {"name": m.name, "busy": m.busy, "state": m.state, "at": _at(m)})
+	var todos := _todos().map(func(t: Dictionary) -> Dictionary:
+		var out := {"key": t.key, "text": t.text, "at": t.at}
+		if t.has("who"):
+			out["who"] = t.who
+		return out)
+	return {"mates": mates, "todos": todos}
+
+func _send_watched(dt: float) -> void:
+	for id: int in _watch.keys():
+		if not Net.roster.has(id):
+			_watch.erase(id)
+	_watch_t -= dt
+	if _watch.is_empty() or _watch_t > 0.0:
+		return
+	_watch_t = 0.5
+	for id: int in _watch:
+		var p := Net.player(id)
+		if p != null:
+			Net.tell(p, "phone", "net_state", [Net.as_player(p, _pack)])
 
 # ---------- orders ----------
 
@@ -281,12 +354,23 @@ func _bar() -> Node:
 func _todo_text(t: Dictionary) -> String:
 	return str(_text.get("todo", {}).get(t.id, t.get("label", t.id)))
 
-func _mate(who: String) -> Dictionary:
+# The flatmates there are, as flatmates.list() gives them; on a client as the host said.
+func _mates_list() -> Array:
+	if Net.client():
+		return _far.get("mates", [])
 	var f := _mates_node()
-	if f != null:
-		for m: Dictionary in f.list():
-			if m.name == who:
-				return m
+	return f.list() if f != null else []
+
+func _at(m: Dictionary) -> Vector3:
+	if m.has("at"):
+		return m.at
+	var c: Node3D = m.char
+	return c.global_position if is_instance_valid(c) else Vector3.INF
+
+func _mate(who: String) -> Dictionary:
+	for m: Dictionary in _mates_list():
+		if m.name == who:
+			return m
 	return {}
 
 # Sends `who` on `task`; false (and they say why) if they cannot.
@@ -352,6 +436,13 @@ func _age(t: Dictionary) -> float:
 # [{"key", "text", "at": Vector3 or INF, "go": Callable(who), "who": only this one}]
 func _todos() -> Array:
 	var out := []
+	if Net.client():
+		for t: Dictionary in _far.get("todos", []):
+			var row := t.duplicate()
+			var key := str(t.key)
+			row["go"] = func(who: String) -> void: Net.ask("phone", "net_order", [key, who])
+			out.append(row)
+		return out
 	var f := _mates_node()
 	if f == null:
 		return out
@@ -377,9 +468,9 @@ func _todos() -> Array:
 # All names, sober, tipsy, drunk, each the nearest first: fixed while step 2 is open, so the rows don't jump about.
 func _ranked(at: Vector3) -> Array:
 	var rank := {}
-	for m: Dictionary in _mates_node().list():
-		var c: Node3D = m.char
-		rank[m.name] = {"sober": 0.0, "tipsy": 1000.0, "drunk": 2000.0}[m.state] + (c.global_position.distance_to(at) if at != Vector3.INF and is_instance_valid(c) else 0.0)
+	for m: Dictionary in _mates_list():
+		var there := _at(m)
+		rank[m.name] = {"sober": 0.0, "tipsy": 1000.0, "drunk": 2000.0}[m.state] + (there.distance_to(at) if at != Vector3.INF and there != Vector3.INF else 0.0)
 	var names: Array = rank.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return rank[a] < rank[b])
 	return names
@@ -408,7 +499,7 @@ func _options() -> Array:
 			var t: Dictionary = still[0]
 			for who: String in _todo.names:
 				var m := _mate(who)
-				if m.busy:
+				if m.is_empty() or m.busy:
 					continue
 				out.append({"text": who, "state": m.state, "say": _ask(t, who), "cb": func() -> void:
 					_todo = {}
@@ -469,16 +560,22 @@ func _usable() -> bool:
 	return not jobs.busy and not jobs.locked and (party == null or party.hands_free())
 
 func close() -> void:
+	if _away():   # a module of the host shuts theirs
+		Net.tell(Net.who(), "phone", "close")
+		return
 	_set_open(false)
 
 func _set_open(on: bool) -> void:
 	if on == open or (on and _full()):
 		return
 	open = on
+	if Net.client():
+		_far = {}
+		Net.ask("phone", "net_watch", [on])
 	var inv := jobs.get_node_or_null("inventory")
 	if on and inv != null and inv.get("open") == true:
 		inv.close()
-	var p := Net.who()
+	var p := Net.local()
 	if p != null and p.has_method("phone"):
 		p.phone(on)
 	if on:
@@ -657,6 +754,8 @@ func _input(e: InputEvent) -> void:
 func _process(dt: float) -> void:
 	_clock += dt
 	_mates_node()   # connect to the reports as soon as the flatmates exist
+	if Net.running and not Net.client():
+		_send_watched(dt)
 	var party := get_tree().get_first_node_in_group("party")
 	if _sound == null and party != null:
 		_sound = party.get_node_or_null("sound")
@@ -667,6 +766,7 @@ func _process(dt: float) -> void:
 		_set_open(false)
 	var on_stage: bool = party != null and party.stage in ["police", "fight", "blackout", "ending"] and not party.easy
 	_layer.visible = not jobs.busy and not on_stage
+	_toast.position.y = Settings.drop(21, 20)   # the banner hangs at the top with the tickets (tall picture), the phone at the bottom
 	if _layer.visible and _toast_t > 0.0:
 		_toast_t = maxf(_toast_t - dt, 0.0)
 		_toast_age += dt
@@ -797,10 +897,9 @@ func _draw() -> void:
 		x += 19
 	else:
 		var free := 0
-		var f := _mates_node()
-		for m: Dictionary in (f.list() if f != null else []):
+		for m: Dictionary in _mates_list():
 			free += int(not m.busy)
-		status = "%d of %d are free" % [free, NAMES.size()]
+		status = "%d of %d are free" % [free, _here().size()]
 	_put(_body, x, o.y + 9, _chat, Color.WHITE, 80)
 	if _typing == _chat:
 		status = "typing..."
@@ -924,6 +1023,8 @@ func _draw_footer() -> void:
 		text = "Up/Down choose  Enter open  " + text
 	else:
 		text = ("" if _opts.is_empty() else "Up/Down  Enter send  ") + "Bksp back  " + text
+	if Settings.pane:
+		text = ("Tap: open  Swipe down: close" if _list else ("" if _opts.is_empty() else "Tap: send  ") + "Swipe left: back")
 	var f := ThemeDB.fallback_font
 	var size := 7
 	while size > 5 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > SCREEN.size.x - 2:
@@ -1008,8 +1109,6 @@ func banner_end() -> float:
 
 func _draw_toast() -> void:
 	var hud := jobs.get_node_or_null("hud")
-	var shift: Variant = hud.get("_bar") if hud != null else null
-	var panel: bool = shift is Dictionary and not (shift as Dictionary).is_empty()   # the bar shift's meters, top right
 	if _toast_t > 0.0:   # slides in from the left below the notes, which it never covers, rests, goes back
 		var k := clampf(minf(_toast_age, _toast_t) / SLIDE_T, 0.0, 1.0)
 		k = 1.0 - (1.0 - k) * (1.0 - k)
@@ -1029,7 +1128,7 @@ func _draw_toast() -> void:
 		return
 	var t := "%d new (%s)" % [_unread(), Settings.key_name("phone")]
 	var tw := _width(t) + 10
-	var px := (204.0 if panel else 318.0) - tw
+	var px := 318.0 - tw
 	var tickets: Variant = hud.get("tickets") if hud != null else null
 	var py := 4.0
 	if tickets != null:

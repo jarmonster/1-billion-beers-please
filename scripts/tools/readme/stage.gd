@@ -262,3 +262,30 @@ func s_menu() -> void:
 	m._show("difficulty")
 	await wait(3.0)
 	await save("menu_difficulty")
+
+# What the two hidden meters look like: the tutorial's showing (tutorial/show_states.gd), 24 frames of every state,
+# <out>/<set><i>/f_000.png. A quiet wall, so that the GIFs stay small.
+func s_feel() -> void:
+	meters(60.0, 10.0, 8.0)
+	for c: Node3D in get_tree().get_nodes_in_group("characters"):
+		c.global_position.y -= 80.0
+	crowd.process_mode = Node.PROCESS_MODE_DISABLED
+	stand(Vector3(11.0, 3.05, 7.7), Vector3(11.0, 4.2, 12.0))
+	var show: Node = load("res://scripts/tutorial/show_states.gd").new()
+	add_child(show)
+	var data: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/tutorial.json")) as Dictionary).shows
+	show.data = data
+	show.jobs = jobs
+	show.party = party
+	show.phone = jobs.get_node("phone")
+	for key: String in ["stress", "aura"]:
+		for st: Dictionary in data[key].states:
+			st.secs = 99.0
+		show.start([key])
+		for i in data[key].states.size():
+			show._enter(i)
+			await wait(2.5)
+			DirAccess.make_dir_recursive_absolute("%s/%s%d" % [out, key, i])
+			for f in 24:
+				await save("%s%d/f_%03d" % [key, i, f])
+				await wait(2.0 / 30.0)

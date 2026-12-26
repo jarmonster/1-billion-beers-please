@@ -7,6 +7,7 @@ extends RefCounted
 const Merge = preload("res://scripts/merge.gd")
 const Pace = preload("res://scripts/pace.gd")
 const L = preload("res://scripts/house_layout.gd")
+const Garden = preload("res://scripts/garden/garden.gd")
 const CELL := 3.0
 # [x0, z0, x1, z1, floors, wall colour, roof]
 const HOUSES := [
@@ -72,7 +73,8 @@ static func build(h) -> void:
 	if Pace.due(): await Pace.rest(h)
 	_lamps(h)
 	if Pace.due(): await Pace.rest(h)
-	_gardens(h, rng, rects)
+	_gardens(rng, rects)
+	await Garden.commit(h, garden_end())
 
 # ---------- helpers ----------
 
@@ -136,13 +138,12 @@ static func _ground(h) -> void:
 
 # Fences, hedges around the player's lot and invisible walls at the ends of the street.
 static func _boundaries(h) -> void:
-	var hedge: String = h.tint("leaves", Color(0.6, 0.78, 0.55))
 	var ze := garden_end()
 	var hx0: float = L.X0 - 9.5
 	var hx1: float = L.W + 2.5
-	h._box(Vector3(hx0, 0, ze - 0.5), Vector3(hx0 + 1.0, 2.2, 20.7), hedge)
-	h._box(Vector3(hx1 - 1.0, 0, ze - 0.5), Vector3(hx1, 2.2, 20.7), hedge)
-	h._box(Vector3(hx0, 0, ze - 0.5), Vector3(hx1, 2.2, ze + 0.5), hedge)
+	for r: Array in [[hx0, ze - 0.5, hx0 + 1.0, 20.7], [hx1 - 1.0, ze - 0.5, hx1, 20.7], [hx0, ze - 0.5, hx1, ze + 0.5]]:
+		Garden.hedge(r, true)
+		h._collider(Vector3(r[0], 0, r[1]), Vector3(r[2], 2.2, r[3]))
 	# street fences continue past the original patch; school fence across the street (gap: Roonstrasse)
 	h._box(Vector3(-125, -0.02, 20.7), Vector3(-45, 1.4, 20.79), "fence")
 	h._box(Vector3(60, -0.02, 20.7), Vector3(125, 1.4, 20.79), "fence")
@@ -304,89 +305,26 @@ static func _sheds(h) -> void:
 static func _avenue(h) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	var meshes := _tree_meshes()
 	for i in 20:
 		var x := -99.0 + 11.0 * i
 		if absf(x + 3.0) > 4.5:   # keep the driveway exit free
-			_street_tree(h, meshes, x, 22.5, rng.randf_range(2.9, 3.6))
+			Garden.street_tree(x, 22.5, rng.randf_range(2.9, 3.6))
 		var xs := -93.5 + 11.0 * i
 		if xs < 44.0 or xs > 64.0:   # Roonstrasse mouth
-			_street_tree(h, meshes, xs, 37.5, rng.randf_range(2.9, 3.6))
+			Garden.street_tree(xs, 37.5, rng.randf_range(2.9, 3.6))
 	# trees along Roonstrasse
 	for k in 5:
-		_street_tree(h, meshes, 48.5, 45.0 + 12.0 * k, 2.6)
-		_street_tree(h, meshes, 59.5, 51.0 + 12.0 * k, 2.6)
+		Garden.street_tree(48.5, 45.0 + 12.0 * k, 2.6)
+		Garden.street_tree(59.5, 51.0 + 12.0 * k, 2.6)
 	# trees in the player's back garden (collide) and front yard
 	var ze := garden_end()
-	h.solid = true   # inside the property
-	for t in [[-4.0, L.N - 4.8, 2.6], [2.5, L.N - 6.8, 2.8], [11.0, L.N - 4.8, 2.4], [14.0, ze + 2.2, 2.6], [8.0, ze + 2.2, 2.6],
+	for t: Array in [[-4.0, L.N - 4.8, 2.6], [2.5, L.N - 6.8, 2.8], [11.0, L.N - 4.8, 2.4], [14.0, ze + 2.2, 2.6], [8.0, ze + 2.2, 2.6],
 			[-1.0, ze + 2.0, 2.4], [-7.5, 10.0, 1.8], [13.5, 17.25, 1.6], [6.0, 18.0, 1.5]]:
-		h._tree(t[0], t[1], t[2])
-	h.solid = false
-
-static var _crown := []
-
-# Tree crown of radius ~1: four lumpy flat-shaded balls grown into each other (mesh arrays, no index).
-static func crown() -> Array:
-	if not _crown.is_empty():
-		return _crown
-	var vs := PackedVector3Array()
-	var ns := PackedVector3Array()
-	for b: Array in [[Vector3(0, 0.18, 0), 0.8], [Vector3(0.48, -0.22, 0.2), 0.56], [Vector3(-0.42, -0.18, 0.34), 0.58], [Vector3(-0.08, -0.26, -0.5), 0.56]]:
-		var sm := SphereMesh.new()
-		sm.radius = 1.0
-		sm.height = 1.8
-		sm.radial_segments = 6
-		sm.rings = 3
-		var a := sm.get_mesh_arrays()
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		for i in v.size():
-			var q := (v[i] * 100.0).round()   # same bump for the vertices the seam shares
-			v[i] = (b[0] as Vector3) + v[i] * float(b[1]) * (1.0 + 0.24 * sin(q.x * 0.071 + q.y * 0.113 + q.z * 0.057 + float(b[1]) * 40.0))
-		for i in range(0, idx.size(), 3):
-			var n := (v[idx[i + 2]] - v[idx[i]]).cross(v[idx[i + 1]] - v[idx[i]])
-			if n.length() < 1e-5:
-				continue
-			n = n.normalized()
-			for k in 3:
-				vs.append(v[idx[i + k]])
-				ns.append(n)
-	_crown.resize(Mesh.ARRAY_MAX)
-	_crown[Mesh.ARRAY_VERTEX] = vs
-	_crown[Mesh.ARRAY_NORMAL] = ns
-	return _crown
-
-static func _tree_meshes() -> Dictionary:
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.18
-	trunk.bottom_radius = 0.25
-	trunk.height = 1.6
-	trunk.radial_segments = 5
-	trunk.rings = 1
-	return {"trunk": Merge.of(trunk), "crown": crown()}   # arrays: batched via h.add_mesh
-
-# Collides when within the original patch, otherwise visual only (cheap shared meshes).
-static func _street_tree(h, meshes: Dictionary, x: float, z: float, r: float) -> void:
-	_vtree(h, meshes, x, z, r)
-	if h.solid and (absf(x) < 100.0 or z > 40.0):   # (outdoors are visual only now)
-		var cs := CollisionShape3D.new()
-		var sh := CylinderShape3D.new()
-		sh.radius = 0.3
-		sh.height = 4.0
-		cs.shape = sh
-		cs.position = Vector3(x, 2.0, z)
-		h.body.add_child(cs)
-
-static func _vtree(h, meshes: Dictionary, x: float, z: float, r: float) -> void:
-	h.add_mesh(meshes.trunk, "bark", Transform3D(Basis.from_scale(Vector3(1.0, r * 0.9, 1.0) * 1.2), Vector3(x, r * 0.8 * 0.9 * 1.2, z)), false)
-	var shade := fmod(absf(x * 7.3 + z * 3.1), 3.0)
-	var tints := [Color(0.75, 0.9, 0.7), Color(0.55, 0.75, 0.55), Color(0.9, 0.95, 0.75)]
-	h.add_mesh(meshes.crown, h.tint("leaves", tints[int(shade)]), Transform3D(Basis(Vector3.UP, x * 1.7 + z).scaled(Vector3(r, r * 1.05, r)), Vector3(x, r * 2.3, z)), false)
+		Garden.tree(t[0], t[1], t[2])
+		h._collider(Vector3(t[0] - 0.25, 0, t[1] - 0.25), Vector3(t[0] + 0.25, 3.0, t[1] + 0.25))   # trunk
 
 # Back gardens / school grounds: many visual-only trees, rejecting building footprints and the player's lot.
-static func _gardens(h, rng: RandomNumberGenerator, rects: Array[Rect2]) -> void:
-	var meshes := _tree_meshes()
+static func _gardens(rng: RandomNumberGenerator, rects: Array[Rect2]) -> void:
 	var lot := Rect2(-12, garden_end() - 1.5, 35, 22 - garden_end() + 1.5)
 	var spots := [[Rect2(-120, -58, 240, 12), 24], [Rect2(-70, -31, 135, 29), 22], [Rect2(-110, 3, 55, 15), 6], [Rect2(40, 40, 8, 4), 0],
 		[Rect2(-90, 42, 135, 70), 24], [Rect2(64, 14, 50, 6), 4]]
@@ -404,13 +342,12 @@ static func _gardens(h, rng: RandomNumberGenerator, rects: Array[Rect2]) -> void
 					ok = false
 					break
 			if ok:
-				_vtree(h, meshes, p.x, p.y, rng.randf_range(2.0, 3.4))
+				Garden.far_tree(p.x, p.y, rng.randf_range(2.0, 3.4))
 				placed += 1
 	# hedge lines between neighbouring gardens (visual)
-	var hedge: String = h.tint("leaves", Color(0.55, 0.72, 0.5))
-	for hd in [[-34.5, -28.0, -33.5, 20.0], [39.5, -28.0, 40.5, 20.0], [-60.0, -28.0, -59.0, 20.0], [-45.0, -28.0, 62.0, -27.0],
+	for hd: Array in [[-34.5, -28.0, -33.5, 20.0], [39.5, -28.0, 40.5, 20.0], [-60.0, -28.0, -59.0, 20.0], [-45.0, -28.0, 62.0, -27.0],
 			[-125.0, -28.0, -46.0, -27.0], [-45.0, 39.4, 46.0, 40.4]]:
-		_v(h, Vector3(hd[0], 0, hd[1]), Vector3(hd[2], 1.8, hd[3]), hedge, false, 4.0)
+		Garden.hedge(hd, false)
 
 # ---------- street lamps ----------
 

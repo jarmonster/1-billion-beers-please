@@ -277,3 +277,70 @@ both get the same move on the same beat. ctx `{"design": "a"/"b"/"c", "seed": in
 `loaded()` once this computer is ready, `begun` when all are. Looks: `scripts/net/looks.gd` (`COUNT`, `look(i)`).
 - Tests: `tasks/coop/two.sh <port> <secs> [client script] [host args]` (host + client, about 25 s) and `tasks/coop/solo.sh` (solo against the backup: must print SOLO SAME).
 - **Scratch folder of the co-op round: `$TMPDIR/coop/<yourname>/`** (create it). The older `/private/tmp/claude-501/...` paths are closed: do not use them any more.
+
+### Phase 2: gameplay (rules for every agent)
+- User's picks (2026-12-24): dance **A and C, drawn at random each time** (B is out). Guests, flatmates and friends hold beers the same way.
+- **Godot runs: every single one through `tasks/coop/slot.sh`** (at most 3 at once on this 8 GB Mac, it waits for a free place): `tasks/coop/slot.sh perl -e 'alarm 90; exec @ARGV' <godot> --headless ...`,
+  two-game tests `tasks/coop/slot.sh -2 tasks/coop/two.sh <your port> <secs> ...`. Tests about a minute, no long playthroughs. The user tests the game themselves.
+- The folder is a git repository now (`git diff`, `git show HEAD:<file>` to compare). Only the main session commits and pushes: no commit, push, stash, checkout, reset or clean.
+- Shared files belong to the main session: `jobs/jobs.gd`, `party/party.gd`, `net/*`, `player.gd`. Need something there? Work around it with a guard or name the exact lines in your report.
+- Already registered: jobs `duo_bar`, `brawl`, `dance` (`jobs.gd` JOBS / MODULES / DUO, costs in `party.gd` TASKS, short titles in `tickets.gd`). Modules: `scripts/jobs/{duo_bar,brawl,dance}_job.gd`, `can_start()` only with `Net.count() >= 2`.
+- Module code runs on the host for all players. The one who clicked is `Net.who()`: keep it (`var who := Net.who()`) before any `await`. What a client must see and the mirror does not catch by itself
+  (header of `net/mirror.gd`) you report with `add` / `thing` + `push`. List in your report what a friend sees and what not.
+- After your change: parse check without new warnings, `tasks/coop/slot.sh -2 tasks/coop/solo.sh` prints SOLO SAME, one `two.sh` run of your feature.
+
+## Local co-op contracts (one screen, phones as controllers; plan: ~/.claude/plans/prancy-squishing-jellyfish-of-c6581a66-c34f-4a10-b1da-4a78c77b72ea.md)
+- **Shell** (the visible window, `scripts/local/shell.gd`) shows the pictures of the **panes** (hidden copies of the game, one per player, `scripts/local/pane.gd`, joined through Net on 127.0.0.1). The phones talk only to the shell (`pad_server.gd`): page over HTTP port 8642, WebSocket port 8643 at the same address.
+- **Phone -> shell**, one JSON object per message:
+  - `{"t":"hi","token":"<from localStorage or empty>","name":"Nico","look":3}` first, also after a reconnect
+  - `{"t":"b","id":"use","on":1}` button down / `"on":0` up. ids: use drink smoke phone pockets drop jump pause up down left right ok back a1 a2 a3 a4 punch_l punch_r dodge_l dodge_r block forward throw hold swipe_l swipe_r
+  - `{"t":"s","x":0.0,"y":-1.0}` stick, -1..1, y up = -1, length >= 0.95 = run; `0,0` on release; at most 30 per second
+  - `{"t":"l","x":4.5,"y":-1.0}` look / aim: finger movement in CSS px since the last one, at most 60 per second
+  - `{"t":"v","x":0.0..1.0}` slider (volume)
+  - `{"t":"ping","n":12}` -> `{"t":"pong","n":12}`
+- **Shell -> phone**: `{"t":"you","n":1,"color":"#e8b23a","token":"..."}`, `{"t":"layout","id":"house"}` with id: lobby house list talk (`"n"`: number of answers) fight dance aim door hold volume watch, `{"t":"buzz","ms":40}`.
+- The phone lets go of everything on touchcancel, blur, hidden page, lost connection and change of layout.
+- Plain http in the local network: no motion sensors, no wake lock API, no internet, no external fonts or scripts. iPhone Safari (no full screen API, no vibration, safe areas, edge swipes, double-tap zoom) and Android Chrome. Landscape.
+- **Step 3 (build), decided 2026-12-25:** the controller is design B "plain": `data/pad/index.html` (A and C in docs/designs/pad_unused). Progress and findings: `tasks/context_local_coop.md`.
+- **pane.gd -> shell**, 10 x a second: `{"t":"state","layout","shared","fun","danger","time","steps"}`, optional `"n"` (talk: number of answers). `shared` = one big picture (player 1's), buttons then go to all panes.
+- `Settings.pane` (this copy is played with a phone), `Settings.pane_n`, `Settings.pad("normal text", "text for the phone")`, `Settings.key_name()` / `fill()` already give the phone's button names, `Settings.own_sound_only()` = this copy must not play what the whole house hears. Always `Settings.mouse_mode`, never `Input.mouse_mode`.
+- With `Settings.pane == false` nothing may change: solo and online co-op stay exactly as they are (check: `tasks/coop/slot.sh -2 tasks/coop/solo.sh` says SOLO SAME).
+- Testing: `tasks/coop/slot.sh -2 tasks/local/two.sh <seconds> [picture.png]` = shell, 2 hidden panes, 2 pretend phones (`tasks/local/phones.gd`; copy it to $TMPDIR for your own scripted presses, `P=<path>` in front of two.sh uses that one). It uses fixed ports: only one at a time, so ALWAYS through slot.sh -2 (waits for its turn). Never put DYLD_ variables in front of perl. Keep every run under a minute. Parse check after every edit.
+
+## Round "gestures + quick lobby + WG board" (2026-12-25). Plan: ~/.claude/plans/prancy-squishing-jellyfish-of-c6581a66-c34f-4a10-b1da-4a78c77b72ea.md (approved: sections 1-3 are the spec)
+**Rules for everybody**
+- Only the files you own (table in the plan). Need a line elsewhere? Name file, line and text in your report. No commit, push, stash, checkout, reset, clean. No deleting of files you did not create.
+- Never take the user's focus, keyboard, mouse or sound. Godot only through `tasks/coop/slot.sh` (it waits for a place; two-game tests `slot.sh -2`), `--headless` or `tasks/quiet/godot.sh`; that one refuses (75) while the user's game is open: then stay headless. Tests about a minute, no playthroughs. Scratch: `$TMPDIR/quick/<yourname>/`.
+- Read `docs/assets.md` first, reuse what is there. GDScript: explicit types for Variants, `preload`. Solo, tutorial and online co-op stay exactly the same: every new behaviour behind `Settings.quick` (or `Settings.pane`).
+- Showing (user, 2026-12-25): design variants are NOT opened one by one. The main session puts all on one page and opens that once. Texts on them short, plain, no made-up features. Then report. Report at most 10 lines: done / not done / files.
+
+**Phone messages, new.** Same transport as before (`b` = {"t":"b","id","on"}, a tap = on 1, about 70 ms later on 0; `s` stick, `l` finger movement).
+- layout `house`: `s`; `l`; `use` (tap); `still` on/off (finger resting on the right half >= 250 ms without moving, off when lifted or when it starts to move); `phone` (swipe up, upper right); `pocket` (swipe down, upper right); `pause`. Gone: drink, smoke, drop, pockets, jump.
+- layout `list` (phone, pockets, pause menu): `up` / `down` on touching, held: repeated on/off pairs after 350 ms every 130 ms, after 1.2 s every 70 ms; (the left half has only the arrows, no swipes); `ok` (tap right half); `away` (swipe down, upper right); `left` / `right` (sideways swipe, right half; in phone and pockets the game takes `left` as BACK, in the pause menu they change values); `l` (drag up / down that starts in the lower right).
+- layout `fight`: `punch_l` `punch_r` (tap on that half), `head_l` `head_r` (swipe up on that half), `dodge_l` `dodge_r` (swipe sideways, either half), `block` on while the finger that swiped down stays, `star` (both halves tapped within 80 ms, neither moved), `pause`.
+- layout `board`: `page_l` (previous) / `page_r` (next; finger moves left), `close` (swipe down). Whole screen, any place.
+- `lobby` message of phone 1: `level` 3 = quick lobby.
+**In the game**
+- `Settings.quick` true in every copy during the quick lobby, `Settings.practice` then, too. `scripts/local/quick.gd` hangs under main (node "Quick", group "quick"), `quick_list.gd` below it (host only).
+- Host runs all rules; the one who acted is `Net.who()`. Swipe down behind the bar calls (host, as that player) `leave_bar()` of `bar_shift_job.gd` (Sonnet 5 writes it; returns true if they were behind the bar; it finds out whether the solo or duo shift is meant).
+- `quick_list.gd` may call `jobs.start(id)`; the modules keep working normally with an active job in the quick lobby. "Everybody home" calls `leave_all()` of `bar_shift_job.gd` if there.
+
+## Local co-op, up to four (2026-12-25)
+- `PadServer.places` 4 in the lobby; `seat(who)` renumbers to 1..n at the start and sets `locked` (token or name gets back in, else "full"). `here()`, `boss()`, `next_free()`.
+- The "lobby" message has `boss` (who picks and starts). `shell.PLACES` = 4, `shell.places` = players of the running night; panes get `--crew=N`.
+- Tests: `N=4 tasks/coop/slot.sh -2 tasks/local/two.sh <s> [pic]`; 4 copies only with the machine to yourself.
+
+## Hold to drink and smoke (2026-12-26)
+- **pane.gd -> shell**, `state`: `"hold":1` while a resting finger would drink / smoke (`tap_consumes()`, not on a "(hold click)" thing). **Shell -> phone**: `{"t":"layout","id":"house","hold":1}`.
+- Phone, layout `house`: a `still` pressed with `hold` stays on until the finger is lifted; the finger may look about meanwhile. Without `hold` it goes off on moving, as before. `smoke` (aim layout) is press / release.
+- `player.gd`: a held C / V / mouse button keeps the sip / puff going (`_holding`, checked against `Input` every frame; `frozen` clears it). The party event counts at each swallow / drag.
+- `Character.burn(item, left 0..1)` shortens a cigarette. `friend.gd describe()`: [1] swallows left (0 = no cigarette), [5] held at the mouth. `Net.VERSION` coop-2.
+- Your own cigarette is held near the mouth end (`player.gd CIG_GRIP`) and burns further down (`CIG_STUB`) than the outside one. `net_state()[2]` = lit state + 10 * drags finished.
+
+## Rooms out of sight are not drawn (2026-12-26, `scripts/room_sight.gd`)
+- Nothing is baked: right before each picture the node "RoomSight" (child of House) works out from `L.LEVELS` (rooms, walls, openings, stairs) and the garage which rooms can be seen from the camera, doors and windows always open, and gives that camera only those rooms' visual layers. `visible` is never touched. A new room, wall or opening in `layout.json` needs nothing; if the plan makes no sense (rooms overlap, the stairs have no outer wall) it warns and draws everything.
+- Furniture from `furniture.json` and doors get their rooms' layers when the house is built (`adopt()`), if they stand wholly in rooms; what touches the stairs, the balconies or the outside stays on layer 1 = always drawn. Everything made later (bottles, cups, crates, games' sets) is on layer 1 too: nothing to do. A piece that is moved, taken out or duplicated goes back to layer 1 by itself.
+- A piece of furniture with a part that swings out more than its own box (like the fridge's door): give `adopt()` the space it needs, as `_ready()` does for "FridgeDoor". A single part that wanders off into another room must be put on `layers = 1` before it goes.
+- People: only their body (shader `psx_char`) follows their hips from room to room; what they hold is always drawn.
+- Layers 2-17 are taken (18-20: hand with the phone). A tool that needs layers calls `load("res://scripts/room_sight.gd").stop(get_tree())` first (it switches itself off under tools/clip.gd). Other cameras with the default `cull_mask` see everything. A new hole between rooms that is not in the layout (hatch, broken wall) must become a portal in `_plan()`.
+- Tests without it: `load("res://scripts/room_sight.gd").off = true` before the house is built.

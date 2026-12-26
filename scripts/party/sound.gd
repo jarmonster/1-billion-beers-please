@@ -13,6 +13,8 @@ signal too_loud(key: String)
 
 const Rooms = preload("res://scripts/rooms.gd")
 const L = preload("res://scripts/house_layout.gd")
+const Sfx = preload("res://scripts/sfx.gd")
+const Garage = preload("res://scripts/garage.gd")
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
 const SETS := {"2:Living room": ["dj_mixer", "attic", Vector3(1.0, 0.45, 0.6)],
 	"1:Room 5": ["av_receiver", "room5", Vector3(0.6, 0.35, 0.55)]}   # furniture type, file, hotspot
@@ -25,6 +27,14 @@ const TOO_LOUD := 8.0        # a flatmate writes that it is getting loud
 const LOUD_T := 20.0
 const REMIND_T := 75.0
 const RATE := 22050
+# Co-op: the volumes are the host's (garage.gd's echo takes them to everybody); a friend's knob is turned on their computer;
+# knocks and clinks made by the host's modules are heard everywhere, each computer from its own player.
+const NET := ["net_open", "net_set", "net_closed", "sfx"]
+const SHARED := ["knock", "clink"]   # (doors and windows make their sound wherever they move)
+# Local co-op: what every copy makes at a place, so only the nearest player's copy plays it (the ambulance's "door" is the host's only).
+const HERE := ["knock", "clink", "window", "lock"]
+
+var _heard := {}     # client: [name, place] -> ms, so a sound sent twice (garage.gd sfx) plays once
 
 var party: Node
 var volume := {}
@@ -55,7 +65,10 @@ func setup(p: Node) -> void:
 		a.attenuation_filter_cutoff_hz = 20500.0
 		add_child(a)
 		a.position = Rooms.centre(key) + Vector3(0, 1.2, 0)
-		if a.stream != null:
+		if Settings.pane:   # _mix does the distance, from the best placed player
+			a.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+			a.max_distance = 0.0
+		if a.stream != null and not Settings.own_sound_only():
 			a.finished.connect(a.play)   # files that do not loop by themselves
 			a.play.call_deferred()
 		_players[key] = a
@@ -100,6 +113,23 @@ func silence() -> float:
 
 func set_volume(key: String, v: float) -> void:
 	volume[key] = clampf(v, 0.0, TOP)
+	if Net.client():
+		Net.ask("sound", "net_set", [key, volume[key]])
+
+func net_set(key: String, v: float) -> void:
+	if SETS.has(key) and is_finite(v):
+		set_volume(key, v)
+
+func net_open(key: String, v: float) -> void:
+	volume[key] = v
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	var g: Node = jobs.play("volume", {"key": key, "sound": self}) if jobs != null else null
+	if g != null:
+		await g.finished
+	Net.ask("sound", "net_closed")
+
+func net_closed() -> void:
+	Net.state().busy = false
 
 func _process(dt: float) -> void:
 	_mix()
@@ -121,17 +151,34 @@ func _process(dt: float) -> void:
 
 func _mix() -> void:
 	var cam := get_viewport().get_camera_3d()
+	var ears: Array[Vector3] = []
+	if cam != null:
+		ears.append(cam.global_position - Vector3(0, 1.4, 0))
+	if Settings.pane:   # one loudspeaker: as loud and as clear as for whoever is best placed
+		for p: Node3D in Net.players():
+			if p != Net.local():
+				ears.append(p.global_position)
+	var wall := muffled and (not Settings.pane or Garage.all_busy())
 	for key: String in SETS:
 		var v := loud(key)
 		var a: AudioStreamPlayer3D = _players[key]
-		var here := ""
-		var lvl := -1
-		if cam != null:
-			here = Rooms.room_at(cam.global_position - Vector3(0, 1.4, 0))
-			lvl = L.level_at(maxf(0.0, cam.global_position.y - 1.4))
-		var away := 0 if here == key else (1 if lvl == Rooms.level_of(key) else 1 + absi(lvl - Rooms.level_of(key)))
-		a.volume_db = -80.0 if v < 1.0 else linear_to_db(pow(v / 100.0, 1.6)) - 7.0 * away
-		_low[key].cutoff_hz = lerpf(_low[key].cutoff_hz, [18000.0, 1100.0, 420.0, 240.0][maxi(mini(away, 3), 2 if muffled else 0)], 0.08)
+		var db := -80.0
+		var away := 1 + absi(-1 - Rooms.level_of(key))   # no camera: as from nowhere
+		for i in ears.size():
+			var ear := ears[i]
+			var n := 0 if Rooms.room_at(ear) == key else 1
+			var lvl := L.level_at(maxf(0.0, ear.y))
+			if n == 1 and lvl != Rooms.level_of(key):
+				n += absi(lvl - Rooms.level_of(key))
+			var here := -80.0 if v < 1.0 else linear_to_db(pow(v / 100.0, 1.6)) - 7.0 * n
+			if Settings.pane and v >= 1.0:   # what the engine does with the distance
+				var d := (ear + Vector3(0, 1.4, 0)).distance_to(a.position)
+				here = minf(here + linear_to_db(a.unit_size / maxf(d, 0.1)) + linear_to_db(maxf(1.0 - d / 60.0, 0.001)), 3.0)
+			if i == 0 or here > db or (here == db and n < away):
+				db = here
+				away = n
+		a.volume_db = db
+		_low[key].cutoff_hz = lerpf(_low[key].cutoff_hz, [18000.0, 1100.0, 420.0, 240.0][maxi(mini(away, 3), 2 if wall else 0)], 0.08)
 
 # The knob's hotspot: only while the room plays (a dead receiver has its own).
 func _knobs() -> void:
@@ -151,9 +198,13 @@ func _knobs() -> void:
 func _open(key: String) -> void:
 	var jobs := get_tree().get_first_node_in_group("jobs")
 	if jobs != null and party.hands_free():
-		jobs.play("volume", {"key": key, "sound": self})
+		if Net.is_local(Net.who()):
+			jobs.play("volume", {"key": key, "sound": self})
+		elif not jobs.busy:   # the knob is on their computer
+			jobs.busy = true
+			Net.tell(Net.who(), "sound", "net_open", [key, volume[key]])
 	elif jobs != null and jobs.has_node("hud"):
-		jobs.get_node("hud").flash("Not now", 1.5)
+		Net.flash(Net.who(), "Not now", 1.5)
 
 # ---------- streams ----------
 
@@ -209,6 +260,16 @@ func _effect(name_: String) -> AudioStreamWAV:
 	return _wav(d)
 
 func sfx(name_: String, at := Vector3.INF) -> void:
+	if at != Vector3.INF and name_ in SHARED and Net.running:
+		if Net.is_host():
+			Net.tell(null, "sound", "sfx", [name_, at])
+		else:
+			var k := [name_, at.snapped(Vector3.ONE * 0.1)]
+			if Time.get_ticks_msec() - int(_heard.get(k, -1000)) < 300:
+				return
+			_heard[k] = Time.get_ticks_msec()
+	if at != Vector3.INF and name_ in HERE and not Sfx.mine(self, at):
+		return
 	if not _fx.has(name_):
 		_fx[name_] = _effect(name_)
 	if _fx[name_] == null:

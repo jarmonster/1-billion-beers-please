@@ -1,7 +1,7 @@
 extends "res://scripts/tools/clips/base.gd"
 # Two of them: one hands a beer over (give_to, signal gave), gets another, they clink (cheers).
 
-const AT := Vector3(11.3, 3.0, 7.7)
+const AT := Vector3(11.85, 3.0, 7.7)   # the glasses in front of the pale wall
 var a: CharacterBody3D
 var b: CharacterBody3D
 

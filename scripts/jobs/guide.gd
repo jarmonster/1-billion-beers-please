@@ -35,7 +35,7 @@ var _clock := 0.0
 
 func setup(j: Node) -> void:
 	jobs = j
-	if not Settings.practice:
+	if not Settings.practice or Settings.quick:
 		set_process(false)
 		return
 	get_tree().node_added.connect(_added)
@@ -215,11 +215,11 @@ func _resolve(g: Variant) -> Dictionary:
 		var hint := str(spot.hint)
 		if hint.begins_with("Hands full"):
 			spot = null
-			label = "%s: put down what you carry" % Settings.key_name("drop")
+			label = Settings.pad("%s: put down what you carry" % Settings.key_name("drop"), "SWIPE DOWN: put away what you carry")
 		elif hint.ends_with("(hold click)"):
-			label = "HOLD LEFT CLICK: " + hint.trim_suffix(" (hold click)")
+			label = Settings.pad("HOLD LEFT CLICK: ", "HOLD STILL: ") + hint.trim_suffix(" (hold click)")
 		else:
-			label = "LEFT CLICK" + (": " + hint if hint != "" else "")
+			label = Settings.pad("LEFT CLICK", "TAP") + (": " + hint if hint != "" else "")
 	return {} if spot == null and label == "" else {"spot": spot, "label": label}
 
 # [global transform of the click box (centre), size]
@@ -379,12 +379,13 @@ func _place_label(p: Node3D) -> void:
 	var t: Dictionary = targets[0]
 	var text := str(t.label)
 	var at := Vector2(160, 150)   # no object: under the crosshair
+	var view := Settings.picture(19)
 	if is_instance_valid(t.spot):
 		var box := _box(t.spot)
 		var top: Vector3 = (box[0] as Transform3D).origin + Vector3(0, (box[1] as Vector3).y * 0.5 + 0.12, 0)
 		var local := cam.global_transform.affine_inverse() * top
-		var seen := cam.unproject_position(top) if local.z < -0.1 else Vector2(-1, -1)
-		if Rect2(20, 20, 280, 190).has_point(seen):
+		var seen := Settings.on_frame(cam.unproject_position(top), 19) if local.z < -0.1 else Vector2(-1, -999)
+		if Rect2(20, view.position.y + 20, 280, view.size.y - 50).has_point(seen):
 			at = seen
 		else:   # out of view: at the edge it is beyond
 			text = ("< " + text) if local.x < 0.0 else (text + " >")
@@ -392,7 +393,7 @@ func _place_label(p: Node3D) -> void:
 	_label.text = text
 	_label.reset_size()
 	var size := _label.get_minimum_size()
-	_label.position = Vector2(clampf(at.x - size.x * 0.5, 2, 318 - size.x), clampf(at.y - size.y, 48, 188)).floor()
+	_label.position = Vector2(clampf(at.x - size.x * 0.5, 2, 318 - size.x), clampf(at.y - size.y, view.position.y + 48, view.end.y - 52)).floor()
 	_label.visible = true
 
 func _exit_tree() -> void:

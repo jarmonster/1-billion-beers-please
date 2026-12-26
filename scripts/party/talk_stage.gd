@@ -293,8 +293,11 @@ func _over() -> bool:
 		return true
 	var party := get_tree().get_first_node_in_group("party")
 	var jobs := get_tree().get_first_node_in_group("jobs")
-	return party != null and (party.over or party.stage in ["ending", "blackout", "ambulance"]
-		or (party.raided and party.stage != "police" and not (jobs != null and jobs.busy)))
+	if party == null:
+		return false
+	return Net.as_player(player, func() -> bool:   # co-op: the stage of whoever talks
+		return party.over or party.stage in ["ending", "blackout", "ambulance"] \
+			or (party.raided and party.stage != "police" and not (jobs != null and jobs.busy)))
 
 func _physics_process(dt: float) -> void:
 	if _done:

@@ -1,13 +1,16 @@
 # Dance duet: two people in the attic hit the same move on the same beat (4 direction keys). This file is the clock, the
-# chart, the judging and the test set; dance_a.gd (lanes), dance_b.gd (floor) and dance_c.gd (wall) are three looks of it.
-# Played with jobs.play("dance_" + design, ctx). ctx, all optional:
+# chart, the judging and the test set; dance_a.gd (lanes) and dance_c.gd (wall) are two looks of it.
+# Played with jobs.play("dance_" + design, ctx), in the night by jobs/dance_job.gd. ctx, all optional:
 #   seed        both computers get the same moves from it
-#   me, mate    the two Characters; without `mate` a pretend partner dances along (`mate_skill`, share of beats it hits)
-#   start_ms    beat 0 on the own clock (Time.get_ticks_msec)
+#   me, mate    the two Characters, or the players (the local player gets a body of its own for the picture); without `mate`
+#               a pretend partner dances along (`mate_skill`, share of beats it hits)
+#   start_ms    beat 0 on the own clock (Time.get_ticks_msec); or start_in: ms from now (the two clocks are not the same)
+#   net         co-op: my_hit goes to the job on the host, and a late partner is waited for, never counted as a miss
+#   bot         0..1: plays by itself with this skill (also `-- --bot`)
 #   side        0: I stand on the left of the picture, 1: on the right (the two computers need different ones)
 #   mate_name
 # Out: my_hit goes to the partner's computer and comes in there through mate_hit(). A beat counts when BOTH hit it (joint).
-# The fifth joint miss ends the dance. No meter is touched here, the job books `joint` and `result`.
+# The MISSES-th joint miss ends the dance. No meter is touched here: the host pairs the hits and books them.
 # Guests have to stay out of CLEAR (from the middle of the dance floor): dancers and cameras are in there.
 extends "res://scripts/minigames/minigame.gd"
 
@@ -22,8 +25,9 @@ const LENGTH := 20.0
 const PERFECT := 0.09        # s off the beat
 const GOOD := 0.17
 const GOOD_Q := 0.6
+const PHONE_LATE := 0.05
 const NEAR := 0.3            # an early press this close to a beat gets an answer
-const MISSES := 5
+const MISSES := 8            # 23 moves: two who hit 85 % each get through about 7 times out of 10
 const WAIT := 1.0            # s the partner's hit may take to arrive
 const OUTRO := 2.6
 const CLEAR := AABB(Vector3(-4.0, -0.2, -4.6), Vector3(8.0, 3.0, 6.9))
@@ -73,6 +77,9 @@ var _paused_at := -1.0
 var _said := ["", ""]        # last word on me / the partner
 var _said_at := [-9.0, -9.0]
 var _crowd: Array = []       # test set: the people around
+var _net := false
+var _bot := {}               # beat -> [when (s), quality]
+var _arms: Node = null       # the local player whose arms are hidden
 
 func _init() -> void:
 	super()
@@ -107,16 +114,20 @@ func begin(c: Dictionary) -> void:
 	side = int(c.get("side", 0))
 	_prev = get_viewport().get_camera_3d()
 	if c.get("me") != null:
-		me = c.me
-		mate = c.get("mate")
 		var scene := get_tree().current_scene
 		_find_floor(scene.get_node_or_null("House") if scene != null else null)
+		me = _dancer(c.me)
+		mate = _dancer(c.get("mate"))
 	else:
 		_test_set()
 	_pretend = c.get("mate") == null
 	_skill = float(c.get("mate_skill", 0.85))
 	mate_name = str(c.get("mate_name", "KATHARINA" if _pretend else mate_name)).to_upper()
+	_net = bool(c.get("net", false))
 	_make_chart(int(c.get("seed", randi())))
+	_make_bot(float(c.get("bot", 0.85 if OS.get_cmdline_user_args().has("--bot") else -1.0)))
+	if _net:
+		my_hit.connect(func(b: int, q: float) -> void: Net.ask("dance_job", "net_hit", [b, q]))
 	var st := _stands()
 	for w: Array in [[me, side], [mate, 1 - side]]:
 		if w[0] != null:
@@ -128,9 +139,37 @@ func begin(c: Dictionary) -> void:
 	add_child(cam)
 	_build()
 	cam.make_current()
-	_start = float(c.get("start_ms", _ms() + 1500.0))
+	_start = _ms() + float(c.start_in) if c.has("start_in") else float(c.get("start_ms", _ms() + 1500.0))
 	_bounce = mini(floori(now() / BEAT) + 1, -1)
 	_keep()
+
+# A player in ctx: a friend has a body (net/friend.gd), the local one gets a stand-in with the own look.
+func _dancer(who: Variant) -> Node3D:
+	if who == null or not (who as Node).is_in_group("player"):
+		return who
+	if who.get("body") != null:
+		return who.body
+	if who.has_method("show_arms") and who.get("_arms_shown"):
+		_arms = who
+		who.show_arms(false)
+	var T := load("res://scripts/character/templates.gd")
+	var look: Dictionary = load("res://scripts/net/looks.gd").look(int(Net.roster[Net.me()].look)) if Net.running else T.avatar()
+	var g: Node3D = load("res://scripts/character/character.gd").new()
+	g.setup(look)
+	g.set("puppet", true)
+	g.collision_layer = 0
+	g.collision_mask = 0
+	add_child(g)
+	return g
+
+func _make_bot(skill: float) -> void:
+	if skill < 0.0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for c: Dictionary in cues:
+		var q := (1.0 if rng.randf() < 0.6 else GOOD_Q) if rng.randf() < skill else 0.0
+		_bot[c.beat] = [c.beat * BEAT + (rng.randfn(0.0, 0.04) if q > 0.0 else GOOD), q]
 
 func _find_floor(house: Node) -> void:
 	if house == null or house.get("furniture") == null:
@@ -192,7 +231,11 @@ func _input(e: InputEvent) -> void:
 
 func press(dir: String) -> void:
 	if _phase == "dance":
-		_presses.append([now() + lag(), dir])
+		_presses.append([now() + lag() - _late(), dir])
+
+# On a phone: the picture is shown a little late and the touch takes its way through the Wi-Fi.
+func _late() -> float:
+	return PHONE_LATE if Settings.pane else 0.0
 
 func perfect() -> float:
 	return PERFECT * focus()
@@ -305,7 +348,8 @@ func _process(dt: float) -> void:
 		if heard > _ticked and heard >= 0:
 			_ticked = heard
 			_tick.pitch_scale = 1.25 if heard % 4 == 0 else 1.0
-			_tick.play()
+			if not (_net and Settings.own_sound_only()):
+				_tick.play()
 		while not _presses.is_empty() and float(_presses[0][0]) <= t:
 			var p: Array = _presses.pop_front()
 			_step(p[1], p[0])
@@ -313,11 +357,13 @@ func _process(dt: float) -> void:
 			if c.done:
 				continue
 			var at: float = c.beat * BEAT
-			if c.mine < 0.0 and t > at + good():
+			if c.mine < 0.0 and _bot.has(c.beat) and t >= float(_bot[c.beat][0]):
+				_mine(c, _bot[c.beat][1], c.dir if _bot[c.beat][1] > 0.0 else "")
+			if c.mine < 0.0 and t > at + good() + _late():
 				_mine(c, 0.0)
 			if _pretend and c.mate < 0.0 and t >= float(_plan[c.beat][0]):
 				mate_hit(c.beat, _plan[c.beat][1])
-			if c.mine >= 0.0 and (c.mate >= 0.0 or t > at + WAIT):
+			if c.mine >= 0.0 and (c.mate >= 0.0 or (not _net and t > at + WAIT)):
 				if c.mate < 0.0:
 					mate_hit(c.beat, 0.0)
 				_resolve(c)
@@ -341,6 +387,8 @@ func _process(dt: float) -> void:
 func _exit_tree() -> void:
 	super()
 	_both("dance_ready", [false])
+	if _arms != null and is_instance_valid(_arms):
+		_arms.show_arms(true)
 	if _prev != null and is_instance_valid(_prev) and _prev.is_inside_tree():
 		_prev.make_current()
 
@@ -442,7 +490,7 @@ func announce(y: float, rules_y := 233.0) -> void:
 		text(Vector2(160, y), "READY?" if n < 1 else str(4 - n), 16 if n < 1 else 24, GOLD, 1)
 	if beat < 11.0:
 		text(Vector2(160, rules_y - 11), "Hit the move on the beat. It only counts if you BOTH do.", 8, Color.WHITE, 1)
-		text(Vector2(160, rules_y), Settings.fill("{forward} up   {left} left   {back} down   {right} right"), 8, Color.WHITE, 1)
+		text(Vector2(160, rules_y), Settings.pad(Settings.fill("{forward} up   {left} left   {back} down   {right} right"), "Tap the same arrow on your phone."), 8, Color.WHITE, 1)
 
 func _draw() -> void:
 	if cam != null and not _done:
@@ -450,7 +498,7 @@ func _draw() -> void:
 
 # Where a point of the room is in the picture.
 func on_screen(p: Vector3) -> Vector2:
-	return cam.unproject_position(p) if not cam.is_position_behind(p) else Vector2(-99, -99)
+	return Settings.on_frame(cam.unproject_position(p), 50) if not cam.is_position_behind(p) else Vector2(-99, -99)
 
 # ---------- sounds (sounds/gen/dance_*.wav, see sfx.gd) ----------
 

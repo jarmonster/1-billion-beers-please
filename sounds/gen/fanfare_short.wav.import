@@ -1,24 +1,3 @@
 [remap]
 
-importer="wav"
-type="AudioStreamWAV"
-uid="uid://fqc3nyinjq5s"
-path="res://.godot/imported/fanfare_short.wav-052ef7f94cbf6624dce820e9748f6f98.sample"
-
-[deps]
-
-source_file="res://sounds/gen/fanfare_short.wav"
-dest_files=["res://.godot/imported/fanfare_short.wav-052ef7f94cbf6624dce820e9748f6f98.sample"]
-
-[params]
-
-force/8_bit=false
-force/mono=false
-force/max_rate=false
-force/max_rate_hz=44100
-edit/trim=false
-edit/normalize=false
-edit/loop_mode=0
-edit/loop_begin=0
-edit/loop_end=-1
-compress/mode=2
+importer="keep"

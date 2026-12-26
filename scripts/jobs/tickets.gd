@@ -1,6 +1,7 @@
 # Order rail (part of hud.gd): every active job hangs as a paper kitchen ticket from a metal rail along the top.
 # The newest / last changed ticket hangs lower and wider with its whole step; the others are tucked up with a short
 # one. Done = rubber stamp and pulled up, failed = red cross and crumpled. Only moving tickets are redrawn.
+# While this player works the bar, its ticket stays long: the drinks left, served and the time (hud.set_bar, set_bar()).
 extends Control
 
 const FOCUS_T := 6.0      # s a changed ticket stays down
@@ -13,14 +14,24 @@ const TOP := 3.0          # paper starts under the rail
 const LINE := 9.0
 const INK := Color(0.13, 0.1, 0.09)
 const RED := Color(0.78, 0.1, 0.08)
+const BAR_JOBS := ["bar_shift", "duo_bar"]
+const BAR_W := 72.0      # the drinks block (design D, docs/designs/bar_meter.html): 8 in a row, two rows, served and time
+const BAR_H := 43.0
+const BAR_LOW := 2       # red line under the row
+const BEER := [".cc.", ".oo.", ".oo.", ".oo.", "oooh", "oooh", "rrrr", "rwwr", "rrrr", "oooh", "dooh"]
+const LONG := ["...s.", "...s.", "g.sig", "gKsKg", "giKKg", "gKKig", "gkKkg", "gkkkg", ".ggg."]
+const PAL := {"o": "ffa21c", "h": "ffd277", "d": "c96a10", "c": "d8d8d0", "r": "d8342c", "w": "fff3dc", "g": "d9eef2",
+	"k": "7d2320", "K": "a83a2c", "i": "f0cfc0", "s": "ff4438"}
 # short titles; puke is not here, its own one says where
 const TITLES := {"unclog": "Unclog", "dj_overheat": "DJ set hot", "room5_overheat": "Nico's room hot",
 	"beer_pong": "Beer pong", "rage_cage": "Rage cage", "bar_shift": "Bar shift", "garage_key": "Find key",
 	"restock_bar": "Stock bar", "couple": "Bathroom", "door_shift": "Shot shift",
-	"tidy": "Empties", "fridge": "Fill fridge", "calm": "Noise", "fresh_air": "Fresh air"}
+	"tidy": "Empties", "fridge": "Fill fridge", "calm": "Noise", "fresh_air": "Fresh air",
+	"duo_bar": "Duo bar shift", "brawl": "Brawl", "dance": "Dance duet"}
 const WORDS := {"unclog": "Clog", "dj_overheat": "DJ", "room5_overheat": "Nico", "beer_pong": "Pong",
 	"rage_cage": "Cage", "bar_shift": "Bar", "garage_key": "Key", "restock_bar": "Beer", "puke": "Puke",
-	"couple": "WC", "door_shift": "Shot", "tidy": "Cups", "fridge": "Cold", "calm": "Shh", "fresh_air": "Air"}
+	"couple": "WC", "door_shift": "Shot", "tidy": "Cups", "fridge": "Cold", "calm": "Shh", "fresh_air": "Air",
+	"duo_bar": "Duo bar", "brawl": "Brawl", "dance": "Dance"}
 # part of a step -> what a tucked ticket says instead (first match wins)
 const SHORT := [["is on it", ""], ["Turn the music", "Music down"], ["Close ", "Windows"],
 	["hot receiver", "Get receiver"], ["to the garage", "To garage"], ["fresh receiver", "New receiver"],
@@ -30,11 +41,14 @@ const SHORT := [["is on it", ""], ["Turn the music", "Music down"], ["Close ", "
 	["Clean up the puke (", "Mop it up"], ["Free your hands", "Hands full"], ["Pick up the trash", "Get the bag"],
 	["Unlock the", "Unlock it"], ["has the kitchen key", "Ask for key"], ["Get the kitchen key", "Get key"],
 	["Take a trash bag", "Get a bag"], ["on the bar counter", "To the bar"], ["No beer", "No beer!"],
-	["No long", "No drinks!"], ["from the garage", "To garage"], ["Fill the hallway", "Fill it"],
+	["No long", "No drinks!"], ["Out of beer", "No beer!"], ["Out of long", "No drinks!"], ["Out of both", "All out!"],
+	["second one", "Need a 2nd"], ["from the garage", "To garage"], ["Fill the hallway", "Fill it"],
 	["Join the table", "Join table"], ["at the shot table", "Covered"]]
 
 
 const SOLO := ["dj_overheat", "room5_overheat"]   # no flatmate can do these: stamped
+const DUO := ["duo_bar", "brawl", "dance"]        # co-op, two players: stamped "NEEDS 2"
+const JOB_OF := {"restock_beer": "restock_bar", "restock_long": "restock_bar", "calm_music": "calm", "calm_talk": "calm"}   # co-op client: it has no modules to ask
 
 class Ticket extends Control:
 	var id := ""
@@ -42,6 +56,7 @@ class Ticket extends Control:
 	var title := ""
 	var step := ""
 	var helper := ""
+	var players := 0        # co-op: players on it
 	var heat := 0.0         # 0 fresh .. 1 all red: how hard it drains (party.gd heat)
 	var state := ""         # "", "done", "fail"
 	var focus := false
@@ -53,6 +68,48 @@ class Ticket extends Control:
 	var gw := 72.0          # width it is sliding to; the text is set for this one
 	var goal_x := 0.0
 	var drop := -60.0
+	var bar := {}           # the shift's numbers (hud.set_bar), {} = no drinks on this ticket
+	var rows := {}          # "beer" / "long" -> {n, from, up, age}
+	var beat := 0.0         # s, for the blinking
+	var _key := []
+	static var _art := {}   # sprites, made once
+
+	# New numbers, every frame while the shift runs: true if the ticket has to be drawn again.
+	func set_bar(d: Dictionary, dt: float) -> bool:
+		beat += dt
+		var moved := d.is_empty() != bar.is_empty()
+		bar = d
+		if d.is_empty():
+			rows.clear()
+			_key = []
+			return moved
+		var key := [ceili(float(d.time)), int(d.served), int(d.get("tips", 0)), int(d.get("streak", 0))]
+		if float(d.time) < 10.0:
+			key.append(blink(0.3))
+		for kind: String in ["beer", "long"]:
+			var n := clampi(int(d[kind]), 0, int(d.max))
+			if not rows.has(kind):
+				rows[kind] = {"n": n, "from": n, "up": false, "age": 9.0}
+			var r: Dictionary = rows[kind]
+			r.age += dt
+			if n != r.n:
+				r.from = r.n
+				r.up = n > r.n
+				r.n = n
+				r.age = 0.0
+				moved = true
+			moved = moved or r.age < 0.7   # crossed out, or appearing one after the other
+			if n == 0:
+				key.append(blink(0.5))
+			elif n <= BAR_LOW:
+				key.append(blink(0.4))
+		if key != _key:
+			_key = key
+			moved = true
+		return moved
+
+	func blink(p: float) -> bool:
+		return int(beat / p) % 2 == 0
 
 	func knock(a: float) -> void:
 		amp = a
@@ -84,10 +141,18 @@ class Ticket extends Control:
 		return str(rail.call("short", step))
 
 	func stamp() -> String:
-		return helper if helper != "" else ("ONLY YOU" if id in SOLO or id == "bar_shift" and _duty() else "")
+		if id in DUO and players < 2:
+			return "NEEDS 2" if helper == "" else "JOIN " + helper
+		if helper != "":
+			return helper
+		if not (id in SOLO or id == "bar_shift" and _duty()):
+			return ""
+		return "PLAYERS" if Net.running else "ONLY YOU"
 
 	func _duty() -> bool:
 		var jobs := get_tree().get_first_node_in_group("jobs") if is_inside_tree() else null
+		if Net.client():
+			return bool(get_parent().get("duty"))
 		return jobs != null and jobs.modules.has("bar_shift") and jobs.modules.bar_shift.on_duty()
 
 	func tiny() -> bool:
@@ -99,11 +164,19 @@ class Ticket extends Control:
 	func full_height() -> float:
 		if tiny():
 			return 28.0
+		if not bar.is_empty():
+			return _text_height() + BAR_H + (9.0 if _extra() else 0.0) + 3.0
+		return _text_height() + 5.0
+
+	func _text_height() -> float:
 		var steps := wrap_words(body(), gw - 7.0)
 		if not focus:
 			steps = steps.slice(0, 2)
 		return 16.0 + title_lines().size() * LINE + (3.0 + steps.size() * LINE if not steps.is_empty() else 0.0) \
-			+ (11.0 if stamp() != "" else 0.0) + 5.0
+			+ (11.0 if stamp() != "" else 0.0)
+
+	func _extra() -> bool:   # tips or a streak: one more line
+		return int(bar.get("tips", 0)) > 0 or int(bar.get("streak", 0)) >= 2
 
 	# paper space -> control space: a slight rotation about the clip (text stays upright and crisp)
 	func at(x: float, y: float) -> Vector2:
@@ -139,6 +212,8 @@ class Ticket extends Control:
 			_draw_tiny()
 		else:
 			_draw_text()
+			if not bar.is_empty():
+				_draw_bar(_text_height(), paper)
 		# clip on the rail
 		var cx := roundf(w * 0.5)
 		draw_rect(Rect2(cx - 6, -2, 12, 6), Color(0.12, 0.12, 0.14))
@@ -195,6 +270,85 @@ class Ticket extends Control:
 			draw_string(ThemeDB.fallback_font, Vector2(3, 8), stamp(), HORIZONTAL_ALIGNMENT_LEFT, sw - 4, 8, blue)
 			draw_set_transform(Vector2.ZERO)
 
+	static func art(name: String) -> Texture2D:
+		if _art.is_empty():
+			for a: Array in [["beer", BEER], ["long", LONG]]:
+				_art[a[0]] = _sprite(a[1], true)
+				_art[str(a[0]) + "_gone"] = _sprite(a[1], false)
+		return _art[name]
+
+	# One pixel of room around the rows: the outline, or (gone) a pale ghost without one.
+	static func _sprite(px: Array, full: bool) -> Texture2D:
+		var w: int = str(px[0]).length()
+		var img := Image.create_empty(w + 2, px.size() + 2, false, Image.FORMAT_RGBA8)
+		var on := func(x: int, y: int) -> bool: return x >= 0 and x < w and y >= 0 and y < px.size() and str(px[y])[x] != "."
+		for y in range(-1, px.size() + 1):
+			for x in range(-1, w + 1):
+				if on.call(x, y):
+					img.set_pixel(x + 1, y + 1, Color(str(PAL[str(px[y])[x]])) if full else Color("d9cba6"))
+				elif full and (on.call(x - 1, y) or on.call(x + 1, y) or on.call(x, y - 1) or on.call(x, y + 1)):
+					img.set_pixel(x + 1, y + 1, Color("3a2a22"))
+		return ImageTexture.create_from_image(img)
+
+	# Below the step, design D: a row of bottles, a row of glasses, served and the time left (tips, streak).
+	func _draw_bar(top: float, paper: Color) -> void:
+		var x := floorf((size.x - BAR_W) * 0.5)
+		if top + 5.0 > h:
+			return
+		for i in 34:
+			draw_rect(Rect2(at(x + 2 + i * 2, top + 3), Vector2.ONE), Color("a8977a"))
+		for r in 2:
+			var kind: String = ["beer", "long"][r]
+			var row: Dictionary = rows[kind]
+			var n: int = row.n
+			var y := top + 5.0 + r * 14.0
+			if y + 14.0 > h:
+				return
+			for i in int(bar.max):
+				if row.up and i >= row.from and row.age < (i - row.from) * 0.06:
+					continue
+				var p := at(x + 2 + i * 8 + (1 - r), y + r)
+				if i < n:
+					draw_texture(art(kind), p)
+					continue
+				draw_texture(art(kind + "_gone"), p)
+				# crossed out with a blue pen, one stroke after the other
+				var u := 1.0 if row.up or i >= row.from else clampf((row.age - (row.from - 1 - i) * 0.05) / 0.25, 0.0, 1.0)
+				var ink := Color("2b48c8")
+				for j in floori(u * 7.0):
+					draw_rect(Rect2(p + Vector2(j, 3 + j), Vector2.ONE), ink)
+				for j in floori((u * 2.0 - 1.0) * 7.0):
+					draw_rect(Rect2(p + Vector2(6 - j, 3 + j), Vector2.ONE), ink)
+			if n == 0:   # the stamp lands big, then small
+				var big: bool = row.age < 0.12
+				var px := 21 if big else 14
+				var tw := _width("OUT", px)
+				var box := Vector2(tw + 8.0, 21.0 if big else 16.0)
+				var c := at(x + BAR_W * 0.5, y + 6.0)
+				var corner := (c - box * 0.5).round()
+				var red := Color("d8241c") if blink(0.5) else Color("a81812")
+				draw_rect(Rect2(corner - Vector2.ONE, box + Vector2(2, 2)), paper)
+				draw_rect(Rect2(corner, box), red)
+				draw_rect(Rect2(corner + Vector2.ONE, box - Vector2(2, 2)), paper)
+				draw_string(ThemeDB.fallback_font, corner + Vector2(4, box.y - (5.0 if big else 3.0)), "OUT", HORIZONTAL_ALIGNMENT_LEFT, -1, px, red)
+			elif n <= BAR_LOW and blink(0.4):
+				draw_line(at(x + 3, y + 13.5), at(x + BAR_W - 3, y + 13.5), Color("d8241c"), 1.0)
+		if top + BAR_H > h:
+			return
+		var t := ceili(float(bar.time))
+		var clock := "%d:%02d" % [t / 60, t % 60]
+		_write(x + 4, top + 41, "SERVED %d" % int(bar.served), Color("5a4a3a"))
+		_write(x + BAR_W - 4 - _width(clock), top + 41, clock, Color("d8241c") if t < 10 and blink(0.3) else Color("2a1a1c"))
+		if not _extra() or top + BAR_H + 9.0 > h:
+			return
+		var tips := int(bar.get("tips", 0))
+		if tips > 0:
+			_write(x + 4, top + 50, "TIPS %d" % tips, Color("5a4a3a"))
+		var streak := int(bar.get("streak", 0))
+		if streak >= 2:
+			var s := "x%d" % streak
+			_write(x + BAR_W - 4 - _width(s), top + 50, s, Color("a85a00"))
+
 	# number over one short word; a blue bar: a flatmate is on it
 	func _draw_tiny() -> void:
 		var n := str(number)
@@ -207,6 +361,9 @@ class Ticket extends Control:
 
 
 var jobs: Node
+var on := {}        # co-op: job id -> [peer ids] of the players on it (hud.gd)
+var duty := false   # ... client: the bar shift is the mandatory one
+var bar := {}       # this player's bar shift (hud.set_bar), "job" says whose ticket shows it
 var _list: Array[Ticket] = []
 var _queue: Array[Ticket] = []   # waiting to hang down
 var _focus: Ticket
@@ -238,6 +395,10 @@ func short(step: String) -> String:
 	var words := step.split(" ", false)
 	return step if words.size() <= 3 else "%s %s..." % [words[0], words[1]]
 
+# The numbers go onto that job's ticket, now or as soon as it hangs (_process).
+func set_bar(state: Dictionary) -> void:
+	bar = state
+
 # Bottom edge (screen y) of the tickets between x and `to`; 0 if there are none.
 func bottom(x: float, to := INF) -> float:
 	var y := 0.0
@@ -255,9 +416,22 @@ func _find(id: String) -> Ticket:
 # The flatmate on job `id`. Helper task ids are not always job ids: the module that offered the task tells.
 func _helper(id: String) -> String:
 	for task: String in jobs.claimed:
-		if task == id or (not jobs.active.has(task) and jobs._helper_of.get(task) == jobs.modules.get(id)):
+		if task == id or (not jobs.active.has(task) and (JOB_OF.get(task, "") == id if Net.client() else jobs._helper_of.get(task) == jobs.modules.get(id))):
 			return str(jobs.claimed[task])
 	return ""
+
+func set_on(players: Dictionary, mandatory: bool) -> void:
+	on = players
+	duty = mandatory
+	_sync()
+
+# Co-op: the friends on job `id`, named like a flatmate (one's own part is not news).
+func _friends(id: String) -> String:
+	var names: PackedStringArray = []
+	for peer: int in on.get(id, []):
+		if peer != Net.me() and Net.roster.has(peer):
+			names.append(str(Net.roster[peer].name))
+	return ", ".join(names)
 
 func _wants_focus(k: Ticket) -> void:
 	if k != _focus and not _queue.has(k):
@@ -284,6 +458,12 @@ func _sync() -> void:
 			k.knock(0.12)
 		var step := str(a.step)
 		var who := _helper(id)
+		if who == "" and Net.running:
+			who = _friends(id)
+		var there: int = (on.get(id, []) as Array).size()
+		if there != k.players:
+			k.players = there
+			k.queue_redraw()
 		# a counter going up or down is no news
 		var news: bool = fresh or who != k.helper or _words(step) != _words(k.step)
 		if step != k.step or who != k.helper:
@@ -319,19 +499,23 @@ func _layout() -> void:
 	if not visible:
 		return
 	var n := _list.size()
-	var wide := _focus != null
-	var rest := n - (1 if wide else 0)
+	var fixed := 0.0   # the hanging one, and a bar ticket with drinks on it: the others tuck up first
+	var rest := n
+	for k in _list:
+		if k == _focus or not k.bar.is_empty():
+			fixed += (WIDE if k == _focus else NARROW) + GAP
+			rest -= 1
 	var w := NARROW
 	var gap := GAP
 	if rest > 0:
-		var room := 316.0 - (WIDE + GAP if wide else 0.0)
+		var room := 316.0 - fixed
 		w = minf(NARROW, floorf((room - (rest - 1) * gap) / rest))
 		if w < TINY:
 			gap = 1.0
 			w = floorf((room - (rest - 1) * gap) / rest)
 	var x := 2.0
 	for k in _list:
-		var kw := WIDE if k == _focus else w
+		var kw := WIDE if k == _focus else (NARROW if not k.bar.is_empty() else w)
 		if k.gw != kw or k.focus != (k == _focus):
 			k.gw = kw
 			k.focus = k == _focus
@@ -387,6 +571,13 @@ func _process(dt: float) -> void:
 					k.knock(0.05)
 				k.heat = hot
 				k.queue_redraw()
+	for k in _list:
+		if k.state == "" and k.id in BAR_JOBS:   # (a stamped one keeps what it showed)
+			var had := k.bar.is_empty()
+			if k.set_bar(bar if bar.get("job", "") == k.id else {}, dt):
+				k.queue_redraw()
+			if had != k.bar.is_empty():
+				relayout = true
 	if relayout:
 		_layout()
 	for k in _list:

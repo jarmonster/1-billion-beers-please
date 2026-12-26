@@ -10,7 +10,8 @@
 # One MultiMesh per look: LOOKS draw calls for all extras. Instance i uses look i % LOOKS.
 # A look is only a cut of clothes and hair: each of its people has their own face, skin, hair and clothes colours, print
 # (Templates.recolour) and size. The shader's "per person" uniforms (PERSON) become arrays, indexed by INSTANCE_CUSTOM.a.
-# API (field.gd / crowd.gd): setup(n, rng), set_count(m), set_extra(i, pos, yaw, anim 0 idle / 1 walk / 2 dance, amount).
+# API (field.gd / crowd.gd): setup(n, rng, fixed), set_count(m), set_extra(i, pos, yaw, anim 0 idle / 1 walk / 2 dance, amount).
+# Co-op: `fixed` with the night's seed gives the same looks on every computer; `code` is what goes to the clients.
 extends Node3D
 
 const Character = preload("res://scripts/character/character.gd")
@@ -71,22 +72,25 @@ var _beat := PackedFloat32Array()   # dance clip offset: whole beats plus a hair
 var _time := 0.0
 var _walk_t := 1.0                  # seconds per gait cycle at V_BAKE
 var _dt := 1.0 / 60.0
+var code := PackedByteArray()      # per extra: anim << 6 | amount (walk m/s * 30, dance level); HIDDEN = not at the party
+const HIDDEN := 192
 
 const Pace = preload("res://scripts/pace.gd")
 
-func setup(n: int, rng: RandomNumberGenerator) -> void:
+func setup(n: int, rng: RandomNumberGenerator, fixed := false) -> void:
 	_dt = 1.0 / float(Engine.physics_ticks_per_second)
 	var shader := _shader()
+	# the looks first, in one go: with `fixed` the guests' decks are set aside, so nothing drawn before changes them
+	var deck: Dictionary = Templates._deck
+	var turn: bool = Templates._turn
+	var face: int = Templates._last_face
+	if fixed:
+		Templates.reset_decks()
+		Templates._last_face = -1
+	var looks: Array = []   # [template, uniforms, person colours]
 	for k in LOOKS:
-		if Pace.due(): await Pace.rest(self)
 		var t: Dictionary = Templates.random_guest(rng)
-		var b: Dictionary = await _bake(t, HELD[k % HELD.size()], DANCE_LEVELS[k % DANCE_LEVELS.size()], k)
-		var mat := ShaderMaterial.new()
-		mat.shader = shader
-		var un: Dictionary = Character.uniforms(t)
-		for key: String in un:
-			if not key in PERSON and not key in PERSON_F:
-				mat.set_shader_parameter(key, un[key])
+		var base := t.duplicate()
 		var pal := {}
 		for key: String in PERSON:
 			pal[key] = PackedVector3Array()
@@ -100,6 +104,22 @@ func setup(n: int, rng: RandomNumberGenerator) -> void:
 				pal[key].append(Vector3(pc.r, pc.g, pc.b))
 			for key: String in PERSON_F:
 				pal[key].append(t[key])
+		looks.append([base, Character.uniforms(base), pal])
+	if fixed:
+		Templates._deck = deck
+		Templates._turn = turn
+		Templates._last_face = face
+	for k in LOOKS:
+		if Pace.due(): await Pace.rest(self)
+		var t: Dictionary = looks[k][0]
+		var b: Dictionary = await _bake(t, HELD[k % HELD.size()], DANCE_LEVELS[k % DANCE_LEVELS.size()], k)
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		var un: Dictionary = looks[k][1]
+		for key: String in un:
+			if not key in PERSON and not key in PERSON_F:
+				mat.set_shader_parameter(key, un[key])
+		var pal: Dictionary = looks[k][2]
 		for key: String in pal:
 			mat.set_shader_parameter("p_" + key, pal[key])
 		mat.set_shader_parameter("anim", b.tex)
@@ -117,6 +137,7 @@ func setup(n: int, rng: RandomNumberGenerator) -> void:
 		_mms.append(mm)
 	_phase.resize(n)
 	_beat.resize(n)
+	code.resize(n)
 	for i in n:
 		_phase[i] = rng.randf() * 64.0
 		var tall := rng.randf_range(0.96, 1.04)
@@ -134,6 +155,7 @@ func set_count(m: int) -> void:
 
 # yaw: the field's heading (0 = facing -z); the rig faces +z, hence + PI.
 func set_extra(i: int, pos: Vector3, yaw: float, anim: int, amount: float) -> void:
+	code[i] = (anim << 6) | clampi(roundi(amount * (1.0 if anim == 2 else 30.0)), 0, 63)
 	var rate := 1.0 / SLOW_T
 	if anim == 1:
 		rate = amount / V_BAKE / _walk_t
@@ -146,6 +168,7 @@ func set_extra(i: int, pos: Vector3, yaw: float, anim: int, amount: float) -> vo
 
 # Not at the party: zero scale (set_extra brings it back).
 func hide_extra(i: int) -> void:
+	code[i] = HIDDEN
 	_mms[i % LOOKS].set_instance_transform(i / LOOKS, Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -100, 0)))
 
 # psx_char.gdshader with the animated vertex stage (its painting code is reused as is).
