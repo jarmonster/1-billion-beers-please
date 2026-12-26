@@ -130,6 +130,21 @@ module and rerun `python3 tasks/assets.py`.
 | `trash_bag` | Trash bag (folded) | 0.22×0.04×0.18 | kitchen.gd |  |
 | `trash_bag_full` | Trash bag (full) | 0.36×0.45×0.36 | kitchen.gd |  |
 | `wheelie_bin` | Wheelie bin | 0.6×1.08×0.74 | kitchen.gd |  |
+| `sofa_a1` | Corner sofa, long part | 2.2×0.85×0.95 | living.gd |  |
+| `sofa_b1` | Corner sofa, short part | 0.95×0.85×1.45 | living.gd |  |
+| `living_table1` | Oak dining table | 1.8×0.75×0.85 | living.gd |  |
+| `living_chair1` | Oak chair | 0.45×0.9×0.48 | living.gd |  |
+| `tv_board1` | Tube TV on a sideboard | 1.5×1.2×0.45 | living.gd |  |
+| `sofa_a2` | Leather sofa, long part | 2.2×0.85×0.95 | living.gd |  |
+| `sofa_b2` | Leather sofa, short part | 0.95×0.85×1.45 | living.gd |  |
+| `living_table2` | White trestle table | 1.8×0.75×0.85 | living.gd |  |
+| `living_chair2` | White shell chair | 0.45×0.9×0.48 | living.gd |  |
+| `tv_board2` | Flat TV on a lowboard | 1.5×1.2×0.45 | living.gd |  |
+| `sofa_a3` | Second-hand sofa, long part | 2.2×0.85×0.95 | living.gd |  |
+| `sofa_b3` | Second-hand sofa, short part | 0.95×0.85×1.45 | living.gd |  |
+| `living_table3` | Door on beer crates | 1.8×0.75×0.85 | living.gd |  |
+| `living_chair3` | Painted kitchen chair | 0.45×0.9×0.48 | living.gd |  |
+| `tv_board3` | Flat TV on beer crates | 1.5×1.2×0.45 | living.gd |  |
 | `stretcher` | Stretcher | 0.6×0.62×2.3 | medic.gd |  |
 | `tree` | Tree | 5.6×8.2×5.1 | plants.gd |  |
 | `tree_2` | Tree, round crown | 5.2×7.6×5.4 | plants.gd |  |
@@ -142,6 +157,30 @@ module and rerun `python3 tasks/assets.py`.
 | `poster_circles` | Poster: circles | 0.5×0.5×0.03 | posters.gd | yes |
 | `poster_stripes` | Poster: stripes | 0.4×0.6×0.03 | posters.gd | yes |
 | `shot_glass` | Shot glass | 0.056×0.07×0.056 | shots.gd |  |
+| `statue_guanyin_1` | Guanyin with 100 hands (gold) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_guanyin_2` | Guanyin with 100 hands (porcelain) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_guanyin_3` | Guanyin with 100 hands (carved wood) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_saint_1` | Saint of the Sober Night (marble) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_saint_2` | Saint of the Water Glass (wood) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_saint_3` | Saint Clear-Head (gold wings) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_blacklung_1` | The Black Lung (tar) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_blacklung_2` | The Black Lung (chain smoker) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_blacklung_3` | The Black Lung (rib cage) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_combostar_1` | Combo Star (cup pyramid) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_combostar_2` | Combo Star (on fire) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_combostar_3` | Combo Star (rage cage) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_pacifist_1` | The Peacemaker | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_pacifist_2` | Dove on the Glove | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_pacifist_3` | Two Fingers Up | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_dirtydancing_1` | The Big Lift | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_dirtydancing_2` | The Deep Dip | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_dirtydancing_3` | Music Box Spin | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_ironliver_1` | Flexing Liver | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_ironliver_2` | Liver on the Anvil | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_ironliver_3` | Bottle-Proof Liver | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_diplomat_1` | The Handshake | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_diplomat_2` | His Excellency | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_diplomat_3` | Kind Words | 0.24×0.4×0.2 | statues_b.gd |  |
 | `shelf_beer` | Metal shelf (beer crates) | 1.2×2.0×0.45 | storage.gd |  |
 | `shelf_bottles` | Metal shelf (long drink crates) | 1.2×2.0×0.45 | storage.gd |  |
 | `garage_cupboard` | Garage cupboard | 1.0×1.9×0.5 | storage.gd |  |

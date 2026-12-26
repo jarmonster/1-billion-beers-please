@@ -1,0 +1,6 @@
+# Three acts, progress. Plan: ~/.claude/plans/i-wanted-to-extend-quiet-knuth-of-e8652f16-932a-4d0d-a9da-6d0dfc6514bc.md, contracts: end of agent_brief.md
+- Branch `three-acts` (local, not pushed), starts at c0bf925 (split-screen state). Baseline for `tasks/coop/solo.sh`: git clone in ~/Library/Caches/game_backup_acts. NEVER copy the project inside ~/Desktop: iCloud makes it crawl.
+- Change to the plan: every act loads the house fresh through loading.tscn (state in Settings.act / Settings.night) instead of re-baking in the running scene. Acts 1 / 3 are `practice` nights. Room units: sofa 50 + 30, table 30, TV 20, chair 10 (sums reach exactly 100).
+- 2026-12-26 built: daylight, haul, pair_carry, acts, loader / ending / menu / chat hooks, jobs.not_ready. carry.sh: 14 carries, 0 wrong. SOLO SAME.
+- Versions: docs/designs/acts.html (pictures and clips in previews/acts). STOP 1: the user picks there. Then set types in data/furniture_acts.json, FILMS in intro/loader.gd, Marc's look, statue types; start wave 2.
+- Gemini CLI 0.74.1 installed, needs the user's login (terminal: `gemini`, Login with Google). Prompt: tasks/acts/gemini_texts.md, run from an empty folder: `gemini --skip-trust --approval-mode plan -p "$(cat ...)"`. Result to data/acts.json after reading every line.

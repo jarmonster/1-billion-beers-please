@@ -12,6 +12,9 @@ const CHAT := "res://scripts/intro/group_chat.gd"
 const Character = preload("res://scripts/character/character.gd")
 const Templates = preload("res://scripts/character/templates.gd")
 const Rooms = preload("res://scripts/rooms.gd")
+const Acts = preload("res://scripts/acts/acts.gd")
+const Daylight = preload("res://scripts/acts/daylight.gd")
+const FILMS := {1: "open_a", 3: "morning_a"}   # acts 1 and 3 open with one of these instead of the intro (acts/films/)
 const Together = preload("res://scripts/menu/together.gd")
 const PHOTO := Vector3(-1.9, 0.0, 8.6)   # driveway, in front of the garage door
 const SETTLE := 3.0        # s the guests get to spread out
@@ -32,6 +35,7 @@ var _big: Label
 var _small: Label
 
 func _ready() -> void:
+	Acts.prepare()
 	layer.layer = 100
 	Feedback.layer.visible = false   # its crosshair
 	add_child(layer)
@@ -39,7 +43,7 @@ func _ready() -> void:
 		chat = load(CHAT).new()
 		chat.set_anchors_preset(Control.PRESET_FULL_RECT)
 		layer.add_child(chat)
-		chat.start()
+		chat.start({1: "before", 3: "after"}.get(Settings.act, ""))
 	if Net.running:
 		Net.host_lost.connect(_host_lost)
 	fade.color = Color(0, 0, 0, 0)
@@ -66,6 +70,7 @@ func _run() -> void:
 		_progress(0.3 * Pace.progress())
 		await get_tree().process_frame
 	main = (load(MAIN) as PackedScene).instantiate()
+	Daylight.apply(main, Acts.TIMES.get(Settings.act, "night"))
 	_progress(0.35)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -80,6 +85,7 @@ func _run() -> void:
 	var overlays: Array = jobs.find_children("*", "CanvasLayer", true, false).filter(func(l: CanvasLayer) -> bool: return l.visible)
 	for l: CanvasLayer in overlays:   # lists, meters, phone
 		l.visible = false
+	Daylight.apply(main, Acts.TIMES.get(Settings.act, "night"))   # (the moon is there by now)
 	player.show_arms(false)
 	add_child(cam)
 	var crowd := main.get_node("Crowd")
@@ -87,7 +93,8 @@ func _run() -> void:
 	await get_tree().physics_frame
 	var client: bool = Net.client()
 	var door: Node = jobs.get_node_or_null("door_shift_job")
-	var opening: bool = not client and not Settings.quick and door.prepare_opening()
+	var alone: bool = Settings.act in [1, 3]   # an empty house, no guests, no shot shift
+	var opening: bool = not client and not Settings.quick and not alone and door.prepare_opening()
 	var shots := []
 	if opening:
 		_place_hero(door, player)
@@ -105,14 +112,17 @@ func _run() -> void:
 			_aim(s, k)
 			await get_tree().process_frame
 			await get_tree().process_frame
-	if not Settings.quick:   # (it has no ending)
+	if not Settings.quick and Settings.act != 1:   # (they have no ending)
 		await party.get_node("ending").warm()
-	while (_t - from < SETTLE or _t < CHAT_MIN) and not Settings.quick:
+	while (_t - from < SETTLE or _t < CHAT_MIN) and not Settings.quick and not OS.get_cmdline_user_args().has("--no-film"):
 		_progress(0.8 + 0.2 * minf((_t - from) / SETTLE, 1.0))
 		await get_tree().process_frame
 	var coop: bool = Net.running
 	if coop:
 		await _wait_for_all()
+	if chat != null and OS.get_cmdline_user_args().has("--no-film"):   # tests: straight in
+		chat.queue_free()
+		chat = null
 	if chat != null:
 		_progress(1.0)
 		chat.set_ready()
@@ -127,6 +137,9 @@ func _run() -> void:
 	if not shots.is_empty():
 		await _play_intro(shots, player)
 		hero.queue_free()
+	if alone and not OS.get_cmdline_user_args().has("--no-film"):
+		await _film(FILMS[Settings.act])
+		Daylight.apply(main, Acts.TIMES[Settings.act])
 	fade.color.a = 0.0
 	player.cam.current = true
 	cam.queue_free()
@@ -140,6 +153,11 @@ func _run() -> void:
 	player.frozen = false
 	jobs.process_mode = Node.PROCESS_MODE_INHERIT
 	party.leave_stage("intro")
+	Acts.start_values(main)
+	if alone:
+		var acts: Node = Acts.new()
+		main.add_child(acts)
+		acts.begin(main)
 	if Settings.pane:
 		var board: Node = load("res://scripts/local/wg_board.gd").new()
 		board.name = "WgBoard"
@@ -315,6 +333,29 @@ func _play_intro(shots: Array, player: Node3D) -> void:
 		cam.fov = lerpf(fov, player.cam.fov, k)
 		hero.visible = r > 0.45
 		await get_tree().process_frame
+	_intro = false
+
+# A film of the acts (contract in tasks/agent_brief.md): it moves `cam` itself, a key skips it.
+func _film(which: String) -> void:
+	var film: Node = load("res://scripts/acts/films/%s.gd" % which).new()
+	add_child(film)
+	_intro = true
+	_big = _caption(Vector2(0, 168), 30, GOLD)
+	_small = _caption(Vector2(0, 206), 8, Color.WHITE)
+	var over := [false]
+	film.finished.connect(func() -> void: over[0] = true)
+	film.play(main, cam, func(big: String, small: String) -> void:
+		_big.text = big
+		_small.text = small, _fade_to)
+	while not over[0]:
+		if _skip:
+			_skip = false
+			film.skip()
+		await get_tree().process_frame
+	film.clean_up()
+	film.queue_free()
+	_big.queue_free()
+	_small.queue_free()
 	_intro = false
 
 func _caption(at: Vector2, size: int, col: Color) -> Label:

@@ -16,7 +16,8 @@ const MODULES := {
 	"storage": preload("res://scripts/props/storage.gd"), "decor": preload("res://scripts/props/decor.gd"),
 	"vehicles": preload("res://scripts/props/vehicles.gd"), "medic": preload("res://scripts/props/medic.gd"),
 	"kitchen": preload("res://scripts/props/kitchen.gd"), "shots": preload("res://scripts/props/shots.gd"),
-	"plants": preload("res://scripts/props/plants.gd"),
+	"plants": preload("res://scripts/props/plants.gd"), "living": preload("res://scripts/props/living.gd"),
+	"statues_a": preload("res://scripts/props/statues_a.gd"), "statues_b": preload("res://scripts/props/statues_b.gd"),
 }
 
 static var _items := {}

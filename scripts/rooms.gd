@@ -9,6 +9,8 @@ const PARTY := ["1:Room 5", "2:Living room"]
 # The property outside the house (garden, driveway, garage): x1, z1, x2, z2 (hedges / street fence).
 const PROPERTY := [-8.5, -13.3, 19.5, 20.6]
 
+static var open_all := false   # acts 1 and 3: every room can be entered, its door locks by hand (acts/haul.gd)
+
 static func key(lvl: int, name: String) -> String:
 	return "%d:%s" % [lvl, name]
 
@@ -60,7 +62,7 @@ static func centre(key_: String) -> Vector3:
 	return Vector3((float(r[0]) + float(r[2])) * 0.5, L.base(level_of(key_)), (float(r[1]) + float(r[3])) * 0.5)
 
 static func is_locked(key_: String) -> bool:
-	return key_ in LOCKED
+	return key_ in LOCKED and not open_all
 
 static func is_party(key_: String) -> bool:
 	return key_ in PARTY

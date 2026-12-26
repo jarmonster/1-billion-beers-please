@@ -57,7 +57,9 @@ var typing_address := false    # ... it is the host's address, on the together p
 var together: Together
 
 func _ready() -> void:
-	Settings.practice = false
+	Settings.enter_act(0)
+	Settings.night = {}
+	(load("res://scripts/acts/acts.gd") as GDScript).prepare()
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["Impact", "Arial Black"])
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
@@ -639,6 +641,7 @@ func _choose(level: int) -> void:
 
 func _play() -> void:
 	await get_tree().create_timer(0.5).timeout   # the burp and the laugh
+	Settings.begin_night()
 	_leave(LOADING)
 
 func _leave(scene: String) -> void:

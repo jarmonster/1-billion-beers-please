@@ -19,6 +19,7 @@ uniform float grime = 0.0;              // outside walls: dirt rising from the g
 uniform sampler2D bake : filter_linear, repeat_disable, hint_default_transparent;    // rgb = room light, a = indoors
 uniform sampler2D paint : filter_linear, repeat_disable, hint_default_white;         // rgb = wall paint, a = 1 - dado
 uniform vec4 bake_rect = vec4(0.0, 0.0, 1.0, 1.0);   // x, z origin and size (m) of one floor's tile
+global uniform vec3 day_light;            // daylight in the rooms, 0 at night (scripts/acts/daylight.gd)
 uniform vec3 floors = vec3(0.0, 3.0, 6.0);           // floor heights
 
 varying vec2 uv_persp;
@@ -101,7 +102,7 @@ void fragment() {
 		}
 		// walls darken towards the floor and the ceiling, in dithered steps
 		float v = 1.0 - wall * (0.42 * exp(-max(hy, 0.0) * 3.2) + (lvl < 1.5 ? 0.3 * exp(-max(2.8 - hy, 0.0) * 3.0) : 0.0));
-		vec3 li = floor(b.rgb * b.rgb * 1.6 * v * 28.0 + by) / 28.0;
+		vec3 li = floor((b.rgb * b.rgb * 1.6 + day_light * b.a) * v * 28.0 + by) / 28.0;
 		IRRADIANCE = vec4(li, b.a);
 		EMISSION = col * li * (1.0 - b.a) * (wall > 0.5 ? 0.12 : 1.0);      // light spilling out of the windows
 	}

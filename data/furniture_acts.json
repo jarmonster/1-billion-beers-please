@@ -1,0 +1,106 @@
+[
+ {
+  "id": 900,
+  "type": "sofa_a1",
+  "level": 2,
+  "pos": [
+   15.61,
+   0,
+   8.3
+  ],
+  "rot_y": -90,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 901,
+  "type": "sofa_b1",
+  "level": 2,
+  "pos": [
+   15.36,
+   0,
+   9.875
+  ],
+  "rot_y": -90,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 902,
+  "type": "living_table1",
+  "level": 2,
+  "pos": [
+   12.2,
+   0,
+   6.85
+  ],
+  "rot_y": 0,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 903,
+  "type": "living_chair1",
+  "level": 2,
+  "pos": [
+   11.75,
+   0,
+   6.25
+  ],
+  "rot_y": 0,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 904,
+  "type": "living_chair1",
+  "level": 2,
+  "pos": [
+   12.65,
+   0,
+   6.25
+  ],
+  "rot_y": 0,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 905,
+  "type": "living_chair1",
+  "level": 2,
+  "pos": [
+   11.75,
+   0,
+   7.45
+  ],
+  "rot_y": 180,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 906,
+  "type": "living_chair1",
+  "level": 2,
+  "pos": [
+   12.65,
+   0,
+   7.45
+  ],
+  "rot_y": 180,
+  "color": null,
+  "size": null
+ },
+ {
+  "id": 907,
+  "type": "tv_board1",
+  "level": 2,
+  "pos": [
+   6.12,
+   0,
+   8.95
+  ],
+  "rot_y": 90,
+  "color": null,
+  "size": null
+ }
+]

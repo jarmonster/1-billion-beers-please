@@ -36,3 +36,10 @@ Net="*res://scripts/net/net.gd"
 
 world/map_use_async_iterations=false
 world/region_use_async_iterations=false
+
+[shader_globals]
+
+day_light={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

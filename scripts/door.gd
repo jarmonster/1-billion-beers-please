@@ -15,6 +15,7 @@ const PROUD := 0.015   # trim stands off the wall faces (never coplanar with the
 const LEAF_T := 0.045
 const CLEAR := 0.005   # gap between the leaf and the jambs / floor
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
+const Rooms = preload("res://scripts/rooms.gd")
 
 static var handle_mat: ShaderMaterial
 
@@ -96,6 +97,7 @@ var unlocked := false
 var _spots: Array[Area3D] = []
 
 func _ready() -> void:
+	add_to_group("house_doors")
 	var w: float = centre.x * 2.0
 	centre = global_transform * centre
 	if blocker == null:
@@ -187,6 +189,7 @@ func _hints() -> void:
 
 var _extra := Vector3.INF   # nearest crowd extra (refreshed every 4th physics frame)
 var locked := false   # set by house_builder: a locked room is on one side (stays shut)
+var rooms: Array = []   # room keys on both sides ("" = outside)
 var bath_key := ""    # room key of the bathroom on one side: stays shut while the crowd has it locked
 var _crowd: Node
 
@@ -232,6 +235,6 @@ func _physics_process(dt: float) -> void:
 
 # An open leaf blocks only the player (layer 12): the navmesh does not know open leaves, guests got wedged behind them.
 func _solid() -> void:
-	var l := 1 if t < 0.15 else 1 << 11
+	var l := 1 if t < 0.15 else (0 if Rooms.open_all else 1 << 11)   # (nor the player while the furniture is carried, acts 1 and 3)
 	if leaf.collision_layer != l:
 		leaf.collision_layer = l

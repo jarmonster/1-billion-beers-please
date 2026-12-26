@@ -511,6 +511,7 @@ func _physics_process(dt: float) -> void:
 	var crowd := get_tree().get_first_node_in_group("crowd")   # a packed crowd slows you down
 	if crowd != null:
 		spd *= crowd.slow_factor()
+	spd *= float(get_meta("pace", 1.0))   # a heavy piece of furniture (acts/pair_carry.gd)
 	if dir != Vector3.ZERO:   # drunk, or with somebody hanging on: the walk drifts from side to side
 		dir += global_basis.x * (maxf(drunk, 0.6 if leaning != null else 0.0) * 0.28 * sin(_drunk_t * 1.4))
 	if leaning != null and leaning.has_method("stumbling"):   # both sway: a step to their side, hardly forward

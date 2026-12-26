@@ -185,6 +185,12 @@ func _show(kind: String, data: Dictionary, open_jobs: Array, key_at: String) -> 
 	if record:
 		_new_record()
 	await _sleep(float(splash.HOLD))
+	if won and Settings.act == 2 and not Net.running:   # the clean-up comes first, the morning chat after it
+		var acts: GDScript = load("res://scripts/acts/acts.gd")
+		acts.collect(party.get_parent())
+		_reset()
+		acts.next(get_tree(), 3)
+		return
 	_recap(_own(data) if not data.is_empty() else Recap.build(party, open_jobs, key_at))
 	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -262,6 +268,8 @@ func _recap(recap: Dictionary) -> void:
 			return
 		if Net.running:
 			Net.leave()
+		if action == "again":
+			Settings.begin_night()
 		get_tree().change_scene_to_file(MAIN if action == "again" else MENU))
 	chat.start_recap(recap)
 	if Net.running and Net.quick:   # (tests)

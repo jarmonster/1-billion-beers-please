@@ -28,6 +28,21 @@ var practice := false    # the tutorial: empty house, nothing happens by itself,
 var quick := false       # local co-op's quick lobby (scripts/local/quick.gd): the tutorial's empty house (practice is on, too) without Nico and
                          # without missions; everything can be used freely (never saved)
 
+# The night in three acts (scripts/acts/acts.gd): act 0 = just the party, 1 = before, 2 = the party, 3 = after. Every act loads the house
+# fresh; `night` is what one act leaves for the next. Acts 1 and 3 are `practice` nights: an empty house in which nothing happens by itself.
+var acts := true         # BABY / NORMAL alone: play all three (saved)
+var act := 0
+var night := {}
+var statues := {}        # won for good: name -> date (acts/trophies.gd; saved)
+
+func begin_night() -> void:   # alone, from the menu or "Play again"
+	enter_act(1 if acts and difficulty < 2 and not Net.running else 0)
+	night = {}
+
+func enter_act(n: int) -> void:
+	act = n
+	practice = n == 1 or n == 3
+
 # Local co-op (scripts/local/pane.gd): a hidden copy of the game, played with a phone. It must never touch the Mac's mouse, so there
 # the mode is only remembered. Everybody uses this one, never Input.mouse_mode.
 var pane := false
@@ -78,9 +93,12 @@ func _ready() -> void:
 		volume = c.get_value("settings", "volume", volume)
 		sensitivity = c.get_value("settings", "sensitivity", sensitivity)
 		difficulty = c.get_value("settings", "difficulty", difficulty)
+		acts = c.get_value("settings", "acts", acts)
 		player_name = str(c.get_value("settings", "player", ""))
 		var b: Variant = c.get_value("records", "pro", {})
 		best = b if b is Dictionary else {}
+		b = c.get_value("records", "statues", {})
+		statues = b if b is Dictionary else {}
 		b = c.get_value("records", "splash", {})
 		splash = b if b is Dictionary else {}
 		for a: String in KEYS:
@@ -90,6 +108,8 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():   # tests: `-- --difficulty=2`
 		if a.begins_with("--difficulty="):
 			difficulty = int(a.get_slice("=", 1))
+		elif a.begins_with("--act="):   # `res://scenes/loading.tscn -- --act=3`: straight into that act (acts.gd fills in a night)
+			enter_act(int(a.get_slice("=", 1)))
 		elif a == "--practice":
 			practice = true
 	apply()
@@ -105,6 +125,8 @@ func save() -> void:
 	c.set_value("settings", "player", player_name)
 	c.set_value("records", "pro", best)
 	c.set_value("records", "splash", splash)
+	c.set_value("records", "statues", statues)
+	c.set_value("settings", "acts", acts)
 	for a: String in keys:
 		c.set_value("keys", a, keys[a])
 	c.save(PATH)

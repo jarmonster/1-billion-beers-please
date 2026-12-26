@@ -477,6 +477,7 @@ func _door(along_x: bool, x1: float, z1: float, t0: float, t1: float, base: floa
 		var d := DoorScript.new()
 		d.locked = locked
 		d.bath_key = bath
+		d.rooms = [ka, kb]
 		if ka == "0:Kitchen" or kb == "0:Kitchen":   # the one locked room with a key
 			d.blocker = blk
 		var ow2 := absf(lf[1] - lf[0])
