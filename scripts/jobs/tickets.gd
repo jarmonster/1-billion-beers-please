@@ -22,12 +22,12 @@ const BEER := [".cc.", ".oo.", ".oo.", ".oo.", "oooh", "oooh", "rrrr", "rwwr", "
 const LONG := ["...s.", "...s.", "g.sig", "gKsKg", "giKKg", "gKKig", "gkKkg", "gkkkg", ".ggg."]
 const PAL := {"o": "ffa21c", "h": "ffd277", "d": "c96a10", "c": "d8d8d0", "r": "d8342c", "w": "fff3dc", "g": "d9eef2",
 	"k": "7d2320", "K": "a83a2c", "i": "f0cfc0", "s": "ff4438"}
-# short titles; puke is not here, its own one says where
+# short titles; puke and brawl are not here, their own ones say where
 const TITLES := {"unclog": "Unclog", "dj_overheat": "DJ set hot", "room5_overheat": "Nico's room hot",
 	"beer_pong": "Beer pong", "rage_cage": "Rage cage", "bar_shift": "Bar shift", "garage_key": "Find key",
 	"restock_bar": "Stock bar", "couple": "Bathroom", "door_shift": "Shot shift",
 	"tidy": "Empties", "fridge": "Fill fridge", "calm": "Noise", "fresh_air": "Fresh air",
-	"duo_bar": "Duo bar shift", "brawl": "Brawl", "dance": "Dance duet"}
+	"duo_bar": "Duo bar shift", "dance": "Dance duet"}
 const WORDS := {"unclog": "Clog", "dj_overheat": "DJ", "room5_overheat": "Nico", "beer_pong": "Pong",
 	"rage_cage": "Cage", "bar_shift": "Bar", "garage_key": "Key", "restock_bar": "Beer", "puke": "Puke",
 	"couple": "WC", "door_shift": "Shot", "tidy": "Cups", "fridge": "Cold", "calm": "Shh", "fresh_air": "Air",

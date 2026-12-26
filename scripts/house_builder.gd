@@ -102,6 +102,8 @@ func _ready() -> void:
 	for part in INTERIOR:
 		if Pace.due(): await Pace.rest(self)
 		await part.build(self)   # (only furniture.gd ever takes more than one frame)
+	if _split():
+		_merge_furniture()
 	if Pace.due(): await Pace.rest(self)
 	await _commit()
 	if bake_tex != null:
@@ -210,7 +212,7 @@ func _box(a: Vector3, b: Vector3, mat: String, collide := true) -> void:
 	bm.subdivide_width = int(size.x / 1.2)   # extra verts for PS1 wobble / less affine smear
 	bm.subdivide_height = int(size.y / 1.2)
 	bm.subdivide_depth = int(size.z / 1.2)
-	add_mesh(Merge.of(bm), mat, Transform3D(Basis(), c))
+	add_mesh(Merge.of(bm), mat, Transform3D(Basis(), c), true, size)
 	if collide and solid:
 		_collider(a, b)
 
@@ -258,7 +260,8 @@ func _quad(arr: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vecto
 # The psx shader textures in world space, so only positions and normals are kept. `arrays` is a Mesh arrays
 # list (PrimitiveMesh.get_mesh_arrays() or hand-built; no index = plain triangle list), placed by `xf`.
 # Transparent materials and anything added after _commit get their own node.
-func add_mesh(arrays: Array, mat: String, xf := Transform3D.IDENTITY, shadow := true) -> void:
+# box: the size, if the arrays are an axis-aligned box (spares work in a split-screen copy, _commit).
+func add_mesh(arrays: Array, mat: String, xf := Transform3D.IDENTITY, shadow := true, box := Vector3.ZERO) -> void:
 	var src: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var v: PackedVector3Array = xf * src
 	var nb := xf.basis.inverse().transposed()
@@ -274,9 +277,9 @@ func add_mesh(arrays: Array, mat: String, xf := Transform3D.IDENTITY, shadow := 
 	var key := mat if shadow else mat + "|noshadow"
 	if not _batch.has(key):
 		_batch[key] = {"mat": mat, "shadow": shadow, "chunks": []}
-	_batch[key].chunks.append([v, n, idx])
+	_batch[key].chunks.append([v, n, idx, AABB(xf.origin - box * 0.5, box) if box != Vector3.ZERO else null])
 
-func _mesh_node(v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array, m: Material, shadow: bool) -> void:
+func _mesh_node(v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Array, m: Material, shadow: bool) -> MeshInstance3D:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
@@ -290,23 +293,52 @@ func _mesh_node(v: PackedVector3Array, n: PackedVector3Array, idx: PackedInt32Ar
 	if not shadow:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	return mi
 
+# A split-screen copy, the whole house with its surroundings (the only case with rooms left out, room_sight.gd).
+func _split() -> bool:
+	return Settings.pane and outdoors and only_level < 0
+
+# In a split-screen copy the chip is shared by four: each batch comes in blocks (what is out of view is not drawn), and
+# the moon's shadow is cast by one plain shell of the same surfaces.
 func _commit() -> void:
+	var split := _split()
+	var shell := {}   # all that casts, boxes without their cuts
 	for key: String in _batch:
 		var b: Dictionary = _batch[key]
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var idx := PackedInt32Array()
-		for c: Array in b.chunks:
-			var base := v.size()
-			v.append_array(c[0])
-			n.append_array(c[1])
-			for i: int in c[2]:
-				idx.append(i + base)
-		_mesh_node(v, n, idx, mats[b.mat], b.shadow)
+		if split:
+			for p: Array in Merge.cut(b.chunks):
+				_mesh_node(p[0], p[1], p[2], mats[b.mat], false)
+			if b.shadow:
+				for c: Array in b.chunks:
+					Merge.shell(shell, c)
+		else:
+			var v := PackedVector3Array()
+			var n := PackedVector3Array()
+			var idx := PackedInt32Array()
+			for c: Array in b.chunks:
+				var base := v.size()
+				v.append_array(c[0])
+				n.append_array(c[1])
+				for i: int in c[2]:
+					idx.append(i + base)
+			_mesh_node(v, n, idx, mats[b.mat], b.shadow)
 		if Pace.due(): await Pace.rest(self)
+	for p: Array in shell.values():
+		# a psx material, so the same faces are culled; its vertex snapping leaves the moon's flat view alone
+		_mesh_node(p[0], p[1], p[2], mats["plaster"], true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_batch.clear()
 	_committed = true
+
+# Furniture of many small parts that never move. The shelves are merged already (storage.gd Batch).
+func _merge_furniture() -> void:
+	for id: int in furniture:
+		var f: Node3D = furniture[id]
+		match f.get_meta("type", ""):
+			"bar_l":   # the counter's two click boxes (bar_shift_job.gd)
+				Merge.piece(f, [AABB(Vector3(-1.11, 0.0, 0.31), Vector3(2.22, 1.05, 0.595)), AABB(Vector3(-1.12, 0.0, -0.885), Vector3(0.59, 1.05, 1.215))])
+			"garage_cupboard":
+				Merge.piece(f, [])
 
 # The game area is the property: house, garage, driveway, front and back garden. The neighbourhood beyond the
 # hedges and the street fence is visual only (built with solid = false); this closes the fence's driveway gap.

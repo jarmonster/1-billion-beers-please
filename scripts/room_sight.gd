@@ -26,6 +26,8 @@ const FAR := 1e9
 const STEP := 0.1      # what is seen is worked out for every eye within so much of this one, and kept until it leaves that box
 const WAY := 16         # portals in a row at most
 
+signal looked(cam: Camera3D)   # before every picture, the rooms are worked out
+
 static var off := false   # tests: before the house is built
 
 class Portal:
@@ -466,7 +468,21 @@ func _give_back() -> void:
 		_cam.cull_mask |= all
 	_cam = null
 
+# For what is drawn by hand (extras.gd): the layers of whoever stands at p (1 = always drawn), worth keeping until they have walked 0.25 m ...
+func layers_at(p: Vector3) -> int:
+	return _around(p) if all != 0 else 1
+
+# ... and whether the picture about to be drawn shows them. Ask in `looked`, sent right before each picture.
+func shows(bits: int) -> bool:
+	return bits & 1 != 0 or all == 0 or (seen | _late) & bits != 0
+
 func _look() -> void:   # right before drawing (frame_pre_draw)
+	_look_about()
+	if Settings.tall != null:   # setting cull_mask puts the camera's own lens back: the tall picture zoomed in for a moment, at every few steps
+		Settings.tall.lens()
+	looked.emit(get_viewport().get_camera_3d())
+
+func _look_about() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != _cam:
 		_give_back()

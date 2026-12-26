@@ -38,6 +38,10 @@ const FOV_SPRINT := 78.0
 
 # ---------- drunk momentum (all scaled by drunk_w(): 0 sober, ~0.23 at 50 drunk, 1 at 100) ----------
 const MOM_CURVE := 1.5       # drunk_k() ^ this: higher = light tipsiness is felt even less
+const THUMB := 35.0           # m/s2, split screen: walking after 0.09 s, running after 0.17 s, the same to stop
+const RUN_IN := 0.25           # s of running before the arms run, too (split screen)
+const RUN_OUT := 0.6           # s without before they stop (recorded: a thumb pauses 0.43 s at most)
+const RUN_FADE := 0.4          # s from one to the other
 const TAU_GO := 0.25         # s time constant to get going / curve into a new direction, fully drunk
 const TAU_STOP := 0.3        # s time constant to stop or reverse, fully drunk (overrun = speed x this)
 const TAU_SPRINT := 1.15     # TAU_STOP multiplier while still faster than a walk
@@ -61,6 +65,9 @@ var cam: Camera3D
 var col: CollisionShape3D
 var noclip := false
 var sprinting := false
+var _run_k := 0.0              # see _think_run()
+var _run_look := false
+var _run_t := 0.0
 var w_down := false
 var tap_sprint := false
 var last_w_release := -10.0
@@ -91,13 +98,20 @@ var frozen := false:   # overlay minigame (Jobs.play): no move, look or interact
 		if v:
 			_holding = ""
 var talk_to: Node3D = null   # hold_talk(): in a conversation with them
-var _glide := Vector3.ZERO   # see _glide_cam()
 var pinned := false   # tied to a spot (shot shift): no walking, jumping or being pushed; look and click work
 var held: Node3D = null   # carried item (hold / take), hangs under the camera
 var cig: Node3D = null    # cigarette in the left hand, independent of `held` (gone when both hands carry something)
 var key_prop: Node3D = null   # the kitchen key in the left hand while `keys` has it (hidden: see key_hidden)
 const TOUCH := 0.6        # people nearer than this slow you to SQUEEZE while you slide around them
 const SQUEEZE := 1.3
+# split screen (_squeeze()): a brake that snaps on and off looks like a dropped picture
+const GUEST_NEAR := 0.35      # m more room at a run: braking begins earlier, as it takes longer
+const GUEST_FACE := 0.5        # heading so directly into them (0..1) brakes fully, past them hardly
+const GUEST_IN := 0.1          # s to brake
+const GUEST_OUT := 0.25        # s to let go
+const GUEST_PUSH := 0.06       # s time constant of the sideways push
+var _brake := 0.0
+var _shove := Vector3.ZERO
 const HOLD_AT := Vector3(0.24, -0.3, -0.6)
 
 # held things: "" = empty hands, "free" = plain hold(), "one" = beer / long in the right hand, "two" = both hands,
@@ -207,6 +221,8 @@ var _huss_at := randi_range(4, 6)
 var _huss: AudioStreamPlayer
 var _hurt_ms := -10000
 var _arms_shown := true
+var _soft := Vector2.ZERO       # see _soften()
+var _wall := Vector2.ZERO       # the wall touched in the last step points this way
 var _mom := Vector2.ZERO        # walking velocity (x, z) carried over while drunk
 var _want := Vector2.ZERO       # last tick's wanted velocity (to notice a hard stop)
 var _pend := Vector2.ZERO       # (yaw, pitch) the view still has to turn
@@ -246,6 +262,8 @@ func _ready() -> void:
 	_build_arms()
 	floor_snap_length = 0.4
 	floor_max_angle = deg_to_rad(50.0)
+	if Settings.pane:   # else a step that touches two walls (corner, door frame) is called off as a whole: with a soft start that is stop and go
+		floor_block_on_wall = false
 	if ResourceLoader.exists("res://scripts/highlight.gd"):   # lights up what the crosshair is on
 		var hl: Node = load("res://scripts/highlight.gd").new()
 		add_child(hl)
@@ -324,6 +342,7 @@ func drunk_w() -> float:
 # Nothing carries over.
 func _calm() -> void:
 	_mom = Vector2.ZERO
+	_soft = Vector2.ZERO
 	_want = Vector2.ZERO
 	_stumble_t = 1.0
 	_calm_view()
@@ -377,6 +396,21 @@ func _settle_view(dt: float) -> void:
 	cam.rotation.x = clampf(cam.rotation.x + step.y, -1.5, 1.5)
 	_view = Vector2(rotation.y, cam.rotation.x)
 
+# Split screen: a thumb goes from standing to running and back in a blink, the view lurched. Softened is what the player wants, in
+# their own directions (turning is not delayed). A wall takes the part into it; that part comes back by itself, or getting going
+# along the wall would take 0.4 s, and slipping off its end would be a jump.
+func _soften(want: Vector2, dt: float) -> Vector2:
+	if not Settings.pane:
+		return want
+	var to := want.rotated(rotation.y)
+	if not _free() or lean_lock or drunk_w() >= STUMBLE_FROM:   # (very drunk: _momentum() is softer still)
+		_soft = to
+	else:
+		var d := to - _soft
+		var into := d.project(_wall.rotated(rotation.y)) if _wall != Vector2.ZERO else Vector2.ZERO
+		_soft += (d - into).limit_length(THUMB * dt) + into.limit_length(THUMB * dt)
+	return _soft.rotated(-rotation.y)
+
 # Wanted walking velocity -> the one actually walked. Sober (or not free): the same.
 func _momentum(want: Vector2, dt: float) -> Vector2:
 	var w := drunk_w()
@@ -403,8 +437,6 @@ func _momentum(want: Vector2, dt: float) -> Vector2:
 	return _mom
 
 func _physics_process(dt: float) -> void:
-	if Settings.pane:
-		_glide_cam(false)
 	var inp := Vector2(
 		float(Settings.down("right")) - float(Settings.down("left")),
 		float(Settings.down("back")) - float(Settings.down("forward")))
@@ -434,7 +466,9 @@ func _physics_process(dt: float) -> void:
 	var spd := (RUN if sprinting else WALK) * (CARRY if _mode == "two" and not get_meta("no_sprint", false) else 1.0) * (LEAN if leaning != null else 1.0)
 	if leaning != null and not is_instance_valid(leaning):
 		leaning = null
-	_fov = lerpf(_fov, FOV_SPRINT if sprinting else FOV_BASE, 1.0 - exp(-10.0 * dt))
+	_think_run(dt)
+	if not Settings.pane:   # split screen: no zoom at all for running, tried with a cooldown, too: still felt like stutter
+		_fov = lerpf(_fov, FOV_SPRINT if sprinting else FOV_BASE, 1.0 - exp(-10.0 * dt))
 	_turn(dt)
 	_settle_view(dt)
 	var drunk := drunk_k()
@@ -488,7 +522,7 @@ func _physics_process(dt: float) -> void:
 		dir = Vector3(lean_to.x - global_position.x, 0, lean_to.z - global_position.z) if lean_to != Vector3.INF else Vector3.ZERO
 		spd = minf(dir.length() * 7.0, 2.2) if dir.length() > 0.03 else 0.0
 		dir = dir.normalized()
-	var walk := _momentum(Vector2(dir.x, dir.z) * spd, dt)
+	var walk := _momentum(_soften(Vector2(dir.x, dir.z) * spd, dt), dt)
 	var v := _squeeze(Vector3(walk.x, 0.0, walk.y), dt)
 	velocity.x = v.x + kb.x
 	velocity.z = v.z + kb.z
@@ -499,11 +533,15 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= GRAVITY * dt
 	move_and_slide()
 	_last_pos = global_position
+	_wall = Vector2.ZERO
 	for i in get_slide_collision_count():   # walls eat the momentum
 		var n := get_slide_collision(i).get_normal()
 		if absf(n.y) < 0.6:
 			var flat := Vector2(n.x, n.z).normalized()
 			_mom -= flat * minf(_mom.dot(flat), 0.0)
+			_wall = flat
+			var side := flat.rotated(rotation.y)
+			_soft -= side * minf(_soft.dot(side), 0.0)
 
 # The jobs module `module` ("phone", "inventory") is up.
 func _menu_open(module: String) -> bool:
@@ -524,13 +562,18 @@ func _squeeze(v: Vector3, dt: float) -> Vector3:
 			continue
 		away.y = 0.0
 		var d := away.length()
+		if Settings.pane and walk != Vector3.ZERO:
+			var near := TOUCH + GUEST_NEAR * clampf((v.length() - SQUEEZE) / (RUN - SQUEEZE), 0.0, 1.0)
+			var face := smoothstep(0.0, GUEST_FACE, -walk.dot(away) / maxf(d, 0.01))
+			slow = maxf(slow, clampf((near - d) / (TOUCH / 3.0), 0.0, 1.0) * face)
 		if d >= TOUCH:
 			continue
 		var o := 1.0 - d / TOUCH
 		away = away / d if d > 0.01 else global_basis.x
 		var p := away * 0.8 * o
 		if walk != Vector3.ZERO and walk.dot(away) < 0.0:   # heading into them: sideways only, so it never stops you
-			slow = maxf(slow, minf(o * 3.0, 1.0))
+			if not Settings.pane:
+				slow = maxf(slow, minf(o * 3.0, 1.0))
 			var side := away - walk * away.dot(walk)
 			if side.length() < 0.1:
 				side = walk.cross(Vector3.UP)
@@ -538,7 +581,15 @@ func _squeeze(v: Vector3, dt: float) -> Vector3:
 		push += p
 		if c.is_in_group("guests") and not c.busy() and PhysicsServer3D.body_get_space(c.get_rid()).is_valid():
 			c.move_and_collide(-p * 0.6 * dt)
-	return walk * lerpf(v.length(), minf(v.length(), SQUEEZE), slow) + push.limit_length(1.2)
+	push = push.limit_length(1.2)
+	if Settings.pane:
+		_brake = move_toward(_brake, slow, dt / (GUEST_IN if slow > _brake else GUEST_OUT))
+		_shove = _shove.lerp(push, 1.0 - exp(-dt / GUEST_PUSH))
+		if push == Vector3.ZERO and _shove.length() < 0.02:
+			_shove = Vector3.ZERO
+		slow = _brake
+		push = _shove
+	return walk * lerpf(v.length(), minf(v.length(), SQUEEZE), slow) + push
 
 # What a click would use, else null: the thing under the crosshair within 2.5 m (the collider or its nearest ancestor
 # with interact()), else the nearest one a few pixels beside it. exact = only right under the crosshair.
@@ -1349,20 +1400,9 @@ func _animate_phone(dt: float) -> void:
 	_ph_thumb.rotation.z = -0.22 * tap
 
 func _process(_dt: float) -> void:
-	if Settings.pane:
-		_glide_cam(true)
 	if _ph.visible:
 		for c: Camera3D in _ph_cams:
 			c.global_transform = cam.global_transform
-
-# Local co-op (a pane): twice as many pictures as physics steps. Between two steps the eye goes on at walking speed.
-func _glide_cam(on: bool) -> void:
-	cam.position -= _glide
-	_glide = Vector3.ZERO
-	if on and not (frozen or pinned or _sitting or noclip):
-		var v := get_real_velocity()
-		_glide = global_basis.inverse() * Vector3(v.x, 0.0, v.z) * (Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second)
-	cam.position += _glide
 
 # Out of breath, now and then: about every 5th real sprint, once it has run for a second.
 func _pant(dt: float) -> void:
@@ -1663,6 +1703,18 @@ func _lean_depth(on: bool) -> void:
 		mi.material_override = made[m]
 		_lean_far.append(mi)
 
+# How much the arms run (0..1). Split screen: a thumb is lifted and pushed to the rim again up to three times a second, so
+# the look only follows once it lasts, and softly. The running itself does not wait.
+func _think_run(dt: float) -> void:
+	if not Settings.pane:
+		_run_k = float(sprinting)
+		return
+	_run_t = 0.0 if sprinting == _run_look else _run_t + dt
+	if _run_t >= (RUN_IN if sprinting else RUN_OUT):
+		_run_look = sprinting
+		_run_t = 0.0
+	_run_k = move_toward(_run_k, float(_run_look), dt / RUN_FADE)
+
 func _update_sprint(inp: Vector2) -> void:
 	var w := Settings.down("forward")
 	var now := Time.get_ticks_msec() / 1000.0
@@ -1884,8 +1936,8 @@ func _animate_arms(dt: float, speed: float) -> void:
 		cam.h_offset = 0.0
 		cam.v_offset = 0.0
 	var moving := speed > 0.5
-	var amp := 0.02 if not sprinting else 0.04
-	var freq := 9.0 if not sprinting else 13.0
+	var amp := lerpf(0.02, 0.04, _run_k)
+	var freq := lerpf(9.0, 13.0, _run_k)
 	if moving: bob += dt * freq
 	else: bob = lerpf(bob, round(bob / PI) * PI, 1.0 - exp(-8.0 * dt))
 	var k := 1.0 if moving else 0.0
@@ -1901,7 +1953,7 @@ func _animate_arms(dt: float, speed: float) -> void:
 		var amp_n := 0.006 * pow(_nerves, 1.2) * (0.8 + 0.2 * sin(idle_t * 2.3))
 		arms.position += Vector3(sin(idle_t * 47.0), sin(idle_t * 61.0 + 1.0), 0) * amp_n
 	arms.rotation.z = lerpf(arms.rotation.z, -sw.x * 1.2, 1.0 - exp(-10.0 * dt))
-	if sprinting:
+	if _run_k > 0.5:
 		arms.rotation.x = lerpf(arms.rotation.x, deg_to_rad(8.0), 1.0 - exp(-10.0 * dt))
 	else:
 		arms.rotation.x = lerpf(arms.rotation.x, 0.0, 1.0 - exp(-10.0 * dt))
@@ -1909,7 +1961,7 @@ func _animate_arms(dt: float, speed: float) -> void:
 	swing_k = lerpf(swing_k, k, 1.0 - exp(-8.0 * dt))
 	var ph := sin(bob * 0.5) * swing_k
 	var step := sin(bob) * swing_k
-	var dr := 22.0 if sprinting else 9.0
+	var dr := lerpf(9.0, 22.0, _run_k)
 	if held != null and not is_instance_valid(held):
 		held = null
 		_mode = ""

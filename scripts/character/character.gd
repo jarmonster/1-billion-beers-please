@@ -256,9 +256,10 @@ class Buf:
 		arr[Mesh.ARRAY_VERTEX] = v
 		arr[Mesh.ARRAY_NORMAL] = n
 		arr[Mesh.ARRAY_TEX_UV] = uv
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		return m
+		var st := SurfaceTool.new()
+		st.create_from_arrays(arr)
+		st.index()   # corners alike in everything are worked out once: the same picture
+		return st.commit()
 
 # ---------------------------------------------------------------- build
 
