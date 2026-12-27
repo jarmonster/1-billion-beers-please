@@ -17,7 +17,7 @@ const FRIEND := "res://scripts/net/friend.gd"
 const MAIN := "res://scenes/main.tscn"
 const LOADING := "res://scenes/loading.tscn"
 const PORT := 24642              # UDP
-const VERSION := "coop-3"        # everybody needs the same: change it with every change of the packets
+const VERSION := "coop-4"        # everybody needs the same: change it with every change of the packets
 const MAX := 4
 const MOVE_EVERY := 0.05
 const METERS_EVERY := 0.2
@@ -33,6 +33,7 @@ signal failed(why: String)               # joining did not work / thrown out
 signal night_starting                    # leave the lobby and load the night
 signal begun                             # everybody has loaded
 signal friend_left(id: int, name: String)
+signal all_met(name: String)             # meet()
 signal host_lost
 
 var on := false          # connected (lobby or night)
@@ -58,6 +59,9 @@ var _jumps := 0          # client: teleports done, sent along with every positio
 var _gaps := PackedInt32Array()   # client: own ticks minus the host's when its last meters came in
 var _games := {}         # number -> remote_game.gd (host)
 var _game_n := 0
+var _acts_arg := false   # command line: `--acts=1` = all three acts, else just the party
+var _met := {}           # host, meet(): name -> [peer ids that are there]
+var _done_met := {}      # meet(): names everybody has reached
 var _port := PORT
 
 func _ready() -> void:
@@ -75,6 +79,7 @@ func _ready() -> void:
 		if a.begins_with("--"):
 			args[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1) if "=" in a else ""
 	_port = int(args.get("port", PORT))
+	_acts_arg = str(args.get("acts", "0")) == "1"
 	if args.has("pane"):   # one player's hidden copy in local co-op (scripts/local/)
 		var pane: Node = load("res://scripts/local/pane.gd").new()
 		pane.port = int(args.pane)
@@ -212,7 +217,7 @@ func _hello(player_name: String, look: int, version: String) -> void:
 	roster[id] = {"name": n, "look": posmod(look, Looks.COUNT), "loaded": false}
 	_send_roster()
 	if _wait_for > 0 and roster.size() >= _wait_for:
-		start_night(Settings.difficulty, _quick_lobby)
+		start_night(Settings.difficulty, _quick_lobby, _acts_arg)
 
 @rpc("authority", "call_remote", "reliable")
 func _refuse(why: String) -> void:
@@ -240,12 +245,19 @@ func _clean(n: String) -> String:
 
 # ---------- the night ----------
 
-func start_night(difficulty: int, quick_lobby := false) -> void:
+# Host, in the lobby: what the friends see of it: roster[1].plan = [level, three acts?].
+func show_plan(level: int, acts: bool) -> void:
+	if is_host() and on and not running and roster.has(1) and roster[1].get("plan", []) != [level, acts]:
+		roster[1]["plan"] = [level, acts]
+		_send_roster()
+
+func start_night(difficulty: int, quick_lobby := false, acts := Settings.acts) -> void:
 	if not is_host() or not on or running:
 		return
 	var names: Array = (load("res://scripts/crowd/flatmates.gd") as Script).get_script_constant_map()["MATES"].keys()
 	names.shuffle()
-	var info := {"seed": randi(), "level": difficulty, "missing": names.slice(0, roster.size() - 1), "quick": quick_lobby}
+	var info := {"seed": randi(), "level": difficulty, "missing": names.slice(0, roster.size() - 1), "quick": quick_lobby,
+		"acts": acts and difficulty < 2 and not quick_lobby}
 	_go.rpc(info)
 	_go(info)
 
@@ -255,25 +267,89 @@ func _go(info: Dictionary) -> void:
 	missing = info.missing
 	_own_level = Settings.difficulty
 	Settings.difficulty = info.level
-	Settings.enter_act(0)   # together: just the party for now
+	Settings.night = {}
+	Settings.enter_act(1 if info.get("acts", false) else 0)
 	Settings.quick = info.get("quick", false)
-	Settings.practice = Settings.quick
+	if Settings.quick:
+		Settings.practice = true
 	running = true
+	_not_in()
+	night_starting.emit()
+	if quick:
+		get_tree().change_scene_to_file.call_deferred(LOADING if _loading() else MAIN)
+
+# Local co-op and the three acts have the group chat and the intro also when started from the command line.
+func _loading() -> bool:
+	return Settings.pane or Settings.act != 0
+
+func _not_in() -> void:
 	going = false
 	for id: int in roster:
 		roster[id].loaded = false
+	_met.clear()
+	_done_met.clear()
 	mirror.clear()
-	night_starting.emit()
-	if quick:
-		get_tree().change_scene_to_file.call_deferred(LOADING if Settings.pane else MAIN)   # local co-op has the group chat and the intro
+
+# Host: everybody goes on to act n of the night. Clients get only what builds the house (acts.gd).
+func next_act(n: int) -> void:
+	if not is_host() or not running:
+		return
+	var build := {}
+	for k: String in ["places", "late", "done"]:
+		if Settings.night.has(k):
+			build[k] = Settings.night[k]
+	_next_act.rpc(n, build)
+	_next_act(n, Settings.night)
+
+@rpc("authority", "call_remote", "reliable")
+func _next_act(n: int, night: Dictionary) -> void:
+	Settings.night = night
+	Settings.enter_act(n)
+	acting = null
+	_friends.clear()
+	_games.clear()
+	_patience(LOAD_WAIT)
+	_not_in()
+	get_tree().change_scene_to_file.call_deferred(LOADING)
+
+# `await Net.meet("film")` on every computer: goes on once everybody has got there (alone: at once). One name counts once per act.
+func meet(name_: String) -> void:
+	if not running:
+		return
+	if is_host():
+		_there_now(1, name_)
+	else:
+		_am_there.rpc_id(1, name_)
+	while running and not _done_met.has(name_):
+		await all_met
+
+@rpc("any_peer", "call_remote", "reliable")
+func _am_there(name_: String) -> void:
+	if is_host():
+		_there_now(multiplayer.get_remote_sender_id(), name_)
+
+func _there_now(id: int, name_: String) -> void:
+	_met[name_] = _met.get(name_, []) + [id]
+	_check_met()
+
+func _check_met() -> void:
+	for n: String in _met.keys():
+		if not _done_met.has(n) and roster.keys().all(func(id: int) -> bool: return id in _met[n]):
+			_all_there.rpc(n)
+			_all_there(n)
+
+@rpc("authority", "call_remote", "reliable")
+func _all_there(name_: String) -> void:
+	_done_met[name_] = true
+	all_met.emit(name_)
 
 # Host, from the quick lobby: the real night, for the same people.
-func leave_quick(difficulty: int) -> void:
+func leave_quick(difficulty: int, acts := false) -> void:
 	if not is_host() or not running or not Settings.quick:
 		return
 	_from_quick.rpc()
 	_from_quick()
-	start_night(difficulty)
+	start_night(difficulty, false, acts)
 
 @rpc("authority", "call_remote", "reliable")
 func _from_quick() -> void:
@@ -332,6 +408,7 @@ func _gone(id: int) -> void:
 	_left.rpc(id, n)
 	_left(id, n)
 	_all_in()   # nobody waits for them
+	_check_met()
 
 @rpc("authority", "call_remote", "reliable")
 func _left(id: int, n: String) -> void:
@@ -448,7 +525,7 @@ func _make_friends() -> void:
 		main.add_child(f)
 		f.global_position = (_local as Node3D).global_position + Vector3(0.7 * i, 0.0, 0.0)
 		_friends[id] = f
-	if quick and not Settings.pane:   # (a pane has the loading screen, which says so itself)
+	if quick and not _loading():   # (the loading screen says so itself)
 		var crowd := main.get_node_or_null("Crowd")
 		while crowd != null and not crowd.built:
 			await get_tree().process_frame
@@ -682,9 +759,11 @@ func _told(module: String, method: String, args: Array) -> void:
 	_run(module, method, mirror.dec(args))
 
 func _run(module: String, method: String, args: Array) -> void:
-	for group: String in ["jobs", "party"]:
+	for group: String in ["jobs", "party", "acts"]:   # acts/: "Acts" itself and everything under it
 		var root := _node(group)
 		var m: Node = root.get_node_or_null(module) if root != null and module.is_valid_filename() else null
+		if m == null and root != null and group == "acts" and module.is_valid_filename():
+			m = root if module == "Acts" else root.find_child(module, true, false)
 		if m != null and method in ((m.get_script() as Script).get_script_constant_map().get("NET", []) as Array):
 			m.callv(method, args)
 			return

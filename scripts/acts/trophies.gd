@@ -30,6 +30,7 @@ const SHELF_SH := "res://scripts/props/trophy_shelf.gd"
 const AFTER := 2.0           # s between the deed and the statue
 
 static var forced := false   # tests: count although this is a test run
+static var kept := {}        # co-op client: "statues" / "sinned" of tonight; Net gives it a new Settings.night in every act
 
 var party: Node
 var counting := false
@@ -65,6 +66,10 @@ static func attach(p: Node) -> void:
 	me.name = "trophies"
 	me.party = p
 	p.add_child(me)
+	if Net.client():   # hears from the host about Marc and the score (acts/score_screen.gd)
+		var finale: Node = load("res://scripts/acts/score_screen.gd").new()
+		finale.name = "Finale"
+		p.add_child(finale)
 
 static func _find() -> Node:
 	var p := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("party")
@@ -85,6 +90,9 @@ func _ready() -> void:
 	if Settings.act < 2:   # a new night
 		Settings.night.erase("statues")
 		Settings.night.erase("sinned")
+		kept = {}
+	elif Net.client():
+		Settings.night.merge(kept, true)
 	var log_: Node = party.get_node_or_null("night_log")
 	counting = forced or (log_ != null and (log_.real or (Settings.act == 1 and not log_._test_run())))
 	c.sinned = Settings.night.get("sinned", false)
@@ -102,6 +110,7 @@ func net_deed(what: String, n: int) -> void:
 		return
 	if (what in DRINKS or what == "puff") and Settings.act == 1:
 		Settings.night["sinned"] = true
+		kept["sinned"] = true
 	if Settings.practice and not forced:
 		return
 	match what:
@@ -132,6 +141,7 @@ func award(ids: Array) -> void:
 		Settings.statues[id] = Time.get_date_string_from_system()
 		pending.append(id)
 		Settings.night["statues"] = new_ones() + [id]
+		kept["statues"] = new_ones()
 	Settings.save()
 	_fill()
 	_wait = AFTER
@@ -199,7 +209,7 @@ static func night_over(p: Node, cover: CanvasLayer) -> void:
 	if me == null or not me.counting or Settings.practice and not forced:
 		return
 	me.award(earned(me.c, p.lost_by == "survived"))
-	if Settings.act == 2 and not Net.running and p.lost_by == "survived":   # act 3 next: the score screen shows them
+	if Settings.act == 2 and p.lost_by == "survived":   # act 3 next: the score screen shows them
 		me.pending.clear()
 		return
 	while not me.pending.is_empty():

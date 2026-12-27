@@ -52,6 +52,7 @@ func play(main_: Node3D, cam_: Camera3D, say: Callable, fade: Callable) -> void:
 	_cam_was = {"fov": cam.fov, "near": cam.near}
 	stage = Node3D.new()
 	stage.name = "Film"
+	stage.child_entered_tree.connect(func(n: Node) -> void: n.set_meta("net_local", true))   # co-op: everybody plays their own
 	main.add_child(stage)
 	_empty_house()
 	_fade.call(1.0, 0.0)
@@ -74,7 +75,7 @@ func clean_up() -> void:
 	main.remove_child(stage)
 	stage.queue_free()
 	stage = null
-	for n: Node in _hidden:
+	for n: Variant in _hidden:   # (co-op: the mirror may have freed a copy meanwhile)
 		if is_instance_valid(n):
 			n.set("visible", true)
 	_hidden.clear()

@@ -3,7 +3,8 @@
 # attic, the bar, the line outside, and the main character at the shot table; the camera flies into their eyes and the
 # opening shot shift begins (door_shift_job.open_night). Any key skips the intro.
 # Co-op (Net.running): the chat waits until everybody has loaded and closes by itself after CHAT_AUTO; every computer
-# plays its own intro. A client has no door job and only a copy of the crowd: _friend_shots().
+# plays its own intro. A client has no door job and only a copy of the crowd: _friend_shots(). The films of acts 1 and 3 are
+# the same everywhere and at the same time: the host picks and is the only one to skip (FilmSync).
 extends Node
 
 const Pace = preload("res://scripts/pace.gd")
@@ -33,6 +34,16 @@ var _skip := false
 var _intro := false
 var _big: Label
 var _small: Label
+
+# Co-op: what the host says about the film. A child of Party: there is no "Acts" yet (Net._run looks there, too).
+class FilmSync extends Node:
+	const NET := ["net_film", "net_skip"]
+	var number := -1
+	var skipped := false
+	func net_film(n: int) -> void:
+		number = n
+	func net_skip() -> void:
+		skipped = true
 
 func _ready() -> void:
 	Acts.prepare()
@@ -100,7 +111,7 @@ func _run() -> void:
 		_place_hero(door, player)
 		_line_up(crowd)
 		shots = _shots(door, crowd)
-	elif client and not Settings.quick:
+	elif client and not Settings.quick and not alone:
 		shots = _friend_shots(player)
 	# look at every place of the intro behind the chat, so that nothing has to be compiled during it
 	cam.current = true
@@ -137,12 +148,28 @@ func _run() -> void:
 	if not shots.is_empty():
 		await _play_intro(shots, player)
 		hero.queue_free()
+	var beside := false   # co-op: see below
 	if alone and not OS.get_cmdline_user_args().has("--no-film"):
 		var films: Array = FILMS[Settings.act]
-		var seen: int = Settings.films.get(Settings.act, 0)
-		Settings.films[Settings.act] = seen + 1
-		Settings.save()
-		await _film(films[seen % films.size()])
+		var sync: FilmSync = null
+		if coop:
+			sync = FilmSync.new()
+			sync.name = "FilmSync"
+			party.add_child(sync)
+			await Net.meet("film_in")   # everybody can be told
+		var seen: int
+		if client:
+			while sync.number < 0:
+				await get_tree().process_frame
+			seen = sync.number
+		else:
+			seen = Settings.films.get(Settings.act, 0)
+			Settings.films[Settings.act] = seen + 1
+			Settings.save()
+			Net.tell(null, "FilmSync", "net_film", [seen])
+		if coop:
+			print("film ", films[seen % films.size()])
+		beside = await _film(films[seen % films.size()], sync)
 		Daylight.apply(main, Acts.TIMES[Settings.act])
 		if fade.color.a > 0.0:   # (a seamless film that was not skipped has none)
 			_fade_to(0.0, 0.25)
@@ -158,10 +185,13 @@ func _run() -> void:
 			m.b.free_mind()
 	player.process_mode = Node.PROCESS_MODE_INHERIT
 	player.frozen = false
+	if beside and Net.running:   # the film left everybody in the same spot: side by side, not inside each other
+		player.move_and_collide(player.global_basis.x * 0.7 * maxi(Net.roster.keys().find(Net.me()), 0))
 	jobs.process_mode = Node.PROCESS_MODE_INHERIT
 	party.leave_stage("intro")
 	Acts.start_values(main)
 	if alone:
+		await Net.meet("film")   # the act begins for all at once
 		var acts: Node = Acts.new()
 		main.add_child(acts)
 		acts.begin(main)
@@ -343,7 +373,7 @@ func _play_intro(shots: Array, player: Node3D) -> void:
 	_intro = false
 
 # A film of the acts (contract in tasks/agent_brief.md): it moves `cam` itself, a key skips it.
-func _film(which: String) -> void:
+func _film(which: String, sync: FilmSync = null) -> bool:   # true: it left the player in its own spot
 	var film: Node = load("res://scripts/acts/films/%s.gd" % which).new()
 	add_child(film)
 	_intro = true
@@ -355,11 +385,18 @@ func _film(which: String) -> void:
 		_big.text = big
 		_small.text = small, _fade_to)
 	while not over[0]:
+		if sync != null and Net.client():
+			_skip = sync.skipped   # own keys do not count
+			sync.skipped = false
 		if _skip:
+			if sync != null:
+				print("film skipped")
 			_skip = false
+			Net.tell(null, "FilmSync", "net_skip")
 			film.skip()
 		await get_tree().process_frame
-	if film.get("SEAMLESS"):   # it ends in the player's eyes, without a black picture
+	var seamless: bool = film.get("SEAMLESS") == true
+	if seamless:   # it ends in the player's eyes, without a black picture
 		var player: Node3D = main.get_node("Player")
 		player.global_transform = film.start_at()
 		player.cam.rotation = Vector3.ZERO
@@ -370,6 +407,7 @@ func _film(which: String) -> void:
 	_big.queue_free()
 	_small.queue_free()
 	_intro = false
+	return seamless
 
 func _caption(at: Vector2, size: int, col: Color) -> Label:
 	var f := SystemFont.new()

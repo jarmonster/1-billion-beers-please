@@ -3,6 +3,8 @@
 #   bits: {"kind": "bottle"|"puke"|"trash"|"window", "node", "at": Vector3, "done": bool}
 #   do_bit(bit)        it is cleaned up (player, flatmates, tests)
 # Bottles: one click takes everything near it. Puddles: hold the click. Bags: into the wheelie bin. Windows: open them.
+# Co-op: build() and cleaning run on the host only. Bottles, bags and click boxes are mirrored by themselves, puddles by
+# net_make / net_update, the smoke by net_smoke / net_air; windows are window.gd's own.
 extends Node
 
 signal changed
@@ -18,14 +20,15 @@ const BAG_ROOMS := ["0:Hallway", "1:Hallway", "1:Room 5"]
 const SMOKY := ["2:Living room", "1:Room 5", "0:Kitchen", "2:Room 8"]   # hallways have no windows; the attic airs through Room 8 too
 const NEAR := 1.1       # m: one click takes every bottle this near
 const MOP_T := 2.5      # s
+const SELF := "res://scripts/acts/mess.gd"
+const NET := ["net_smoke", "net_air", "net_release"]
 
 var main: Node3D
 var acts: Node
 var bits: Array = []
 var built := false
 var bin: Node3D
-var _mop := {}          # the puddle being wiped
-var _mop_k := 0.0
+var _mops := {}         # peer id -> {"p": player, "b": puddle, "k": 0..1, "let": a friend let the button go, "t": s until sent}
 var _haze := {}         # room key -> material
 var _look := 0.0
 
@@ -131,9 +134,12 @@ func _bottle(at: Vector3) -> void:
 	Hotspot.make(n, Vector3(0.3, 0.34, 0.3), Vector3(0, 0.16, 0), _collect.bind(b), "Collect the empties")
 
 func _puddle(at: Vector3) -> void:
-	var n := PukeJob._make_puddle(randi())
+	var seed_ := randi()
+	var n := PukeJob._make_puddle(seed_)
 	_put(n, at + Vector3(0, 0.03, 0))
+	Net.mirror.add(n, SELF, {"seed": seed_, "by": 0})
 	var b := _bit("puke", n, at)
+	b["seed"] = seed_
 	Hotspot.make(n, Vector3(0.9, 0.3, 0.9), Vector3(0, 0.1, 0), _start_mop.bind(b), "Mop it up (hold click)")
 
 func _bag(at: Vector3) -> void:
@@ -157,7 +163,8 @@ func _windows(want: int) -> void:
 				var w: Node3D = list[round_]
 				_bit("window", w, w.to_global(Vector3(float(w._width) * 0.5, float(w._hgt) * 0.5, 0)))
 				if not _haze.has(key):
-					_smoke(key)
+					net_smoke(key)
+					Net.tell(null, "Mess", "net_smoke", [key])
 				n += 1
 
 func _bin() -> Node3D:
@@ -170,7 +177,7 @@ func _bin() -> Node3D:
 
 # ---------- smoke ----------
 
-func _smoke(key: String) -> void:
+func net_smoke(key: String) -> void:
 	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	for y in 16:
 		for x in 16:
@@ -203,8 +210,13 @@ func _clear_smoke() -> void:
 	for key: String in _haze:
 		var mine := bits.filter(func(b: Dictionary) -> bool: return b.kind == "window" and b.node.key == key)
 		var shut := mine.filter(func(b: Dictionary) -> bool: return not b.done).size()
-		var m: StandardMaterial3D = _haze[key]
-		create_tween().tween_property(m, "albedo_color:a", 0.2 * shut / maxf(mine.size(), 1.0), 2.0)
+		var a := 0.2 * shut / maxf(mine.size(), 1.0)
+		net_air(key, a)
+		Net.tell(null, "Mess", "net_air", [key, a])
+
+func net_air(key: String, a: float) -> void:
+	if _haze.has(key):
+		create_tween().tween_property(_haze[key], "albedo_color:a", a, 2.0)
 
 # ---------- cleaning ----------
 
@@ -243,8 +255,13 @@ func _start_mop(b: Dictionary) -> void:
 	if p.held != null and is_instance_valid(p.held):
 		Net.flash(p, "Hands full", 1.5)
 		return
-	_mop = b
-	_mop_k = 0.0
+	for peer: int in _mops:
+		if peer != Net.id_of(p) and is_same(_mops[peer].b, b):
+			Net.flash(p, "%s is on it" % Net.name_of(_mops[peer].p), 1.5)
+			return
+	_stop_mop(Net.id_of(p))
+	_mops[Net.id_of(p)] = {"p": p, "b": b, "k": 0.0, "let": false, "t": 0.0}
+	_share(b, Net.id_of(p))
 
 func _throw() -> void:
 	var p: Node = Net.who()
@@ -262,8 +279,8 @@ func _throw() -> void:
 func _process(dt: float) -> void:
 	if not built:
 		return
-	if not _mop.is_empty():
-		_mopping(dt)
+	for peer: int in _mops.keys():
+		_mopping(peer, dt)
 	_look -= dt
 	if _look > 0.0:
 		return
@@ -277,17 +294,62 @@ func _process(dt: float) -> void:
 		elif b.kind == "trash" and is_instance_valid(b.node):
 			b.at = (b.node as Node3D).global_position
 
-func _mopping(dt: float) -> void:
-	var p: Node3D = Net.who()
-	var pressed := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	if _mop.done or not pressed or p.global_position.distance_to(_mop.at) > 2.3:
-		if not _mop.done:
+func _mopping(peer: int, dt: float) -> void:
+	var m: Dictionary = _mops[peer]
+	var p: Node3D = m.p if is_instance_valid(m.p) else null
+	var b: Dictionary = m.b
+	var pressed: bool = p != null and ((Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) \
+		if Net.is_local(p) else not m.let)
+	if b.done or not pressed or p.global_position.distance_to(b.at) > 2.3:
+		if not b.done and p != null:
 			Net.flash(p, Settings.pad("Hold the button to clean", "Hold still to clean"), 1.5)
-		_mop = {}
+		_stop_mop(peer)
 		return
-	_mop_k += dt / MOP_T
-	(_mop.node as Node3D).scale = Vector3.ONE * lerpf(1.0, 0.25, minf(_mop_k, 1.0))
-	Net.flash(p, "Cleaning... %d%%" % mini(int(_mop_k * 100.0), 100), 0.3)
-	if _mop_k >= 1.0:
-		do_bit(_mop)
-		_mop = {}
+	m.k = float(m.k) + dt / MOP_T
+	(b.node as Node3D).scale = Vector3.ONE * lerpf(1.0, 0.25, minf(m.k, 1.0))
+	Net.flash(p, "Cleaning... %d%%" % mini(int(float(m.k) * 100.0), 100), 0.3)
+	if m.k >= 1.0:
+		_mops.erase(peer)
+		do_bit(b)
+		return
+	m.t = float(m.t) - dt
+	if m.t <= 0.0:
+		m.t = 0.1
+		_share(b, peer)
+
+func _stop_mop(peer: int) -> void:
+	if not _mops.has(peer):
+		return
+	var b: Dictionary = _mops[peer].b
+	_mops.erase(peer)
+	_share(b, 0)
+
+# ---------- co-op: a puddle on a friend's computer ----------
+
+func _share(b: Dictionary, by: int) -> void:
+	if not b.done and is_instance_valid(b.node):
+		Net.mirror.update(b.node, {"seed": b.seed, "by": by})
+
+static func net_make(data: Dictionary) -> Node3D:
+	var n := PukeJob._make_puddle(int(data.seed))
+	var w := Watch.new()
+	w.name = "Watch"
+	n.add_child(w)
+	return n
+
+static func net_update(n: Node3D, data: Dictionary) -> void:
+	n.get_node("Watch").by = int(data.by)
+
+# Tells the host when the one mopping lets the button go: the host cannot see their mouse (as puke_job.gd).
+class Watch extends Node:
+	var by := 0
+
+	func _process(_dt: float) -> void:
+		if by == Net.me() and not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+			by = 0
+			Net.ask("Mess", "net_release")
+
+func net_release() -> void:
+	var m: Dictionary = _mops.get(Net.id_of(Net.who()), {})
+	if not m.is_empty():
+		m.let = true

@@ -2,6 +2,7 @@
 # two flatmates help with the mess (never the furniture), crew.gd brings the small living room things back. The DJ set is gone.
 # Every row of the list names where the nearest thing left for it is.
 # Every bit done takes its share off danger and stress. Early end: everything done, or ring the landlord at the front door.
+# Co-op: rules and helpers on the host; a client only builds what is seen (no DJ gear, the decor hidden).
 extends Node
 
 const Mess = preload("res://scripts/acts/mess.gd")
@@ -23,7 +24,9 @@ const GIVE_UP := 70.0  # s on the way
 var acts: Node
 var mess: Node
 var _moved := {}       # "furniture" / "tables" -> {id: true}: pieces that are or were out of place
-var _start := Vector2.ZERO   # danger, stress as the night left them
+var _start := 0.0       # danger as the night left it
+var _stress := {}       # peer id -> stress as the night left it
+var _rang: Node         # who rang once
 var _helpers: Array = []
 var _crew: Node
 var _door: Area3D
@@ -34,8 +37,9 @@ var _over := false
 func setup(a: Node) -> void:
 	acts = a
 	_no_dj_set()   # in this very frame
-	var party: Node = a.main.get_node("Party")
-	_start = Vector2(party.danger, party.stress)
+	_start = a.main.get_node("Party").danger
+	for p: Node in Net.players():
+		_stress[Net.id_of(p)] = Net.state(p).stress
 	_moved = {"furniture": {}, "tables": {}}
 	mess = Mess.new()
 	mess.name = "Mess"
@@ -49,11 +53,13 @@ func setup(a: Node) -> void:
 		_crew.name = "Crew"
 		add_child(_crew)
 		_crew.setup(a, true, a.left * 0.6)
+	if Net.client():
+		return
 	for i in HELPERS:
 		_helpers.append({"who": "", "bit": {}, "state": "rest", "t": 4.0 + i * 3.0})
 	_front_door()
 	await mess.build()
-	Net.flash(Net.who(), "Done early? Ring the landlord at the front door.", 7.0)
+	Net.flash(null, "Done early? Ring the landlord at the front door.", 7.0)
 
 # The DJs took their things home: gear, DJs, light show and music as act 1 finds them (dj_setup.gd), and nothing is built.
 func _no_dj_set() -> void:
@@ -64,7 +70,8 @@ func _no_dj_set() -> void:
 	dj.set_process(false)
 	for n: Node3D in dj._all:
 		n.remove_from_group("nav_src")   # no obstacle for anybody
-	acts.rebake()
+	if not Net.client():   # a client has no walking map
+		acts.rebake()
 
 func _front_door() -> void:
 	var at := Rooms.centre("0:Entrance") + Vector3(0, 1.0, 0)
@@ -78,9 +85,13 @@ func _front_door() -> void:
 	_door = Hotspot.make(home, Vector3(1.0, 1.9, 1.0), Vector3.ZERO, _ring, "Ring the landlord: ready for inspection")
 
 func _ring() -> void:
-	if _sure > 0.0:
+	if Net.running and not acts.haul.carries.is_empty():
+		Net.flash(Net.who(), "Somebody is still carrying something", 2.0)
+		return
+	if _sure > 0.0 and _rang == Net.who():
 		acts.end()
 		return
+	_rang = Net.who()
 	_sure = 5.0
 	Net.flash(Net.who(), "Click again and the landlord comes now", 4.0)
 
@@ -110,7 +121,7 @@ func _left_at(id: String) -> Array:
 			return (b.node.at as Vector3) + Vector3(0, 0.3, 0) if b.kind == "window" else b.at)   # (b.at of a window is in the wall)
 	var open: Array = _out_of_place().filter(func(p: Dictionary) -> bool: return _moved[id].has(p.id))
 	if open.size() > 1:
-		open = open.filter(func(p: Dictionary) -> bool: return p.id != acts.haul.carrying)
+		open = open.filter(func(p: Dictionary) -> bool: return not acts.haul.in_hands(p.id))
 	return open.map(func(p: Dictionary) -> Vector3: return (p.node as Node3D).global_position + Vector3(0, 0.3, 0))
 
 # "Bathroom, ground floor" of the nearest of them to the player, "" = nothing left. Another floor counts as far.
@@ -149,11 +160,12 @@ func _apply() -> void:
 		return
 	var k := lerpf(1.0, acts.LEFT, done())
 	var party: Node = acts.main.get_node("Party")
-	party.danger = _start.x * k
-	party.stress = _start.y * k
+	party.danger = _start * k
+	for p: Node in Net.players():
+		Net.state(p).stress = float(_stress.get(Net.id_of(p), 0.0)) * k
 	if done() > 0.999 and _all < 0.0:
 		_all = 4.0
-		Net.flash(Net.who(), "All clean. The landlord is on his way.", 4.0)
+		Net.flash(null, "All clean. The landlord is on his way.", 4.0)
 	elif done() <= 0.999:
 		_all = -1.0
 
@@ -292,8 +304,7 @@ func _release(h: Dictionary) -> void:
 # ---------- the end ----------
 
 func finish() -> void:
-	if acts.haul.carrying != 0:
-		acts.haul.put()
+	acts.haul.put_all()
 	_over = true
 	for h: Dictionary in _helpers:
 		_release(h)

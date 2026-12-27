@@ -1,6 +1,7 @@
 # Act 1, "before": the flat is made ready (see acts.gd). Tasks: the furniture (haul.gd), the two game tables, the bar stock
 # (the restock job as at the party) and the locked rooms. Beside them the DJs build their gear (dj_setup.gd) and flatmates clear
 # the small things away (crew.gd) and now and then take a chair. Everything done: the front door ends the act early.
+# Co-op: the rules run on the host; a client only builds what is seen (DJ gear, decor).
 extends Node
 
 const DjSetup = preload("res://scripts/acts/dj_setup.gd")
@@ -33,6 +34,8 @@ func setup(a: Node) -> void:
 	crew.name = "Crew"
 	add_child(crew)
 	crew.setup(acts, false, CREW_SECS)
+	if Net.client():
+		return
 	var jobs: Node = acts.main.get_node("Jobs")
 	var bar: Node = jobs.modules.get("bar_shift")
 	if bar != null:
@@ -71,7 +74,7 @@ func _state() -> Dictionary:
 	return out
 
 func _table(id: int) -> int:
-	return int(acts.haul.pieces.has(id) and acts.haul.pieces[id].done and acts.haul.carrying != id)
+	return int(acts.haul.pieces.has(id) and acts.haul.pieces[id].done and not acts.haul.in_hands(id))
 
 func todo() -> Array:
 	var s := _state()
@@ -90,15 +93,20 @@ func done() -> float:
 	return W.furniture * float(s.units) / maxf(s.all, 1.0) + W.tables * (_table(430) + _table(431)) * 0.5 \
 		+ W.stock * (2 - _missing().size()) * 0.5 + W.locks * float(s.locked) / maxf(s.rooms, 1.0)
 
+# The front door offers "ready". Alone not with something in the hands; in co-op the click says so.
 func _all_done() -> bool:
-	return acts.haul.carrying == 0 and todo().back().id == "ready"
+	return (Net.running or acts.haul.carrying == 0) and todo().back().id == "ready"
 
 func _ready_now() -> void:
-	if _all_done():
-		acts.end()
+	if not _all_done():
+		return
+	if not acts.haul.carries.is_empty():
+		Net.flash(Net.who(), "Somebody is still carrying something", 2.0)
+		return
+	acts.end()
 
 func _process(dt: float) -> void:
-	if not acts.running:
+	if not acts.running or Net.client():
 		return
 	_t += dt
 	_poll -= dt
@@ -124,7 +132,7 @@ func _process(dt: float) -> void:
 func _offer_chair() -> void:
 	for id: int in acts.haul.pieces:
 		var p: Dictionary = acts.haul.pieces[id]
-		if not p.heavy and not p.done and acts.haul.carrying != id and crew.take_piece(id):
+		if not p.heavy and not p.done and not acts.haul.in_hands(id) and crew.take_piece(id):
 			_chairs += 1
 			return
 
@@ -146,9 +154,9 @@ func _clear_room(why: String) -> void:
 func finish() -> void:
 	dj.finish()
 	crew.finish()
-	var id: int = acts.haul.carrying
-	if id != 0:   # still in the hands when time is up: not brought anywhere
-		acts.haul.pieces[id].room = ""
-		acts.haul.pieces[id].done = false
+	for id: int in acts.haul.pieces:
+		if acts.haul.in_hands(id):   # still in somebody's hands when time is up: not brought anywhere
+			acts.haul.pieces[id].room = ""
+			acts.haul.pieces[id].done = false
 	var missing := _missing()
 	acts.to_party(done(), {"beer": not "beer" in missing, "long": not "long" in missing})

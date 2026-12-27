@@ -23,6 +23,7 @@ var _ui := Control.new()
 var _title: Tape
 var _note: Tape
 var _levels: Array[Tape] = []
+var _acts: Tape              # three acts or just the party (the boss's phone picks)
 var _tags: Array[Tape] = []
 var _wide := 320.0
 var _xs: Array[float] = []   # picture x of each place
@@ -54,6 +55,7 @@ func setup(s: Node) -> void:
 	_note = Look.tape(_ui, _font, 9)
 	for text: String in LEVELS:
 		_levels.append(Look.tape(_ui, _font, 8, Vector2.ZERO, text))
+	_acts = Look.tape(_ui, _font, 9)
 	for i: int in shell.PLACES:
 		_tags.append(Look.tape(_ui, _font, 8))
 		_xs.append(0.0)
@@ -120,6 +122,9 @@ func _process(_dt: float) -> void:
 			t.px = px
 			t.queue_redraw()
 		Look.move(t, Vector2(_wide - PANEL - 4.0 + [27.0, 67.0, 108.0, 67.0][i], 199 if i < 3 else 212))
+	_acts.visible = not paging and shell.level < 2   # PRO and the quick lobby have no acts
+	_acts.text = "THREE ACTS" if Settings.acts else "JUST THE PARTY"
+	Look.move(_acts, Vector2(free * 0.5, 221))
 	_ui.queue_redraw()
 
 func _free() -> float:     # the picture's width left of the panel

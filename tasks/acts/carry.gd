@@ -126,10 +126,10 @@ var deep := {"rail": 0.0, "wall": 0.0}
 var jump := 0.0
 var seen := Transform3D.IDENTITY
 func _rail(h: Node) -> void:
-	if not is_instance_valid(h._pair) or h._pair._putting or h._pair._t < 1.0:
+	if not is_instance_valid(_pair()) or _pair()._putting or _pair()._t < 1.0:
 		seen = Transform3D.IDENTITY
 		return
-	var n: Node3D = h._pair.piece
+	var n: Node3D = _pair().piece
 	if seen != Transform3D.IDENTITY:
 		jump = maxf(jump, maxf((n.global_position - seen.origin).length(), (n.global_basis.y - seen.basis.y).length()))
 	seen = n.global_transform
@@ -198,17 +198,17 @@ func _walk(dt: float) -> void:
 	if i >= path.size():
 		pl.velocity = Vector3.ZERO
 		var id: int = plan[step][0]
-		var tail: float = h._pair.long + 0.5 if h.pieces[id].heavy else 0.0
-		var there: bool = id in [903, 904, 905, 906] or (h._goal_xf(h.pieces[id].goal).origin.distance_to(h._pair.pose().origin) < h.SNAP if plan[step][1] == "goal" \
-			else load("res://scripts/rooms.gd").room_at(h._pair.pose().origin) == plan[step][1])
+		var tail: float = _pair().long + 0.5 if h.pieces[id].heavy else 0.0
+		var there: bool = id in [903, 904, 905, 906] or (h._goal_xf(h.pieces[id].goal).origin.distance_to(_pair().pose().origin) < h.SNAP if plan[step][1] == "goal" \
+			else load("res://scripts/rooms.gd").room_at(_pair().pose().origin) == plan[step][1])
 		if t > 60.0 or here.distance_to(last) < 0.01 and stuck > 1.5 or there and h.put():
-			if h.carrying == id and (not is_instance_valid(h._pair) or not h._pair._putting) and h.pieces[id].heavy:
+			if h.carrying == id and (not is_instance_valid(_pair()) or not _pair()._putting) and h.pieces[id].heavy:
 				bad += 1
-				print("BAD would not go down: ", id, " at ", here, " room ", load("res://scripts/rooms.gd").room_at(h._pair.pose().origin), " tail ", tail)
-				h._pair.put()
+				print("BAD would not go down: ", id, " at ", here, " room ", load("res://scripts/rooms.gd").room_at(_pair().pose().origin), " tail ", tail)
+				_pair().put()
 			state = "down"; t = 0.0
 		else:   # a few steps further, so that the other end is in as well
-			var back: Vector3 = h._pair.at(0.5) if is_instance_valid(h._pair) else here
+			var back: Vector3 = _pair().at(0.5) if is_instance_valid(_pair()) else here
 			var d := (here - back); d.y = 0
 			pl.global_position += d.normalized() * 1.0 * dt if d.length() > 0.01 else Vector3.ZERO
 			stuck += dt
@@ -221,3 +221,6 @@ func _walk(dt: float) -> void:
 	last = here
 	if stuck > 2.0:
 		print("BAD stuck at ", here, " with ", plan[step]); bad += 1; state = "end"
+
+func _pair() -> Node3D:   # what the player carries with somebody, null = nothing
+	return acts.haul.carries.get(1, {}).get("pair")

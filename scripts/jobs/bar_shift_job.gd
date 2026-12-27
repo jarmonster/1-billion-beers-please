@@ -148,6 +148,7 @@ var _act: Array = []
 func setup(j: Node) -> void:
 	jobs = j
 	_slot = PRO_SLOT if Settings.difficulty == 2 else SLOT
+	Net.mirror.thing("bar_stock", self)
 	j.register(ID, self)
 	j.completed.connect(func(id: String, _ok: bool) -> void:
 		if id != ID:
@@ -1396,11 +1397,21 @@ func _shelf(type: String) -> void:
 
 # Kegs filled and beer crates shown according to the stock.
 func _look(beer: int, long: int) -> void:
+	if Net.running and not Net.client() and _told != [beer, long]:
+		_told = [beer, long]
+		Net.mirror.push("bar_stock", _told)
 	for k: Node in _bar.find_children("Keg*", "Node3D", false, false):
 		k.set_level(float(long) / STOCK)
 	for c: Node3D in _bar.find_children("BeerCrate*", "Node3D", false, false):
 		var idx := int(str(c.name).trim_prefix("BeerCrate"))
 		c.visible = beer > idx * 3
+
+func net_apply(d: Array) -> void:   # co-op: what is on a friend's bar
+	_bar = _find_bar()
+	if _bar != null:
+		_look(d[0], d[1])
+
+var _told: Array = []
 
 # The mandatory shift never looks empty (the count may go below 0, _close() levels it).
 func _stock_changed() -> void:

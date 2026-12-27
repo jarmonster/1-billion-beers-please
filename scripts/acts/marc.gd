@@ -3,6 +3,8 @@
 # found: {"bottles": n, "pieces": n, "puke": bool, "smoke": bool, "trash": bool, "spots": [{"kind", "at": Vector3, "text"}]},
 # kinds "bottle", "piece", "puke", "smoke", "trash". The danger he adds is settled before the first picture, so skipping
 # (any key or button) changes nothing. True = evicted (danger 100). At most 30 s. Player, HUD and camera are put back.
+# Co-op: the host's visit sends finds, views, lines and verdict; every computer plays it (score_screen.gd net_marc). Only the
+# host can skip, and inspect() returns once everybody is through.
 extends "res://scripts/acts/films/film.gd"
 
 const Splash = preload("res://scripts/party/splash/kit.gd")
@@ -36,6 +38,10 @@ var _end_at := 0.0
 var _look_at := -1.0       # nothing found: from when he looks round
 var _point := Vector3.ZERO   # where his arm points when he throws them out (his own space)
 var _cut := Callable()     # ends the splash
+var _told := {}            # co-op client: the host's visit
+var _said: Array = []      # his lines, in the order they were picked
+var _next_said := 0
+var _cut_asked := false    # co-op client: the host has cut the splash
 var _hud: Array = []       # layers hidden while he is here
 
 # ---------- the numbers ----------
@@ -81,9 +87,10 @@ static func plan(found_: Dictionary, before_: float) -> Dictionary:
 
 # ---------- the visit ----------
 
-static func inspect(acts: Node, found_: Dictionary) -> bool:
+static func inspect(acts: Node, found_: Dictionary, told := {}) -> bool:
 	var m: Node = load("res://scripts/acts/marc.gd").new()
 	m.name = "Marc"
+	m._told = told
 	acts.add_child(m)
 	var out: bool = await m._visit(acts, found_)
 	m.queue_free()
@@ -93,9 +100,10 @@ func _visit(acts: Node, found_: Dictionary) -> bool:
 	var m: Node3D = acts.main
 	var party := m.get_node("Party")
 	found = found_
-	before = party.danger
-	var p := plan(found, before)
+	before = _told.get("before", party.danger)
+	var p: Dictionary = _told if not _told.is_empty() else plan(found, before)
 	finds = p.finds
+	_said = _told.get("said", [])
 	after = p.after
 	evicted = p.evicted
 	shown = before
@@ -104,8 +112,8 @@ func _visit(acts: Node, found_: Dictionary) -> bool:
 	lines = data.marc
 
 	var haul: Node = acts.get("haul")
-	if haul != null and int(haul.carrying) != 0:
-		haul.put()
+	if haul != null and not Net.client():
+		haul.put_all()
 	var pl: Node3D = m.get_node("Player")
 	if bool(pl.get("_sitting")):
 		pl.stand()
@@ -127,12 +135,17 @@ func _visit(acts: Node, found_: Dictionary) -> bool:
 	m.add_child(mine)
 	_overlay()
 	play(m, mine, _caption, _dark)
+	if Net.running:
+		print("marc ", finds.map(func(f: Dictionary) -> String: return "%s +%d" % [f.text, f.get("add", 0)]), " ", before, " -> ", after, " ", _said)
+	if _told.is_empty():   # (play has built the scene: the views and lines are picked)
+		Net.tell(null, "Finale", "net_marc", [{"found": found, "before": before, "finds": finds, "after": after, "evicted": evicted, "said": _said}])
 	await finished
 	_show_meter(after)
 	party.danger = after
 
 	if evicted:
 		await _throw_out()
+	await Net.meet("marc")   # (alone: at once)
 	clean_up()
 	_black.get_parent().queue_free()
 	mine.queue_free()
@@ -194,7 +207,9 @@ func build() -> void:
 	length = at + END
 
 func _find_shot(at: float, f: Dictionary) -> void:
-	var v := view_of(f.at, f.kind)
+	if not f.has("view"):
+		f["view"] = view_of(f.at, f.kind)
+	var v: Array = f.view
 	var from: Vector3 = v[0]
 	var to: Vector3 = v[1]
 	shot(at, at + EACH, from, from.lerp(to, 0.12), to, to, 50.0 if f.kind == "piece" else 42.0)
@@ -275,10 +290,16 @@ func _input(e: InputEvent) -> void:
 	if not (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) or not e.is_pressed() or e.is_echo():
 		return
 	get_viewport().set_input_as_handled()
+	if Net.client():   # the host skips for everybody
+		return
 	if _on and t > 0.5:   # (a key still held down from walking does not count)
+		Net.tell(null, "Finale", "net_marc_skip")
 		skip()
-	elif _cut.is_valid():
-		_cut.call()
+	elif _cut.is_valid() and _cut.call():
+		Net.tell(null, "Finale", "net_marc_cut")
+
+func cut() -> void:   # co-op client: the host has cut the splash
+	_cut_asked = true
 
 # ---------- what is written over the picture ----------
 
@@ -327,10 +348,13 @@ func _show_meter(v: float) -> void:
 	_num.text = "%d %%" % roundi(v)
 
 func _say_line(at: float, kind: String) -> void:
-	var all: Array = lines[kind]
-	var left: Array = all.filter(func(s: String) -> bool: return not _used.has(s))
-	var s: String = (left if not left.is_empty() else all).pick_random()
-	_used[s] = true
+	if _told.is_empty():
+		var all: Array = lines[kind]
+		var left: Array = all.filter(func(x: String) -> bool: return not _used.has(x))
+		_said.append((left if not left.is_empty() else all).pick_random())
+		_used[_said[-1]] = true
+	var s: String = _said[_next_said]
+	_next_said += 1
 	say(at, "MARC", s)
 
 func _caption(_big: String, small: String) -> void:
@@ -362,8 +386,10 @@ func _throw_out() -> void:
 	s.cue.connect(func(n: String) -> void: Splash.play_cue(s, n))
 	s.play(pic)
 	var skipped := [false]
-	_cut = func() -> void: skipped[0] = s.t > 0.8   # the key that skipped the visit does not take this too
-	while not skipped[0] and s.t < s.HOLD:
+	_cut = func() -> bool:   # the key that skipped the visit does not take this too
+		skipped[0] = s.t > 0.8
+		return skipped[0]
+	while not skipped[0] and not _cut_asked and s.t < s.HOLD:
 		_hide_hud()
 		await get_tree().process_frame
 	_cut = Callable()

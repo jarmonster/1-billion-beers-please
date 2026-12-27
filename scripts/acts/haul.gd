@@ -2,7 +2,10 @@
 # the flatmates' rooms are, and locks a room that is 100 % full. Big pieces: a flatmate takes the other end (pair_carry.gd).
 #   pieces: id -> {"id", "type", "name", "units" (% of a room), "heavy", "node", "goal": {"level", "pos", "rot_y"} or {} (= any flatmate's
 #           room), "room": room key, "done": bool}
-#   fill(key) 0..100+, stored(key) -> [ids], is_store(key), locked(key), set_locked(key, on), carrying -> id or 0, where() = save()
+#   fill(key) 0..100+, stored(key) -> [ids], is_store(key), locked(key), set_locked(key, on), where() = save()
+#   carrying -> id or 0: what Net.who() leads. in_hands(id): anybody. put(): Net.who() puts it down. put_all(): everybody, it always works.
+# Co-op: the host decides, everybody runs the same steps (net_...). A friend can take the other end from the flatmate (_take_end).
+#   Somebody else moves a piece (crew.gd, host): away(id) = out of sight, place(id, xf) = it stands there.
 extends Node3D
 
 signal grabbed(id: int)
@@ -20,13 +23,16 @@ const UNITS := {"sofa_a": 50, "sofa_b": 30, "tv_board": 20, "living_chair": 10}
 const TABLES := [430, 431]        # beer pong, rage cage (data/furniture.json)
 const SNAP := 1.6                 # m from its place: it goes exactly there
 const FAR := 4.0                  # a flatmate further away than this turns up behind the player
+const NET := ["net_want", "net_lift", "net_end", "net_down", "net_lock", "net_place", "net_away"]
 const STUCK := 4.0                # s until flatmates who do not find out of a full room are fetched
 
 var acts: Node
 var pieces := {}
-var carrying := 0
-var helper := ""                  # who carries with the player
-var _pair: Node3D = null
+var carries := {}                 # peer id of who leads -> {"id", "pair", "helper": flatmate at the other end, "friend": peer id of the player there (0 = none), "from"}
+var carrying: int:
+	get: return int(carries.get(Net.id_of(Net.who()), {}).get("id", 0))
+var helper: String:               # who carries with the player
+	get: return str(carries.get(Net.id_of(Net.who()), {}).get("helper", ""))
 var _doors := {}                  # room key -> [doors]
 var _spots := {}                  # id -> click box
 var _wait := {}                   # full rooms that lock once everybody is out -> s since no player is in there
@@ -56,6 +62,12 @@ func setup(a: Node, goals: Dictionary) -> void:
 			var s := Hotspot.make(d, Vector3(0.5, 0.5, 0.34), Vector3(w - 0.25, 1.05, 0), _use_door.bind(key), "Lock " + Rooms.shown(key))
 			s.set_meta("glow", [])
 			s.set_meta("room", key)
+	Net.friend_left.connect(_friend_left)
+
+# A step that every computer does (host).
+func _all(method: String, args: Array) -> void:
+	Net.tell(null, "Haul", method, args)
+	callv(method, args)
 
 func _spot(id: int) -> void:
 	var p: Dictionary = pieces[id]
@@ -68,7 +80,7 @@ func is_store(key: String) -> bool:
 	return key in Rooms.LOCKED and key != "0:Kitchen"
 
 func stored(key: String) -> Array:
-	return pieces.keys().filter(func(id: int) -> bool: return pieces[id].room == key and id != carrying and not id in TABLES)
+	return pieces.keys().filter(func(id: int) -> bool: return pieces[id].room == key and not in_hands(id) and not id in TABLES)
 
 func fill(key: String) -> int:
 	var n := 0
@@ -83,8 +95,10 @@ func locked(key: String) -> bool:
 	return _doors.has(key) and bool(_doors[key][0].locked)
 
 func set_locked(key: String, on: bool) -> void:
-	if not _doors.has(key) or locked(key) == on:
-		return
+	if _doors.has(key) and locked(key) != on:
+		_all("net_lock", [key, on])
+
+func net_lock(key: String, on: bool) -> void:
 	for d: Node in _doors[key]:
 		d.locked = on
 	_wait.erase(key)
@@ -111,7 +125,7 @@ func _fetch_out(key: String) -> void:
 	var door: Vector3 = _doors[key][0].centre
 	for n: String in crowd.flatmates._mates:
 		var m: Dictionary = crowd.flatmates._mates[n]
-		if n == helper or Rooms.room_at(m.c.global_position) != key:
+		if n in _helpers() or Rooms.room_at(m.c.global_position) != key:
 			continue
 		for i in 16:
 			var q: Vector3 = crowd.closest(door + Vector3(1.5 + 0.4 * (i / 8), 0, 0).rotated(Vector3.UP, i * TAU / 8.0))
@@ -135,42 +149,123 @@ func _no(why: String) -> void:
 	Net.flash(Net.who(), why, 2.0)
 	refused.emit(why)
 
+func in_hands(id: int) -> bool:
+	return carries.values().any(func(c: Dictionary) -> bool: return c.id == id)
+
+func _helpers() -> Array:
+	return carries.values().map(func(c: Dictionary) -> String: return c.helper)
+
+# Peer id of who leads the piece whose other end this player has, 0 = none.
+func _led_by(peer: int) -> int:
+	for lead: int in carries:
+		if carries[lead].friend == peer:
+			return lead
+	return 0
+
 func _grab(id: int) -> void:
 	var pl: Node3D = Net.who()
 	if carrying != 0 or pl == null or pl.get("held") != null or bool(pl.get("frozen")):
 		if pl != null and pl.get("held") != null and carrying == 0:
 			_no("Both hands are needed")
 		return
+	if in_hands(id):   # co-op: both clicked at once
+		_no("Somebody already has it")
+		return
 	var p: Dictionary = pieces[id]
-	carrying = id
-	_put_t = 0.35
+	_all("net_lift", [Net.id_of(pl), id, _call_mate(pl, p.node) if p.heavy else ""])
+
+func net_lift(peer: int, id: int, mate: String) -> void:
+	var pl: Node3D = Net.player(peer)
+	if pl == null:
+		return
+	var p: Dictionary = pieces[id]
+	var c := {"id": id, "pair": null, "helper": mate, "friend": 0, "from": (p.node as Node3D).global_transform}
+	carries[peer] = c
+	if Net.is_local(pl):
+		_put_t = 0.35
 	for i: int in _spots:
-		_spots[i].collision_layer = 0
+		if i == id or not Net.running:
+			_spots[i].collision_layer = 0
 	if p.heavy:
-		_pair = PairCarry.new()
-		acts.main.add_child(_pair)
-		_pair.down.connect(func(_n: Node3D) -> void: _landed(id))
-		_pair.start(p.node, pl, _call_mate(pl, p.node))
+		var pair := PairCarry.new()
+		c.pair = pair
+		acts.main.add_child(pair)
+		pair.down.connect(func(_n: Node3D) -> void: _landed(peer))
+		pair.start(p.node, pl, _mate(mate))
+		if Net.running and not Net.client():
+			c["spot"] = Hotspot.make(pair, Vector3(0.8, 1.7, 0.8), Vector3.ZERO, _take_end.bind(peer), "Take the other end")
+			c.spot.set_meta("glow", [])
 	else:
-		pl.hold_two_handed(p.node, true)
+		PairCarry.into_hands(pl, p.node)
 	grabbed.emit(id)
 
+# A flatmate's body, for whoever moves it (host): on a client it comes over the network.
+func _mate(n: String) -> Node3D:
+	return null if n == "" or Net.client() else acts.main.get_node("Crowd").flatmates._mates[n].c
+
+# ---------- co-op: a friend at the other end ----------
+
+func _take_end(lead: int) -> void:
+	var pl: Node3D = Net.who()
+	var me := Net.id_of(pl)
+	if not carries.has(lead) or lead == me or carries[lead].friend != 0 or carries[lead].pair._putting or bool(pl.get("frozen")):
+		return
+	if pl.get("held") != null:
+		_no("Both hands are needed")
+		return
+	_all("net_end", [lead, me, ""])
+
+func net_end(lead: int, friend: int, mate: String) -> void:
+	var c: Dictionary = carries.get(lead, {})
+	if c.is_empty():
+		return
+	var was: String = c.helper
+	c.friend = friend
+	c.helper = mate
+	c.pair.swap(Net.player(friend) if friend != 0 else _mate(mate))
+	if was != mate:
+		_free_mate(was)
+	if friend == Net.me():
+		_put_t = 0.35
+
+# The friend lets go: a flatmate takes over again. Nobody free: it is put down.
+func _let_go(friend: int) -> void:
+	var lead := _led_by(friend)
+	var pl: Node3D = Net.player(lead)
+	var mate := _call_mate(pl, pieces[carries[lead].id].node)
+	if mate != "":
+		_all("net_end", [lead, 0, mate])
+	elif not Net.as_player(pl, put):
+		_no("Not here")
+
+# They are gone: what they led stands where it was, on every computer; for the other end a flatmate comes.
+func _friend_left(peer: int, _name: String) -> void:
+	if carries.has(peer):
+		net_down(peer, carries[peer].from)
+	elif _led_by(peer) != 0:
+		var lead := _led_by(peer)
+		if Net.client():
+			carries[lead].pair.swap(null)
+			carries[lead].friend = 0
+		else:
+			_all("net_end", [lead, 0, _call_mate(Net.player(lead), pieces[carries[lead].id].node)])
+
 # The nearest free flatmate, there at once: whoever is far away turns up behind the player's back.
-func _call_mate(pl: Node3D, piece: Node3D) -> Node3D:
+func _call_mate(pl: Node3D, piece: Node3D) -> String:
 	var fm: Node = acts.main.get_node("Crowd").flatmates
-	helper = ""
+	var who := ""
 	if fm == null:
-		return null
+		return who
 	var best := INF
 	for n: String in fm._mates:
 		var c: Node3D = fm._mates[n].c
 		var d := c.global_position.distance_to(piece.global_position)
 		if d < best and not fm.busy(n) and not acts.is_busy(n):
 			best = d
-			helper = n
-	if helper == "":
-		return null
-	var m: Dictionary = fm._mates[helper]
+			who = n
+	if who == "":
+		return who
+	var m: Dictionary = fm._mates[who]
 	fm._empty_hands(m)
 	m.station = true
 	m.b.stop_moving()
@@ -178,24 +273,35 @@ func _call_mate(pl: Node3D, piece: Node3D) -> Node3D:
 	if best > FAR:
 		m.c.global_position = pl.global_position + pl.global_basis.z * 1.2
 		m.c.reset_physics_interpolation()
-	return m.c
+	return who
 
-func _free_mate() -> void:
+func _free_mate(who: String) -> void:
 	var fm: Node = acts.main.get_node("Crowd").flatmates
-	if helper != "" and fm != null and fm._mates.has(helper):
-		fm._mates[helper].b.process_mode = Node.PROCESS_MODE_INHERIT
-		fm.unstation(helper)
-	helper = ""
+	if who != "" and not Net.client() and fm != null and fm._mates.has(who):
+		fm._mates[who].b.process_mode = Node.PROCESS_MODE_INHERIT
+		fm.unstation(who)
 
 func _input(e: InputEvent) -> void:
-	if carrying == 0 or _put_t > 0.0 or get_tree().paused or Settings.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if (carrying == 0 and _led_by(Net.me()) == 0) or _put_t > 0.0 or get_tree().paused or Settings.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if Settings.hit(e, "drop") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		get_viewport().set_input_as_handled()
+		Net.ask("Haul", "net_want")
+
+# Net.who() lets go of what is in their hands.
+func net_want() -> void:
+	var peer := Net.id_of(Net.who())
+	if _led_by(peer) != 0:
+		_let_go(peer)
+	else:
 		put()
 
 func _physics_process(dt: float) -> void:
 	_put_t = maxf(_put_t - dt, 0.0)
+	for c: Dictionary in carries.values():
+		if c.has("spot"):
+			c.spot.collision_layer = Hotspot.LAYER if c.friend == 0 else 0
+			c.spot.global_position = c.pair.far_end() + Vector3(0, 0.85, 0)
 	for key: String in _wait.keys():
 		if fill(key) < 100:
 			_wait.erase(key)
@@ -217,6 +323,7 @@ func put() -> bool:
 	var id := carrying
 	var p: Dictionary = pieces[id]
 	var pl: Node3D = Net.who()
+	var _pair: Node3D = carries[Net.id_of(pl)].pair
 	var x: Transform3D
 	if p.heavy:
 		if not is_instance_valid(_pair) or _pair._putting:
@@ -251,13 +358,42 @@ func put() -> bool:
 		if _hits(p, x):
 			_no("Not enough room here")
 			return false
-	if p.heavy:
-		return _pair.put(x, true)
-	var n: Node3D = pl.take()
+	_all("net_down", [Net.id_of(pl), x])
+	return true
+
+func net_down(peer: int, x: Transform3D) -> void:
+	if not carries.has(peer):
+		return
+	var c: Dictionary = carries[peer]
+	if c.pair != null:
+		if c.has("spot"):
+			c.spot.collision_layer = 0
+			c.erase("spot")
+		c.pair.put(x, true)
+		return
+	var n := PairCarry.out_of_hands(Net.player(peer))
 	acts.main.get_node("House").add_child(n)
 	n.global_transform = x
-	_landed(id)
-	return true
+	_landed(peer)
+
+# The act is over (host): nothing stays in anybody's hands. Where it cannot stand it goes back to where it came from.
+func put_all() -> void:
+	for peer: int in carries.keys():
+		if not Net.as_player(Net.player(peer), put) and carries.has(peer):
+			_all("net_down", [peer, carries[peer].from])
+
+func away(id: int) -> void:
+	_all("net_away", [id])
+
+func net_away(id: int) -> void:
+	(pieces[id].node as Node3D).global_position.y -= 100.0
+
+func place(id: int, x: Transform3D) -> void:
+	_all("net_place", [id, x])
+
+func net_place(id: int, x: Transform3D) -> void:
+	(pieces[id].node as Node3D).global_transform = x
+	_stands(id)
 
 func _goal_xf(g: Dictionary) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(g.rot_y))), Vector3(g.pos[0], L.base(int(g.level)) + float(g.pos[1]), g.pos[2]))
@@ -302,19 +438,23 @@ func _free_place(p: Dictionary, key: String, x: Transform3D) -> Transform3D:
 			cx += 0.25
 	return best
 
-func _landed(id: int) -> void:
-	carrying = 0
-	_pair = null
-	_free_mate()
+func _landed(peer: int) -> void:
+	var c: Dictionary = carries[peer]
+	carries.erase(peer)
+	_free_mate(c.helper)
+	_stands(c.id)
+
+func _stands(id: int) -> void:
 	pieces[id].room = Rooms.room_at((pieces[id].node as Node3D).global_position + Vector3(0, 0.3, 0))
 	_judge(id)
 	for i: int in _spots:
-		_spots[i].collision_layer = Hotspot.LAYER
+		if not Net.client() and not in_hands(i) and (Net.running or carries.is_empty()):
+			_spots[i].collision_layer = Hotspot.LAYER
 	var key: String = pieces[id].room
-	if acts.act == 1 and is_store(key) and fill(key) >= 100:
+	if acts.act == 1 and not Net.client() and is_store(key) and fill(key) >= 100:
 		_wait[key] = 0.0
 	_cups(id)
-	if id in TABLES:
+	if id in TABLES and not Net.client():
 		acts.rebake()
 	put_down.emit(id)
 

@@ -1,11 +1,13 @@
 # Flatmates who clear the small things out of the living room (act 1) or bring them back (act 3, back = true), and who take a
 # chair now and then (take_piece). Whoever is at it is in acts._busy; if haul.gd would find nobody free, one of them lets go.
+# Co-op: the trips run on the host; a client only hides and shows the things (net_show).
 extends Node
 
 const Catalog = preload("res://scripts/props/catalog.gd")
 const Prop = preload("res://scripts/props/prop.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 
+const NET := ["net_show"]
 const OUT := Vector3(4.9, 6.0, 6.7)   # where the things go: out of the stair door
 const HANDS := 3           # at most so many at once
 const PICK := 1.2          # s to pick up / put down
@@ -36,7 +38,7 @@ func setup(a: Node, back_: bool, secs: float) -> void:
 	if back:
 		ids.reverse()
 		for id: int in ids:
-			_show(id, false)
+			net_show(id, false)
 	while not ids.is_empty():
 		var trip: Array = [ids.pop_front()]
 		if _small(trip[0]):
@@ -58,6 +60,11 @@ func _small(id: int) -> bool:
 	return maxf(s.x, s.z) <= SMALL
 
 func _show(id: int, on: bool) -> void:
+	Net.tell(null, "Crew", "net_show", [id, on])
+	net_show(id, on)
+
+# Placed furniture is not mirrored: every computer does it.
+func net_show(id: int, on: bool) -> void:
 	var n: Node3D = _nodes[id]
 	n.visible = on
 	for b: Node in n.find_children("*", "CollisionObject3D", true, false):
@@ -174,12 +181,12 @@ func take_piece(id: int) -> bool:
 	var had := {"xf": Transform3D.IDENTITY, "has": false}
 	_start(who, [n.global_position, Rooms.centre(key)], [
 		func() -> void:
-			if h.carrying == id or p.done:   # the player was quicker
+			if h.in_hands(id) or p.done:   # a player was quicker
 				return
 			had.xf = n.global_transform
 			had.has = true
 			_hand(who, n)
-			n.global_position.y -= 100.0,   # out of the world, with its click box, while it is carried
+			h.away(id),   # out of the world, with its click box, while it is carried
 		func() -> void:
 			if not had.has:
 				return
@@ -187,19 +194,17 @@ func take_piece(id: int) -> bool:
 			var x := Transform3D(Basis.IDENTITY, Vector3.INF)
 			if not h.locked(key) and h.fill(key) + int(p.units) <= 100:
 				x = h._free_place(p, key, Transform3D(Basis.IDENTITY, Rooms.centre(key)))
-			if x.origin == Vector3.INF:   # no space after all: back where it was
-				n.global_transform = had.xf
-				return
-			n.global_transform = x
-			p.room = key
-			h._judge(id)
-			if h.fill(key) >= 100:
-				h._wait[key] = true
-			h.put_down.emit(id)])
+			h.place(id, had.xf if x.origin == Vector3.INF else x)])   # (no space after all: back where it was)
 	return true
 
+# Somebody may still need a flatmate at the other end.
+func _needed() -> bool:
+	return Net.players().any(func(p: Node) -> bool:
+		var peer := Net.id_of(p)
+		return str(acts.haul.carries.get(peer, {}).get("helper", "")) == "" and acts.haul._led_by(peer) == 0)
+
 func _physics_process(dt: float) -> void:
-	if acts == null or not acts.running or _fm() == null:
+	if Net.client() or acts == null or not acts.running or _fm() == null:
 		return
 	_t += dt
 	if not _queue.is_empty() and _jobs.size() < HANDS and _t >= (_count - _queue.size()) * _secs * 0.8 / _count:
@@ -209,7 +214,7 @@ func _physics_process(dt: float) -> void:
 			free.sort_custom(func(a: String, b: String) -> bool:   # the nearest
 				return _fm().character(a).global_position.distance_to(at) < _fm().character(b).global_position.distance_to(at))
 			_trip(free[0], _queue.pop_front())
-	elif not _jobs.is_empty() and _free().is_empty() and acts.haul.helper == "":
+	elif not _jobs.is_empty() and _free().is_empty() and _needed():
 		_end_job(_jobs.back())
 	for j: Dictionary in _jobs.duplicate():
 		j.t += dt

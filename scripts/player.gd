@@ -442,7 +442,7 @@ func _physics_process(dt: float) -> void:
 		float(Settings.down("back")) - float(Settings.down("forward")))
 	if Settings.stick != Vector2.ZERO:
 		inp = Settings.stick
-	if global_position.distance_squared_to(_last_pos) > 0.0004:   # teleported
+	if global_position.distance_squared_to(_last_pos) > 0.0004 and not has_meta("led"):   # teleported
 		_calm()
 	_last_pos = global_position
 	if frozen:
@@ -488,6 +488,11 @@ func _physics_process(dt: float) -> void:
 	if _sitting:   # at a game table: stays on the seat, nobody can push the view off it
 		velocity = Vector3.ZERO
 		_calm()
+		return
+	if has_meta("led"):   # at the other end of a piece of furniture (acts/pair_carry.gd moves them); looking about works
+		kb = Vector3.ZERO
+		velocity = Vector3.ZERO
+		_last_pos = global_position
 		return
 	if pinned or talk_to != null:   # held on the spot: only gravity
 		kb = Vector3.ZERO

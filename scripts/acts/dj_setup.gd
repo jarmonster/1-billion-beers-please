@@ -1,5 +1,6 @@
 # Act 1: the two DJs (crowd/djs.gd) carry their gear up and build it, piece by piece, while the player is busy. setup() hides
 # gear, show and DJs at once; they start when the middle of the living room is free, after LATEST s at the latest.
+# Co-op: the DJs walk on the host; a client only lets the pieces appear (net_stand).
 extends Node
 
 const Catalog = preload("res://scripts/props/catalog.gd")
@@ -13,6 +14,7 @@ const SPEED := 1.9
 const WORK := 3.0          # s at a piece, at least
 const DOOR := Vector3(6.4, 6.0, 6.7)                       # they come up the stairs
 const MIDDLE := AABB(Vector3(6.4, 5.8, 8.3), Vector3(7.2, 2.0, 6.4))
+const NET := ["net_stand"]
 const ORDER := ["dj_stage", "dance_floor", "truss_gate", "led_wall", "dj_subwoofer", "dj_speaker", "dj_table", "dj_receiver", "dj_mixer", "pc_monitor"]
 
 var acts: Node
@@ -70,7 +72,12 @@ func _collide(n: Node3D, on: bool) -> void:
 			_layers[c] = c.collision_layer
 		c.collision_layer = _layers[c] if on else 0
 
+# Client: the host's piece number `i` of _all stands (the same order everywhere).
+func net_stand(i: int) -> void:
+	_stand(_all[i])
+
 func _stand(n: Node3D) -> void:
+	Net.tell(null, "DjSetup", "net_stand", [_all.find(n)])
 	n.visible = true
 	n.scale = _scale[n] * 0.2
 	n.create_tween().tween_property(n, "scale", _scale[n], 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -148,6 +155,8 @@ func _process(dt: float) -> void:
 		return
 	_t += dt
 	_solidify()
+	if Net.client():
+		return
 	if not started:
 		if _t < LATEST and (_t < 2.0 or Engine.get_process_frames() % 30 != 0 or not _middle_free()):
 			return

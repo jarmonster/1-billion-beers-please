@@ -55,15 +55,21 @@ func _process(dt: float) -> void:
 	_todo_t -= dt
 	if _todo_t <= 0.0:
 		_todo_t = 0.25
-		_todo = acts.part.todo()
+		_todo = acts.todo()
 	_aim_outline()
 	_outline.visible = seen and _outlined != 0
 	if seen:
 		_draw_on.queue_redraw()
 
+# The piece this player carries: leading it, or (co-op) at the other end. 0 = none.
+func _mine() -> int:
+	var haul: Node = acts.haul
+	var lead: int = haul._led_by(Net.me())
+	return int(haul.carries[lead].id) if lead != 0 else int(haul.carrying)
+
 func _aim_outline() -> void:
 	var haul: Node = acts.haul
-	var id: int = haul.carrying
+	var id := _mine()
 	if id != 0 and (haul.pieces[id].goal as Dictionary).is_empty():
 		id = 0
 	if id == _outlined:
@@ -116,7 +122,7 @@ func _paint() -> void:
 	var pl: Node3D = Net.who()
 	if pl == null:
 		return
-	var id: int = acts.haul.carrying
+	var id := _mine()
 	var menu: bool = pl._menu_open("phone") or pl._menu_open("inventory")   # they need the left and the bottom
 	if _outlined != 0 and not menu:
 		_paint_marker(pl)   # first: the panels lie on top of it

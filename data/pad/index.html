@@ -84,6 +84,7 @@ input{-webkit-user-select:text;user-select:text;touch-action:manipulation;width:
 #awake{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}
 .boss .row{gap:calc(6*var(--u))}
 .btn.btn.lvl{font-size:calc(14*var(--u));min-width:0}
+.acts .btn.btn.lvl{height:calc(48*var(--u))}
 .col .note.qnote{font-size:calc(11*var(--u));opacity:.6;margin-top:calc(-4*var(--u))}
 /* gesture pages: nearly black, faint lines, big pale signs */
 .area,.line,.sign{position:absolute;pointer-events:none}
@@ -155,7 +156,7 @@ var LAYOUTS = ['lobby','house','list','fight','board','talk','dance','aim','door
 var LOOKS = 16;
 var me = { n: 0, color: '#e8b23a', name: store.get('beers_name').slice(0, 12), look: (+store.get('beers_look') || 0) % LOOKS };
 var saved = store.get('beers_level');
-var lobby = { ready: 0, level: saved === '' ? 1 : +saved, players: null, boss: 1, night: false, tried: false };   // boss: who picks and starts
+var lobby = { ready: 0, level: saved === '' ? 1 : +saved, players: null, boss: 1, night: false, tried: false, acts: 1 };   // boss: who picks and starts
 var iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 var standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 var layout = '', answers = 4, volume = 0.5, holdDrinks = false;   // a resting finger drinks / smokes
@@ -223,6 +224,7 @@ function connect() {
     } else if (m.t === 'lobby') {
       lobby.players = Array.isArray(m.players) ? m.players : null;
       if (m.level !== undefined) lobby.level = m.level;
+      if (m.acts !== undefined) lobby.acts = m.acts;
       if (m.boss) lobby.boss = m.boss;
       lobby.night = !!m.night;
       (lobby.players || []).forEach(function (p) { if (p.n === me.n) lobby.ready = p.ready ? 1 : 0; });
@@ -572,7 +574,8 @@ var views = {
       tap('ready', '', 'READY?', '', 'wide ready') + '</div><div class="col">' +
       '<div class="col boss" style="flex:none"><label class="lbl">HOW HARD</label><div class="row">';
     ['BABY', 'NORMAL', 'PRO', 'QUICK<br>LOBBY'].forEach(function (n, i) { h += tap('level', i, n, '', 'lvl'); });
-    h += '</div><div class="note qnote">The empty house, to try everything out.</div>' + tap('start', '', 'START THE NIGHT', '', 'wide go') + '</div>' +
+    h += '</div><div class="row acts">' + tap('acts', 1, 'THREE ACTS', '', 'lvl') + tap('acts', 0, 'JUST THE PARTY', '', 'lvl') + '</div>' +
+      '<div class="note qnote">The empty house, to try everything out.</div>' + tap('start', '', 'START THE NIGHT', '', 'wide go') + '</div>' +
       '<div class="note guest"></div>' +
       '<div class="note why"></div><div class="note plist"></div></div></div>';
     if (iOS && !standalone) h += '<div class="tip">Share, Add to Home Screen = full screen</div>';
@@ -653,7 +656,9 @@ function paintLobby() {
   var boss = (list || []).filter(function (p) { return p.n === lobby.boss; })[0];
   $('.guest').textContent = ((boss && boss.name) || 'Player ' + lobby.boss) + ' picks how hard and starts the night.';
   Array.prototype.forEach.call(document.querySelectorAll('[data-tap=level]'), function (b) { b.classList.toggle('sel', +b.dataset.arg === lobby.level); });
-  var note = $('.qnote'); if (note) note.style.visibility = lobby.level === 3 ? '' : 'hidden';
+  $('.qnote').style.display = lobby.level === 3 ? '' : 'none';
+  $('.acts').style.display = lobby.level < 2 ? '' : 'none';   // PRO and the quick lobby have no acts
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tap=acts]'), function (b) { b.classList.toggle('sel', +b.dataset.arg === lobby.acts); });
   if (lobby.night) why = 'The night is already running.';
   else if (list) {
     var slow = list.filter(function (p) { return p.n !== me.n && !p.ready; });
@@ -674,6 +679,7 @@ var actions = {
   look: function (d) { me.look = (me.look + +d + LOOKS) % LOOKS; store.set('beers_look', me.look); $('#look').textContent = (me.look + 1) + ' / ' + LOOKS; hi(); },
   ready: function () { lobby.ready = lobby.ready ? 0 : 1; lobby.tried = false; sendLobby(0); paintLobby(); },
   level: function (i) { lobby.level = +i; store.set('beers_level', i); sendLobby(0); paintLobby(); },
+  acts: function (a) { lobby.acts = +a; sendLobby(0, lobby.acts); paintLobby(); },   // saved by the Mac
   start: function () {
     lobby.ready = 1; lobby.tried = true; sendLobby(1); paintLobby();
     var w = $('.why'); w.classList.add('flash'); setTimeout(function () { w.classList.remove('flash'); }, 400);
@@ -682,9 +688,10 @@ var actions = {
   demo: function (id) { show(id); },
   answers: function () { answers = answers % 4 + 1; show('talk', true); }
 };
-function sendLobby(start) {
+function sendLobby(start, acts) {
   var o = { t: 'lobby', ready: lobby.ready, start: start, name: me.name, look: me.look };
   if (me.n === lobby.boss) o.level = lobby.level;
+  if (acts !== undefined) o.acts = acts;
   send(o);
 }
 function unit() { return parseFloat(root.style.getPropertyValue('--u')) || 1; }

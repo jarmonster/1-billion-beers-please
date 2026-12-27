@@ -9,8 +9,9 @@ const LOCAL := "res://scenes/local.tscn"
 const LEVELS := ["BABY", "NORMAL", "PRO"]
 const PLACES := 4
 const ANSWER := 8.0                 # s to wait for a host
-const NAME_Y := 184.0
-const ROW_Y := 208.0
+const NAME_Y := 181.0
+const ROW_Y := 198.0
+const ACTS_Y := 214.0               # the row under the level: three acts or just the party
 
 static var address := ""
 static var look := -1
@@ -25,6 +26,8 @@ var head_tape: Tape                 # lobby: the host's address, or whose night 
 var names: Array[Tape] = []
 var marks: Array[Tape] = []         # "HOST", "YOU"
 var level_tape: Tape
+var acts_tape: Tape                 # host: the switch; a friend: the host's level and acts
+var b_acts: Button
 var start_tape: Tape
 var friend_tape: Tape
 var unfriend_tape: Tape
@@ -162,9 +165,12 @@ func _build_lobby(p: Control) -> void:
 	b_look = _button(p, Rect2(0, NAME_Y - 10, 70, 20), Callable())
 	menu._hook(b_look, "lobby", -1, names[0], "Left / right: how you look tonight.")
 	menu.hits["lobby"] = [b_look]
-	level_tape = menu._tape(p, "", Vector2(160, ROW_Y), 12)
-	b_level = _button(p, Rect2(110, ROW_Y - 9, 100, 18), func() -> void: _set_level(1))
+	level_tape = menu._tape(p, "", Vector2(160, ROW_Y), 10)
+	b_level = _button(p, Rect2(110, ROW_Y - 8, 100, 16), func() -> void: _set_level(1))
 	menu._hook(b_level, "lobby", -1, level_tape, "Left / right: how hard the night is.")
+	acts_tape = menu._tape(p, "", Vector2(160, ACTS_Y), 10)
+	b_acts = _button(p, Rect2(100, ACTS_Y - 8, 120, 16), func() -> void: _set_acts(1))
+	menu._hook(b_acts, "lobby", -1, acts_tape, "Left / right: all three acts, or just the party.")
 	start_tape = menu._tape(p, "START", Vector2(277, ROW_Y), 14)
 	b_start = _button(p, Rect2(246, ROW_Y - 10, 62, 20), _start)
 	menu._hook(b_start, "lobby", -1, start_tape, "Everybody in: the night begins.")
@@ -179,6 +185,7 @@ func _build_lobby(p: Control) -> void:
 	for c: Button in [b_look, b_start, b_friend, b_unfriend, b_back]:
 		c.gui_input.connect(_side.bind(c, _flip))
 	b_level.gui_input.connect(_side.bind(b_level, _set_level))
+	b_acts.gui_input.connect(_side.bind(b_acts, _set_acts))
 
 func _button(p: Control, r: Rect2, cb: Callable) -> Button:
 	var b := Button.new()
@@ -213,10 +220,19 @@ func _flip(d: int) -> void:
 func _set_level(d: int) -> void:
 	level = posmod(level + d, LEVELS.size())
 	menu._blip(500.0 + level * 120.0, 0.05)
-	level_tape.text = "< %s >" % LEVELS[level]
+	Net.show_plan(level, Settings.acts)
+	_refresh()   # PRO has no acts
+
+func _set_acts(_d: int) -> void:
+	Settings.acts = not Settings.acts
+	Settings.save()
+	menu._blip(620, 0.05)
+	Net.show_plan(level, Settings.acts)
+	_refresh()
 
 func _enter() -> void:
 	menu._show("lobby")
+	Net.show_plan(level, Settings.acts)   # (does nothing for a friend)
 	_refresh()
 	(b_start if Net.is_host() else b_look).grab_focus()
 
@@ -270,10 +286,22 @@ func _refresh() -> void:
 		b_start.grab_focus()
 	b_unfriend.visible = bots
 	wait_tape.visible = not hosting
+	var plan: Array = Net.roster.get(1, {}).get("plan", [])
+	var switch: bool = hosting and level < 2
+	if hosting:
+		acts_tape.text = "< %s >" % _acts_name(Settings.acts)
+		acts_tape.visible = switch
+	else:
+		acts_tape.visible = plan.size() == 2
+		if acts_tape.visible:
+			acts_tape.text = LEVELS[int(plan[0])] + (", " + _acts_name(plan[1]) if int(plan[0]) < 2 else "")
+	if not switch and b_acts.has_focus():
+		b_level.grab_focus()
+	b_acts.visible = switch
 	# up / down walk through what is there
 	var row: Array = [b_look]
-	for c: Button in [b_level, b_start, b_friend, b_unfriend, b_back]:
-		if c == b_back or (hosting and (c != b_friend or bot) and (c != b_unfriend or bots)):
+	for c: Button in [b_level, b_acts, b_start, b_friend, b_unfriend, b_back]:
+		if c == b_back or (hosting and (c != b_acts or switch) and (c != b_friend or bot) and (c != b_unfriend or bots)):
 			row.append(c)
 	for i in row.size():
 		var c: Control = row[i]
@@ -283,6 +311,9 @@ func _refresh() -> void:
 		c.focus_next = down
 		c.focus_neighbor_top = up
 		c.focus_previous = up
+
+func _acts_name(on: bool) -> String:
+	return "THREE ACTS" if on else "JUST THE PARTY"
 
 # The addresses of this computer in the home network.
 func _addresses() -> String:

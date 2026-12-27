@@ -2,9 +2,14 @@
 # the total counting up (score.gd), new statues, then the morning chat with card and buttons as ending.gd shows it.
 # A Node, so `show` is free. Added to `acts` by itself if it is not in the tree. A key or click hurries / goes on.
 # Returns once the chat is up; its buttons change the scene.
+# Co-op: the host's figures on every computer (drunk, stress, aura = the players' average), its key goes on for all, then the
+# team's chat as ending.gd has it. On a client the node "Finale" under Party (trophies.attach) hears from the host, also Marc.
 extends Node
 
 signal _on
+
+const NET := ["net_marc", "net_marc_skip", "net_marc_cut", "net_score", "net_recap"]
+const MARC := "res://scripts/acts/marc.gd"
 
 const Score = preload("res://scripts/acts/score.gd")
 const Statues = preload("res://scripts/acts/statues.gd")
@@ -34,23 +39,66 @@ var _held := 0.0         # s since everything is shown
 var _page := Control.new()
 var _font := SystemFont.new()
 var _going := false
+var _data := {}          # co-op: the team's chat
+var _open := false       # the screen is up
 
 func show(acts: Node, evicted: bool) -> void:
 	if not is_inside_tree():
 		acts.add_child(self)
 	_evicted = evicted
 	var party: Node = acts.main.get_node("Party")
+	var m := {}
+	for p: Array in PARTS:
+		m[p[0]] = party.get(p[0])
+	if Net.running:   # everybody's own figures: the average
+		for k: String in ["drunk", "stress", "aura"]:
+			m[k] = 0.0
+			for p: Node in Net.players():
+				m[k] += float(Net.state(p).get(k)) / Net.players().size()
 	for p: Array in PARTS:
 		var share: float = {"danger": Score.DANGER, "stress": Score.STRESS}.get(p[0], 1.0)   # as it counts
-		values.append(roundi(minf(party.get(p[0]), 100.0) * share))
-	total = 0 if evicted else Score.count(party.fun, party.drunk, party.danger, party.stress, party.aura)
+		values.append(roundi(minf(m[p[0]], 100.0) * share))
+	total = 0 if evicted else Score.count(m.fun, m.drunk, m.danger, m.stress, m.aura)
+	Net.tell(null, "Finale", "net_score", [values, total, evicted])
+	await _screen(acts.main)
+
+# ---------- co-op, a client ----------
+
+func net_marc(told: Dictionary) -> void:
+	load(MARC).inspect(get_tree().get_first_node_in_group("acts"), told.found, told)
+
+func net_marc_skip() -> void:
+	var marc := get_tree().get_first_node_in_group("acts").get_node_or_null("Marc")
+	if marc != null:
+		marc.skip()
+
+func net_marc_cut() -> void:
+	var marc := get_tree().get_first_node_in_group("acts").get_node_or_null("Marc")
+	if marc != null:
+		marc.cut()
+
+func net_score(values_: Array, total_: int, evicted: bool) -> void:
+	values = values_
+	total = total_
+	_evicted = evicted
+	_screen(get_tree().get_first_node_in_group("acts").main)
+
+func net_recap(data: Dictionary) -> void:
+	_data = data
+	_going = true
+	_on.emit()
+
+# ---------- the screen ----------
+
+func _screen(main: Node) -> void:
+	var party: Node = main.get_node("Party")
 	if ResourceLoader.exists(TROPHIES):
 		var won: Array = load(TROPHIES).new_ones()
 		for s: Dictionary in Statues.LIST:
 			if s.id in won:
 				_new.append(s.title)
-	print("score %d evicted %s parts %s new %s" % [total, evicted, values, _new])
-	_quiet(acts.main)
+	print("score %d evicted %s parts %s new %s" % [total, _evicted, values, _new])
+	_quiet(main)
 	_font.font_names = PackedStringArray(["Impact", "Arial Black"])
 	_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
@@ -59,9 +107,13 @@ func show(acts: Node, evicted: bool) -> void:
 	add_child(layer)
 	_page.draw.connect(_paint)
 	layer.add_child(_page)
+	_open = true
 	await _on
 	_page.queue_free()
-	_recap(layer, party)
+	if Net.running:
+		_team_recap(layer, party)
+	else:
+		_recap(layer, party)
 
 # The night is over: nobody walks, no HUD, no phone over the picture.
 func _quiet(main: Node) -> void:
@@ -94,7 +146,7 @@ func _all() -> float:
 	return _from() + (0.0 if _evicted else COUNT)
 
 func _process(dt: float) -> void:
-	if not is_instance_valid(_page) or not _page.is_inside_tree():
+	if not _open or not is_instance_valid(_page):
 		return
 	_t += minf(dt, 0.1)
 	if _t >= _all():
@@ -102,7 +154,7 @@ func _process(dt: float) -> void:
 	_page.queue_redraw()
 
 func _input(e: InputEvent) -> void:
-	if _going or not is_instance_valid(_page):
+	if _going or not _open or not is_instance_valid(_page):
 		return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \
 		or (e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT])
@@ -111,7 +163,7 @@ func _input(e: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _t < _all():
 		_t = _all()
-	elif _held > 0.5:
+	elif _held > 0.5 and not Net.client():
 		_going = true
 		_on.emit()
 
@@ -151,15 +203,38 @@ func _paint() -> void:
 		_page.draw_multiline_string_outline(_font, Vector2(10, 219), names, HORIZONTAL_ALIGNMENT_CENTER, 300, 9, 2, 3, Color.BLACK)
 		_page.draw_multiline_string(_font, Vector2(10, 219), names, HORIZONTAL_ALIGNMENT_CENTER, 300, 9, 2, Color.WHITE)
 	if _held > 0.5 and fmod(_held, 1.0) < 0.7:
-		_say(238, "press any key", 9, Color(0.75, 0.75, 0.8))
+		_say(238, "the host goes on" if Net.client() else "press any key", 9, Color(0.75, 0.75, 0.8))
 
-# The morning chat, as ending.gd has it: the party's figures are in Settings.night.party.
-func _recap(layer: CanvasLayer, party: Node) -> void:
+# The party's figures are in Settings.night.party.
+func _as_the_party_was(party: Node) -> Dictionary:
 	var was: Dictionary = Settings.night.get("party", {})
 	for k: String in ["tally", "stats", "job_log", "drunk"]:
 		if was.has(k):
 			party.set(k, was[k])
 	party.lost_by = "survived"   # only a survived party gets a morning after
+	return was
+
+# Co-op: the host puts the team's chat together (what everybody did in act 2); ending.gd shows it, its buttons included.
+func _team_recap(layer: CanvasLayer, party: Node) -> void:
+	if not Net.client():
+		var was := _as_the_party_was(party)
+		_data = Recap.team(party, Settings.night.get("open", []), was.get("deeds", {}))
+		var night: Dictionary = Settings.night.get("own", {})
+		for id: int in _data.own:   # drunk and nerves as the party left them
+			if night.has(id):
+				_data.own[id] = [roundi(night[id].drunk), roundi(night[id].stress)]
+		_data.merge({"level": Settings.difficulty, "team": party.get_node("clock").team})
+		Net.tell(null, "Finale", "net_recap", [_data])
+	party.lost_by = "survived"
+	var ending: Node = party.get_node("ending")
+	ending.shown = "SURVIVED"
+	ending.layer = layer
+	ending._recap(ending._own(_data))
+	Settings.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# The morning chat, as ending.gd has it.
+func _recap(layer: CanvasLayer, party: Node) -> void:
+	_as_the_party_was(party)
 	var recap := Recap.build(party, Settings.night.get("open", []))
 	var dim := ColorRect.new()
 	dim.color = Color(0.02, 0.0, 0.05, 0.0)

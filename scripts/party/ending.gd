@@ -7,6 +7,7 @@
 # Co-op: the host decides and tells everybody (net_show), so all see the same screen, word and chat at the same moment; the
 # card has the team's figures and each one's own drunkenness and nerves. Afterwards the host takes everybody back to the lobby
 # or ends it; a client may leave for the menu. A friend leaving gets a line, the host leaving ends the night on the clients.
+# A won act 2 of a night in three acts goes on to act 3 instead (the host takes everybody, once all have seen the end).
 # Command line (tests): `-- --end=SURVIVED|WACK|...[@s]`, `--to-lobby` presses "Lobby" on the host a moment later.
 extends Node
 
@@ -186,9 +187,14 @@ func _show(kind: String, data: Dictionary, open_jobs: Array, key_at: String) -> 
 		_new_record()
 	await _sleep(float(splash.HOLD))
 	await load("res://scripts/acts/trophies.gd").night_over(party, layer)
-	if won and Settings.act == 2 and not Net.running:   # the clean-up comes first, the morning chat after it
+	if won and Settings.act == 2:   # the clean-up comes first, the morning chat after it
+		await Net.meet("ending")   # co-op: everybody has seen the end (alone: at once)
+		if Net.client():   # the host takes them along
+			return
 		var acts: GDScript = load("res://scripts/acts/acts.gd")
 		acts.collect(party.get_parent())
+		if Net.running:   # for the team's chat after act 3 (score_screen.gd)
+			Settings.night.party["deeds"] = party.get_node("night_log").deeds.duplicate(true)
 		_reset()
 		acts.next(get_tree(), 3)
 		return

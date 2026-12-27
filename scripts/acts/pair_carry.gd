@@ -4,7 +4,9 @@
 # That hangs only on where everybody is, not on a clock: standing still and walking back look right, too.
 #   var pc := PairCarry.new(); main.add_child(pc); pc.start(piece, player, mate)     mate: a Character, moved as a puppet meanwhile
 #   pc.put() -> bool     false = not here (stairs, doorway), said to the player; else signal down(piece) once it stands
-# The leader is anything with global_position and hold_two_handed() / take() (co-op: a friend's body as well).
+# The leader is anything with global_position and hold_two_handed() / take().
+# Co-op: every computer runs its own (haul.gd starts and ends them together). Leader and mate may be players: a friend's body only gets
+# its hands full, this computer's own player is led as the mate (meta "led", player.gd). swap(mate) = somebody else takes the other end.
 extends Node3D
 
 signal down(piece: Node3D)
@@ -32,12 +34,12 @@ var lead: Node3D
 var mate: Node3D
 var long := 1.0          # length of the piece along the way it is carried
 var track: Array[Vector3] = []   # where the leader's feet were, oldest first
-var _dummy: Node3D       # what the leader's hands hold on to
 var _turn := 0.0         # yaw of the piece's own length axis
 var _flip := 0.0
 var _t := 0.0
 var _from := Transform3D.IDENTITY
 var _mate_from := Transform3D.IDENTITY
+var _mate_t := 0.0
 var _mate_layers := Vector2i.ZERO
 var _putting := false
 var _size := Vector3.ONE
@@ -66,22 +68,76 @@ func start(p: Node3D, who: Node3D, helper: Node3D) -> void:
 	var far := mid - axis * (long * 0.5 + MATE)
 	for pt: Vector3 in [far - axis * STEP, far, mid - axis * long * 0.5, mid, mid + axis * long * 0.5, feet]:
 		_add(pt)
-	_dummy = MeshInstance3D.new()
+	into_hands(who, _bar())
+	who.set_meta("pace", PACE)
+	mate = null
+	swap(helper)
+
+# What hands hold on to at one end of the piece.
+static func _bar() -> MeshInstance3D:
+	var bar := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.5, 0.06, 0.12)
-	(_dummy as MeshInstance3D).mesh = bm
-	(_dummy as MeshInstance3D).transparency = 1.0
-	_dummy.set_meta("item", "heavy_piece")
-	who.hold_two_handed(_dummy, true)
-	who.set_meta("pace", PACE)
-	if mate != null:
-		_mate_from = mate.global_transform
-		_mate_layers = Vector2i(mate.collision_layer, mate.collision_mask)
-		mate.puppet = true
-		var grip := MeshInstance3D.new()
-		grip.mesh = bm
-		grip.visible = false
-		mate.carry(grip)
+	bar.mesh = bm
+	bar.transparency = 1.0
+	bar.set_meta("item", "heavy_piece")
+	return bar
+
+# ... for a Character.carry(): only the arms show it.
+static func handle() -> MeshInstance3D:
+	var bar := _bar()
+	bar.visible = false
+	return bar
+
+static func into_hands(who: Node3D, n: Node3D) -> void:
+	if who.has_method("grip"):   # a friend's body
+		who.grip(n)
+	else:
+		who.hold_two_handed(n, true)
+
+static func out_of_hands(who: Node3D) -> Node3D:
+	if who == null or not is_instance_valid(who):
+		return null
+	return who.gave_up() if who.has_method("grip") else who.take()
+
+# Somebody else (or nobody: null) at the other end.
+func swap(who: Node3D) -> void:
+	_mate_goes()
+	mate = who
+	_mate_t = 0.0
+	if mate == null:
+		return
+	_mate_from = mate.global_transform
+	if mate.is_in_group("player"):
+		into_hands(mate, _bar())
+		if not mate.has_method("grip"):
+			mate.pinned = true
+			mate.set_meta("led", true)
+		return
+	_mate_layers = Vector2i(mate.collision_layer, mate.collision_mask)
+	mate.puppet = true
+	mate.carry(handle())
+
+func _mate_goes() -> void:
+	if mate == null or not is_instance_valid(mate):
+		return
+	if mate.is_in_group("player"):
+		var n := out_of_hands(mate)
+		if n != null:
+			n.queue_free()
+		if mate.has_meta("led"):
+			mate.pinned = false
+			mate.remove_meta("led")
+	else:
+		mate.carry(null)
+		mate.puppet = false
+		mate.collision_layer = _mate_layers.x
+		mate.collision_mask = _mate_layers.y
+	mate = null
+
+# Where somebody stands who takes the other end.
+func far_end() -> Vector3:
+	return at(HAND + long + MATE)
 
 # Fills the track up to `to` in steps of STEP.
 func _add(to: Vector3) -> void:
@@ -271,8 +327,10 @@ func _physics_process(dt: float) -> void:
 		var far := maxf(was.origin.distance_to(x.origin) / FAST.x, was.basis.get_rotation_quaternion().angle_to(x.basis.get_rotation_quaternion()) / FAST.y)
 		x = was.interpolate_with(x, minf(dt / maxf(far, 0.001), 1.0))
 	piece.global_transform = x if k >= 1.0 else _from.orthonormalized().interpolate_with(x, k)
-	if mate == null or not is_instance_valid(mate):
+	if mate == null or not is_instance_valid(mate) or mate.has_method("grip"):   # (a friend's own computer leads them)
 		return
+	_mate_t += dt
+	k = smoothstep(0.0, 1.0, minf(_mate_t / LIFT_T, 1.0))
 	var m := at(HAND + long + MATE)
 	var d := at(HAND + long) - m
 	var yaw := atan2(-d.x, -d.z)
@@ -285,6 +343,9 @@ func _physics_process(dt: float) -> void:
 			m.y = _floor(m.x, m.z, m.y)
 	if k < 1.0:
 		m = _mate_from.origin.lerp(m, k)
+	if mate.has_meta("led"):
+		mate.global_position = m
+		return
 	mate.net_to(m, yaw, (m - mate.global_position) / maxf(dt, 0.001) if k >= 1.0 else Vector3.ZERO)
 
 # Level ground under the whole piece?
@@ -300,10 +361,11 @@ func put(spot := Transform3D.IDENTITY, given := false) -> bool:
 		x = pose()
 		x.origin.y = (at(HAND).y + at(HAND + long).y) * 0.5
 		x.basis = Basis(Vector3.UP, x.basis.get_euler().y)
-	var n: Node3D = lead.take()
+	var n := out_of_hands(lead)
 	if n != null:
 		n.queue_free()
-	lead.remove_meta("pace")
+	if is_instance_valid(lead):
+		lead.remove_meta("pace")
 	var from := piece.global_transform.orthonormalized()
 	var tw := create_tween()
 	tw.tween_method(func(k: float) -> void: piece.global_transform = from.interpolate_with(x, k), 0.0, 1.0, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -312,11 +374,7 @@ func put(spot := Transform3D.IDENTITY, given := false) -> bool:
 		for b: Variant in _layers:
 			if is_instance_valid(b):
 				b.collision_layer = _layers[b]
-		if mate != null and is_instance_valid(mate):
-			mate.carry(null)
-			mate.puppet = false
-			mate.collision_layer = _mate_layers.x
-			mate.collision_mask = _mate_layers.y
+		_mate_goes()
 		down.emit(piece)
 		queue_free())
 	return true

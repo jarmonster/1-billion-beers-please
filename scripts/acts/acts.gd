@@ -3,6 +3,10 @@
 # start_values() hands act 1's work to the party, collect() keeps the party for act 3. In acts 1 and 3 this node ("Acts", group
 # "acts", child of main) runs the clock, the furniture (`haul`) and the act's own tasks (`part`: before.gd / after.gd).
 # part: setup(acts), todo() -> [{"id", "text", "n", "of"}] for the HUD, done() -> 0..1 (weighted), finish() when the act is over.
+# Co-op (Net.running): every computer builds the house and has haul, part and HUD; clock and rules run on the host only. todo() = the
+# list for the player of this computer (the host makes one for everybody, 2 x a second). next() takes everybody along.
+# Net.tell / Net.ask reach "Acts", "Haul", "Part" and any node name under them (their const NET lists the methods).
+# Settings.night.own: peer id -> {"drunk", "stress", "aura"}.
 # Test: `res://scenes/loading.tscn -- --act=1|3 [--act-secs=20] [--no-film]`.
 extends Node
 
@@ -13,6 +17,8 @@ const Rooms = preload("res://scripts/rooms.gd")
 const Furniture = preload("res://scripts/furniture.gd")
 const L = preload("res://scripts/house_layout.gd")
 const LOADING := "res://scenes/loading.tscn"
+const NET := ["net_sync"]
+const SYNC := 0.5                      # s between two lists for the friends
 const LIVING := "res://data/furniture_acts.json"   # what the player carries (haul.gd)
 const DECOR := "res://data/living_decor.json"      # the rest of the living room: "stays" also during the party, "on" = lies on that piece, else the flatmates clear it away (crew())
 const ROOMS := "res://data/flatmate_rooms.json"    # room -> {version, owner}: the design data/rooms/<room>_<version>.json it has in acts 1 and 3
@@ -35,6 +41,8 @@ var left := 0.0
 var running := false
 var haul: Node3D
 var part: Node
+var _list: Array = []      # client: what the host says is to do
+var _sync_t := 0.0
 var _busy := {}             # flatmates with something to do of their own (part)
 
 static func _read(path: String) -> Array:
@@ -110,7 +118,7 @@ static func _pretend() -> Dictionary:
 
 # Act 2, when the intro is over (loader.gd).
 static func start_values(m: Node) -> void:
-	if Settings.act != 2:
+	if Settings.act != 2 or Net.client():
 		return
 	var n := Settings.night
 	print("act 2 begins, night ", str(n).left(200))
@@ -118,8 +126,10 @@ static func start_values(m: Node) -> void:
 	var party := m.get_node("Party")
 	party.fun = lerpf(FUN.x, FUN.y, k)
 	party.danger = lerpf(DANGER.x, DANGER.y, k)
-	party.stress = lerpf(STRESS.x, STRESS.y, k)
-	party.drunk = n.get("drunk", 0.0)
+	for p: Node in Net.players():
+		Net.as_player(p, func() -> void:
+			party.stress = lerpf(STRESS.x, STRESS.y, k)
+			party.drunk = n.get("own", {}).get(Net.id_of(p), {}).get("drunk", n.get("drunk", 0.0)))
 	var bar := m.get_node("Jobs").get_node_or_null("bar_shift_job")
 	if bar != null and n.has("stock"):
 		await m.get_tree().create_timer(1.0).timeout   # it has found its counter by then
@@ -143,10 +153,22 @@ static func collect(m: Node) -> void:
 	var n := Settings.night
 	n["party"] = {"fun": party.fun, "drunk": party.drunk, "danger": party.danger, "stress": party.stress, "aura": party.aura,
 		"tally": party.tally.duplicate(true), "stats": party.stats.duplicate(true), "job_log": party.job_log.duplicate(true)}
+	n["own"] = _own()
 	n["open"] = jobs.active.keys()
 	n["empties"] = m.get_tree().get_nodes_in_group("empties").size()
 
+# What belongs to every player alone.
+static func _own() -> Dictionary:
+	var out := {}
+	for p: Node in Net.players():
+		var s := Net.state(p)
+		out[Net.id_of(p)] = {"drunk": s.drunk, "stress": s.stress, "aura": s.aura}
+	return out
+
 static func next(tree: SceneTree, n: int) -> void:
+	if Net.running:
+		Net.next_act(n)
+		return
 	Settings.enter_act(n)
 	tree.change_scene_to_file(LOADING)
 
@@ -182,6 +204,10 @@ func begin(m: Node3D) -> void:
 		var was: Dictionary = Settings.night.get("party", {"fun": 70.0, "drunk": 50.0, "danger": 80.0, "stress": 40.0, "aura": 10.0})
 		for k: String in was:
 			party.set(k, was[k])
+		for p: Node in Net.players():
+			var own: Dictionary = Settings.night.get("own", {}).get(Net.id_of(p), {})
+			for k: String in own:
+				Net.state(p).set(k, own[k])
 	_lay_on()
 	haul = load("res://scripts/acts/haul.gd").new()
 	haul.name = "Haul"
@@ -199,6 +225,7 @@ func begin(m: Node3D) -> void:
 		add_child(hud)
 		hud.setup(self)
 	running = true
+	changed.connect(func() -> void: _sync_t = 0.0)
 	changed.emit()
 
 # Cushions and blankets go where their sofa goes.
@@ -234,17 +261,40 @@ func rebake() -> void:
 func is_busy(who: String) -> bool:
 	return _busy.has(who)
 
+func todo() -> Array:
+	return _list if Net.client() else part.todo()
+
 func _process(dt: float) -> void:
 	if not running:
 		return
 	left = maxf(left - dt, 0.0)
+	if Net.client():
+		return
+	_sync_t -= dt
+	if Net.running and _sync_t <= 0.0:
+		_sync()
 	if left <= 0.0:
 		end()
 
+func _sync() -> void:
+	_sync_t = SYNC
+	for p: Node in Net.players():
+		if not Net.is_local(p):
+			Net.tell(p, "Acts", "net_sync", [left, running, Net.as_player(p, part.todo)])
+
+func net_sync(secs: float, on: bool, list: Array) -> void:
+	left = secs
+	_list = list
+	changed.emit()
+	if running and not on:
+		running = false
+		over.emit()
+
 func end() -> void:
-	if not running:
+	if not running or Net.client():
 		return
 	running = false
+	_sync()
 	over.emit()
 	await part.finish()
 
@@ -254,5 +304,5 @@ func to_party(done: float, stock: Dictionary) -> void:
 	for id: int in {430: "beer_pong", 431: "rage_cage"}:
 		if not haul.pieces[id].done:
 			late.append({430: "beer_pong", 431: "rage_cage"}[id])
-	Settings.night.merge({"done": done, "places": haul.where(), "stock": stock, "late": late, "drunk": main.get_node("Party").drunk}, true)
+	Settings.night.merge({"done": done, "places": haul.where(), "stock": stock, "late": late, "drunk": main.get_node("Party").drunk, "own": _own()}, true)
 	next(get_tree(), 2)

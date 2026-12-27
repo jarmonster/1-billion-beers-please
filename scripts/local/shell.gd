@@ -249,6 +249,9 @@ func _told(place: int, d: Dictionary) -> void:
 			var boss: int = pads.boss()
 			if place == boss and d.has("level"):
 				level = clampi(int(d.level), 0, QUICK)
+			if place == boss and d.has("acts"):
+				Settings.acts = int(d.acts) == 1
+				Settings.save()
 			if d.has("ready"):
 				ready_[place] = bool(d.ready)
 			if place != boss or int(d.get("start", 0)) != 1:
@@ -334,7 +337,7 @@ func _launch(i: int, port: int) -> int:
 	if OS.has_feature("editor"):
 		args.append_array(["--path", ProjectSettings.globalize_path("res://")])
 	args.append_array(["--", "--pane=%d" % port, "--pane-n=%d" % i, "--port=%d" % NET_PORT, "--difficulty=%d" % (1 if level == QUICK else level),
-		"--name=" + night_names[i], "--look=%d" % p.look])
+		"--name=" + night_names[i], "--look=%d" % p.look, "--acts=%d" % int(Settings.acts)])
 	if AudioServer.get_driver_name() == "Dummy":   # quiet tests
 		args = PackedStringArray(["--audio-driver", "Dummy"]) + args
 	args.append("--host=%d" % places if i == 1 else "--join=127.0.0.1")
@@ -346,7 +349,7 @@ func _launch(i: int, port: int) -> int:
 	if _stats:
 		args.append("--net-log")
 		for a: String in OS.get_cmdline_user_args():   # tests: forced scenes
-			if ["--end", "--raid", "--open", "--job", "--fight", "--meters", "--ambulance", "--blackout"].any(func(k: String) -> bool: return a.begins_with(k)):
+			if ["--act-secs", "--end", "--raid", "--open", "--job", "--fight", "--meters", "--ambulance", "--blackout"].any(func(k: String) -> bool: return a.begins_with(k)):
 				args.append(a)
 	# its own user:// : no shared settings, records or log file
 	var home := OS.get_user_data_dir().path_join("pane%d" % i)
@@ -528,7 +531,7 @@ func _tell_lobby() -> void:
 		var p: Dictionary = pads.phones.get(i, {})
 		if p.get("ws") != null:
 			list.append({"n": i, "name": p.name if p.name != "" else "Player %d" % i, "ready": ready_.get(i, false)})
-	var d := {"t": "lobby", "players": list, "level": level, "night": started, "boss": pads.boss()}
+	var d := {"t": "lobby", "players": list, "level": level, "acts": int(Settings.acts), "night": started, "boss": pads.boss()}
 	var now := JSON.stringify(d)
 	if now != _sent:
 		_sent = now

@@ -13,6 +13,7 @@ const SIPS := 6
 const HANDS := {"beer": "beer", "long": "long_drink", "shot": "shot"}   # meta "item" -> character.gd make_item
 const ONCE := {"sip": "drink", "puff": "smoke_puff", "shot": "shot", "knock": "knock", "cup": "drink_cup"}
 const FOLLOW := 14.0
+const GRIP := "heavy_piece"   # one end of a big piece (acts/pair_carry.gd): the arms hold it, the piece itself is shown by that
 
 var body: Node3D              # the Character
 var cam := Camera3D.new()     # never current: where they look
@@ -119,7 +120,7 @@ static func describe(p: Node) -> Array:
 		if HANDS.has(item):
 			one = HANDS[item]
 		else:
-			two = str(h.get_meta("type", ""))
+			two = GRIP if item == GRIP else str(h.get_meta("type", ""))
 	var cig_left := maxf(snappedf(p.sips_left(p.cig), 0.05), 0.01) if p.cig != null else 0.0
 	return [one, cig_left, two, bool(p._phone), bool(p._sitting), p.held_at_mouth()]
 
@@ -151,6 +152,8 @@ static func wear(c: Node3D, d: Array) -> void:
 	if two != str(c.get_meta("carries", "")):
 		c.set_meta("carries", two)
 		var load_: Node3D = Catalog.make(two) if Catalog.items().has(two) else null
+		if two == GRIP:
+			load_ = load("res://scripts/acts/pair_carry.gd").handle()
 		if load_ != null:   # only to look at: it would push the players
 			for b: Node in load_.find_children("*", "CollisionObject3D", true, false):
 				(b as CollisionObject3D).collision_layer = 0
@@ -186,8 +189,15 @@ func net_act(kind: String) -> void:
 func _hand_over(n: Node3D, how: String, args: Array) -> void:
 	if held != null and is_instance_valid(held):
 		return
-	held = n
+	grip(n)
 	_mode = "two" if how == "hold_two_handed" else ("one" if str(n.get_meta("item", "")) in ["beer", "long", "shot"] else ("bag" if str(n.get_meta("item", "")).begins_with("trash_bag") else "free"))
+	Net.do(self, how, [_what(n)] + args)
+
+# The thing is in their hands on this computer, out of sight. Their own computer is not told: it does the same by itself
+# (furniture, acts/haul.gd). gave_up() takes it back.
+func grip(n: Node3D) -> void:
+	held = n
+	_mode = "two"
 	if n.get_parent() != null:
 		n.get_parent().remove_child(n)
 	add_child(n)
@@ -196,7 +206,6 @@ func _hand_over(n: Node3D, how: String, args: Array) -> void:
 	for b: Node in n.find_children("*", "CollisionObject3D", true, false):
 		b.set_meta("layer_was", (b as CollisionObject3D).collision_layer)
 		(b as CollisionObject3D).collision_layer = 0
-	Net.do(self, how, [_what(n)] + args)
 
 # A thing for the wire: enough to make it again (player.net_do -> unpack).
 static func _what(n: Node3D) -> Dictionary:

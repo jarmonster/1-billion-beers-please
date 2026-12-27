@@ -160,8 +160,8 @@ func _count() -> void:
 	var crowd := get_tree().get_first_node_in_group("crowd")
 	if crowd == null:
 		return
-	for g: Node3D in crowd.guests:
-		if not crowd.is_gone(g):
+	for g: Variant in crowd.guests:
+		if is_instance_valid(g) and not crowd.is_gone(g):
 			_add(g.global_position)
 	if Net.client():   # the guests here are the mirror's copies
 		for c: Node3D in get_tree().get_nodes_in_group("characters"):

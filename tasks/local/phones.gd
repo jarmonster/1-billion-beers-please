@@ -1,5 +1,5 @@
 # Pretend phones for the shell (headless): say hi, get ready, then walk, look about and press things.
-# <godot> --headless --path . -s res://tasks/local/phones.gd -- [number of phones]
+# <godot> --headless --path . -s res://tasks/local/phones.gd -- [number of phones]     ACTS=1 in the environment: the boss picks three acts
 extends SceneTree
 var ws: Array[WebSocketPeer] = []
 var lay := {}
@@ -26,7 +26,7 @@ func _process(dt: float) -> bool:
 		if not said.has(i):
 			said[i] = true
 			_say(i, {"t": "hi", "token": "", "name": "Fake%d" % (i + 1), "look": i + 2})
-			_say(i, {"t": "lobby", "ready": 1, "level": 0, "start": 0})
+			_say(i, {"t": "lobby", "ready": 1, "level": 0, "acts": int(OS.get_environment("ACTS")), "start": 0})
 		while ws[i].get_available_packet_count() > 0:
 			var d: Dictionary = JSON.parse_string(ws[i].get_packet().get_string_from_utf8())
 			if d.t == "layout" and lay.get(i) != d.id:
@@ -44,5 +44,5 @@ func _process(dt: float) -> bool:
 				var id: String = ["use", "use", "drink", "phone", "pockets", "smoke"][rng.randi() % 6]
 				for on in [1, 0]: _say(i, {"t": "b", "id": id, "on": on})
 	if act and lay.size() == ws.size() and lay.get(0) == "lobby":   # only the boss's START counts
-		for i in ws.size(): _say(i, {"t": "lobby", "ready": 1, "level": 0, "start": 1})
+		for i in ws.size(): _say(i, {"t": "lobby", "ready": 1, "level": 0, "acts": int(OS.get_environment("ACTS")), "start": 1})
 	return false
