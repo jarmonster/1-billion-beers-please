@@ -1,6 +1,8 @@
 # Base of the short films between the acts (open_a, open_b, morning_a, morning_b). The caller adds the film to the tree, calls
 # play() and waits for `finished`; the picture is black then. After that clean_up() (also after skip()), then free the film.
 # Every film sets its own time of day while it runs; the caller sets the act's own afterwards.
+# A film with `const SEAMLESS := true` (in_hand.gd) has no black at its end, unless it was skipped: its last picture is what the
+# player sees who stands at `start_at() -> Transform3D` (feet on the floor, looking level along -z).
 # No coroutines: everything hangs on one clock (`t`), so skip() works in any frame and nothing is left running.
 #   build()               set the stage: people(), prop(), cue(), shot(), walk() ...
 #   tick(dt)              every frame, for whatever moves by hand
@@ -63,7 +65,7 @@ func play(main_: Node3D, cam_: Camera3D, say: Callable, fade: Callable) -> void:
 	_fade.call(0.0, 0.25)
 
 func skip() -> void:
-	_end()
+	_end(true)
 
 func clean_up() -> void:
 	_on = false
@@ -207,15 +209,20 @@ func swing(d: Node3D, yaw: float) -> void:   # radians
 		_doors[d].want = yaw
 
 # The living room as it is without the party: no DJ gear, no dance floor, no light show; the sofa corner and the TV.
+# as_act: the furniture of the act (data/furniture_acts.json): what stands there already stays, else it is put there.
 var sofa := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(15.61, 6.0, 8.3))   # of the long part
-func living_room() -> void:
+func living_room(as_act := false) -> void:
+	var there := false
 	var lo := Vector3(5.6, 5.8, 5.6)
 	var box := AABB(lo, Vector3(11.8, 6.0, 9.4))
 	for n: Node3D in get_tree().get_nodes_in_group("catalog"):
 		if not main.is_ancestor_of(n) or stage.is_ancestor_of(n) or not box.has_point(n.global_position + Vector3(0, 0.1, 0)):
 			continue
 		var type := str(n.get_meta("type", ""))
-		if Catalog.items().get(type, {}).get("category", "") in ["dj", "living"] or type == "painting_hills":
+		var kind: String = Catalog.items().get(type, {}).get("category", "")
+		if as_act and kind == "living":
+			there = true
+		elif kind in ["dj", "living"] or type == "painting_hills" and not as_act:
 			hide_node(n)
 	for n: Node in main.get_node("House").get_children():
 		if n.get("_spots") is Array and n.get("_party") != null:   # interior/party_room.gd
@@ -226,8 +233,14 @@ func living_room() -> void:
 				crowd._party[n.ROOM_KEY] = false
 			for s: Dictionary in n._spots:
 				hide_node(s.pivot)
+	if as_act:
+		if not there:
+			for e: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/furniture_acts.json")):
+				prop(e.type, Vector3(e.pos[0], 3.0 * float(e.level) + float(e.pos[1]), e.pos[2]), e.rot_y)
+			prop("beer_pong", Vector3(12.2, 6.0, 7.0))
+		return
 	prop("sofa_a1", sofa.origin, -90)
-	prop("sofa_b1", sofa * Vector3(1.575, 0, 0.25), -90)
+	prop("sofa_b1", sofa * Vector3(1.575, 0, 0.575), -90)
 	prop("tv_board1", Vector3(6.12, 6.0, 8.95), 90)
 
 # A mobile of the time, 12 cm; the screen has room for two short lines. Lies on its back, its foot towards +z.
@@ -242,8 +255,9 @@ func phone(text: String) -> Node3D:
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 32
+	l.line_spacing = -8.0
 	l.outline_size = 0
-	l.pixel_size = 0.00021
+	l.pixel_size = 0.0003
 	l.modulate = Color(0.05, 0.12, 0.05)
 	l.rotation.x = -PI * 0.5
 	l.position = Vector3(0, 0.0212, -0.027)
@@ -332,6 +346,7 @@ func rush(t0: float) -> void:
 	_panic = [panic, t0]
 	for i in 6:
 		sound(t0 + 0.15 + i * 0.55, "thud_soft", -14.0, 1.0 + 0.1 * (i % 3))
+	say(t0, "", "")
 	say(t0 + 0.35, "3 MINUTES", "until the first guests")
 
 var _panic: Array = []   # runs with her hands in the air
@@ -346,8 +361,20 @@ func _process(dt: float) -> void:
 	cue_now()
 	if not _on:   # skipped by a cue
 		return
+	_walk_on(dt)
+	if not _panic.is_empty() and t > float(_panic[1]):
+		var c: CharacterBody3D = _panic[0]
+		var a := t * 15.0
+		c.joints["shoulder_l"].rotation = Vector3(-2.7 + 0.25 * sin(a), 0, 0.25)   # over what the run does with them
+		c.joints["shoulder_r"].rotation = Vector3(-2.7 - 0.25 * sin(a), 0, -0.25)
+	tick(dt)
+	_aim()
+	if t >= length:
+		_end()
+
+func _walk_on(dt: float, all := false) -> void:   # all: also those who arrived long ago
 	for w: Dictionary in _walks:
-		if t < w.t0 - 0.2 or t > w.t1 + 0.2:
+		if not all and (t < w.t0 - 0.2 or t > w.t1 + 0.2):
 			continue
 		var k := clampf((t - w.t0) / (w.t1 - w.t0), 0.0, 1.0)
 		var c: Node3D = w.c
@@ -359,15 +386,6 @@ func _process(dt: float) -> void:
 			c.rotation.y = deg_to_rad(w.face)
 		elif d.length() > 0.01:
 			c.rotation.y = lerp_angle(c.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 14.0))
-	if not _panic.is_empty() and t > float(_panic[1]):
-		var c: CharacterBody3D = _panic[0]
-		var a := t * 15.0
-		c.joints["shoulder_l"].rotation = Vector3(-2.7 + 0.25 * sin(a), 0, 0.25)   # over what the run does with them
-		c.joints["shoulder_r"].rotation = Vector3(-2.7 - 0.25 * sin(a), 0, -0.25)
-	tick(dt)
-	_aim()
-	if t >= length:
-		_end()
 
 func cue_now() -> void:
 	while _on and not _cues.is_empty() and float(_cues[0][0]) <= t:
@@ -415,12 +433,13 @@ func _glide(s: Dictionary) -> void:
 	cam.fov = s.fov
 	cam.look_at_from_position(v[0], v[1])
 
-func _end() -> void:
+func _end(cut := false) -> void:
 	if not _on:
 		return
 	_on = false
 	_say.call("", "")
-	_fade.call(1.0, 0.0)
+	if cut or get("SEAMLESS") != true:
+		_fade.call(1.0, 0.0)
 	finished.emit()
 
 # Nobody and nothing of the game's own people is in the picture.

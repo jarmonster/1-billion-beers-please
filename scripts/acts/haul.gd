@@ -16,10 +16,11 @@ const Rooms = preload("res://scripts/rooms.gd")
 const Catalog = preload("res://scripts/props/catalog.gd")
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
 const PairCarry = preload("res://scripts/acts/pair_carry.gd")
-const UNITS := {"sofa_a": 50, "sofa_b": 30, "living_table": 30, "tv_board": 20, "living_chair": 10}
+const UNITS := {"sofa_a": 50, "sofa_b": 30, "tv_board": 20, "living_chair": 10}
 const TABLES := [430, 431]        # beer pong, rage cage (data/furniture.json)
 const SNAP := 1.6                 # m from its place: it goes exactly there
 const FAR := 4.0                  # a flatmate further away than this turns up behind the player
+const STUCK := 4.0                # s until flatmates who do not find out of a full room are fetched
 
 var acts: Node
 var pieces := {}
@@ -28,7 +29,7 @@ var helper := ""                  # who carries with the player
 var _pair: Node3D = null
 var _doors := {}                  # room key -> [doors]
 var _spots := {}                  # id -> click box
-var _wait := {}                   # full rooms that lock once everybody is out
+var _wait := {}                   # full rooms that lock once everybody is out -> s since no player is in there
 var _put_t := 0.0
 
 func setup(a: Node, goals: Dictionary) -> void:
@@ -44,6 +45,7 @@ func setup(a: Node, goals: Dictionary) -> void:
 			"node": n, "goal": goals[id], "room": Rooms.room_at(n.global_position + Vector3(0, 0.3, 0)), "done": false}
 		_spot(id)
 		_judge(id)
+		_cups(id)
 	for d: Node in get_tree().get_nodes_in_group("house_doors"):
 		for key: String in d.rooms:
 			if key in Rooms.LOCKED:
@@ -102,6 +104,23 @@ func _use_door(key: String) -> void:
 		_no("Somebody is still in there")
 		return
 	set_locked(key, not locked(key))
+
+# Flatmates shut in behind the furniture of a full room: there they are, outside its door.
+func _fetch_out(key: String) -> void:
+	var crowd: Node = acts.main.get_node("Crowd")
+	var door: Vector3 = _doors[key][0].centre
+	for n: String in crowd.flatmates._mates:
+		var m: Dictionary = crowd.flatmates._mates[n]
+		if n == helper or Rooms.room_at(m.c.global_position) != key:
+			continue
+		for i in 16:
+			var q: Vector3 = crowd.closest(door + Vector3(1.5 + 0.4 * (i / 8), 0, 0).rotated(Vector3.UP, i * TAU / 8.0))
+			if Rooms.room_at(q) != key and absf(q.y - door.y) < 1.5 and q.distance_to(door) > 1.2 and crowd.reachable(q):
+				m.c.global_position = q
+				m.c.reset_physics_interpolation()
+				if not crowd.flatmates.busy(n):
+					m.b.free_mind()
+				break
 
 func inside(key: String) -> bool:
 	var door: Vector3 = _doors[key][0].centre
@@ -183,6 +202,13 @@ func _physics_process(dt: float) -> void:
 		elif not inside(key):
 			set_locked(key, true)
 			room_full.emit(key)
+		elif get_tree().get_nodes_in_group("player").any(func(p: Node3D) -> bool: return Rooms.room_at(p.global_position) == key):
+			_wait[key] = 0.0
+		else:
+			_wait[key] += dt
+			if _wait[key] > STUCK:
+				_wait[key] = 0.0
+				_fetch_out(key)
 
 # Puts down what is carried, where it is: true if it goes.
 func put() -> bool:
@@ -286,8 +312,17 @@ func _landed(id: int) -> void:
 		_spots[i].collision_layer = Hotspot.LAYER
 	var key: String = pieces[id].room
 	if acts.act == 1 and is_store(key) and fill(key) >= 100:
-		_wait[key] = true
+		_wait[key] = 0.0
+	_cups(id)
+	if id in TABLES:
+		acts.rebake()
 	put_down.emit(id)
+
+# Cups stand on the game tables only where the party plays, not in the living room or the garage.
+func _cups(id: int) -> void:
+	if id in TABLES:
+		for c: Node in pieces[id].node.find_children("Cup*", "", true, false):
+			c.visible = pieces[id].done == (acts.act == 1)
 
 func _judge(id: int) -> void:
 	var p: Dictionary = pieces[id]

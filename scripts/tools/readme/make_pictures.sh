@@ -24,6 +24,11 @@ png drunk drunk
 png police_07 police
 png ambulance_05 ambulance
 png mates flatmates
+# the three acts (acts.gd; the stairs: tasks/acts/carry.gd --shots, the shelf: previews/acts/shelf_1_a.png)
+png acts_menu acts_menu
+png acts_mess_0 acts_cleanup
+png acts_marc_0 acts_marc
+png acts_score acts_score
 # one late frame of every ending, 3 x 2
 in=(); for v in survived_1 busted_1 wasted_1 lame_2 boooooring_2 wack_1; do in+=(-i "$(ls "$splash/$v"/*.png | tail -2 | head -1)"); done
 ffmpeg -v error -y "${in[@]}" -filter_complex "[0][1][2][3][4][5]xstack=inputs=6:layout=0_0|320_0|640_0|0_240|320_240|640_240" -frames:v 1 "$out/endings.png"

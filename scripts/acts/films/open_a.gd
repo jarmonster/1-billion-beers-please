@@ -22,7 +22,7 @@ func build() -> void:
 	marc = person(Marc.LOOKS[0], Vector3(-0.85, 0, 10.9), 90)
 	finger = MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.024, 0.085, 0.024)
+	bm.size = Vector3(0.026, 0.11, 0.026)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Marc.LOOKS[0].skin
 	bm.material = m
@@ -39,8 +39,8 @@ func build() -> void:
 	shot(3.5, 5.3, Vector3(-1.75, 1.72, 10.1), Vector3(-1.6, 1.66, 10.15), Vector3(0.95, 1.32, 11.05), Vector3(0.95, 1.36, 11.05), 46)
 	say(3.65, "", "\"never, Marc\"")
 	# 3: into the car and off
-	shot(5.3, 7.7, Vector3(-7.9, 1.5, 14.7), Vector3(-7.7, 1.45, 14.9), Vector3(-3.2, 1.0, 15.8), Vector3(-3.6, 0.9, 16.9), 52)
-	shot(7.7, GONE, Vector3(-7.7, 1.45, 14.9), Vector3(-7.7, 1.45, 14.9), Vector3(-3.6, 0.9, 16.9), Vector3(-9.0, 0.6, 25.5), 52)
+	shot(5.3, 7.7, Vector3(-7.4, 2.05, 13.9), Vector3(-7.6, 1.75, 14.6), Vector3(-3.0, 1.0, 15.4), Vector3(-3.6, 0.9, 16.9), 52)
+	shot(7.7, GONE, Vector3(-7.6, 1.75, 14.6), Vector3(-7.7, 1.45, 14.9), Vector3(-3.6, 0.9, 16.9), Vector3(-9.0, 0.6, 25.5), 52)
 	say(5.3, "", "")
 	walk(marc, 5.0, 6.75, [Vector3(-2.3, 0, 13.4), Vector3(-2.75, 0, 16.6)])
 	cue(5.3, func() -> void:
@@ -94,8 +94,8 @@ func _lecture() -> void:
 	var w := sin(t * 9.0) * step(0.2, 0.5, t)
 	var jab := 0.5 + 0.5 * sin(t * 2.1)
 	put(marc, pose({"sp": 0.10 + 0.05 * jab, "np": 0.06 + 0.03 * absf(w), "nz": 0.05 * w, "sy": 0.10, "el": 0.35, "ll": 1.2,
-		"r": Vector3(-0.13 + 0.075 * w, 1.47 + 0.02 * jab, 0.38), "l": Vector3(0.27, 1.02, 0.0), "fl": Vector3(0.06, 0, 0.05), "fr": Vector3(-0.06, 0, -0.03)}))
-	finger.global_position = (marc.joints["elbow_r"] as Node3D).global_transform * ((marc._rest["r"]["P"] as Vector3) - (marc._rest["r"]["E"] as Vector3)) + Vector3(0, 0.085, 0)
+		"r": Vector3(-0.31 + 0.075 * w, 1.50 + 0.02 * jab, 0.30), "l": Vector3(0.27, 1.02, 0.0), "fl": Vector3(0.06, 0, 0.05), "fr": Vector3(-0.06, 0, -0.03)}))
+	finger.global_position = (marc.joints["elbow_r"] as Node3D).global_transform * ((marc._rest["r"]["P"] as Vector3) - (marc._rest["r"]["E"] as Vector3)) + Vector3(0, 0.10, 0)
 	finger.global_basis = Basis(Vector3.RIGHT, 0.45 * w)
 	for i in trio.size():   # all at the same time, a little too eager
 		var c: CharacterBody3D = trio[i]

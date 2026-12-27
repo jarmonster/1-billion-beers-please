@@ -50,9 +50,9 @@ func build() -> void:
 	# 3: the phone on his chest
 	juan = mate("Juan", Vector3(10.9, 3.0, 1.2), 25)
 	put(juan, lie())
-	mobile = phone("MARC\n4 MINUTES")
+	mobile = phone("MARC\n4 MIN")
 	dip(PHONE)
-	shot(PHONE, UP, Vector3(11.10, 3.66, 1.42), Vector3(11.05, 3.58, 1.34), Vector3(10.79, 3.22, 0.98), Vector3(10.79, 3.22, 0.97), 40)
+	shot(PHONE, UP, Vector3(11.10, 3.66, 1.42), Vector3(11.05, 3.58, 1.34), Vector3(10.78, 3.22, 0.92), Vector3(10.78, 3.22, 0.91), 41)
 	cue(PHONE - 0.02, func() -> void: _say.call("", ""))
 	for i in 3:
 		sound(PHONE + 0.25 + i * 0.6, "message", -6.0)

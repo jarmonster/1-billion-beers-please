@@ -1,0 +1,12 @@
+1_1: Pink nest with clothes rack, make-up mirror, sun tapestry and fairy lights.
+1_2: Painting studio with two easels, big pictures, plants and a green bed.
+1_3: Tea lounge with low table, floor cushions, lanterns, records and tapestry.
+2_1: Tidy study with desk at the window, ring binders, whiteboard and bookshelves.
+2_2: Star gazer's blue room with telescope, night tapestry, fairy lights and books.
+2_3: Hi-fi corner with records, tall speakers, armchair, gig posters and guitar.
+3_1: After-party den with armchairs, crate table, full ashtray, empties and black flag.
+3_2: Sporty room with punching bag, bicycle, road signs, yellow flag and laundry boxes.
+3_3: Smoking table with two chairs, bottle shelves, red neon and gig posters.
+4_1: Sewing corner at the window, clothes rack, mirror and orange and violet cloth.
+4_2: Hangout with table football, games console, two bean bags and purple flag.
+4_3: Bike tours and plants: bicycle, photos, mountain posters, hanging plants and guitar.

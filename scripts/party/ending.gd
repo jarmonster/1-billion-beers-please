@@ -59,7 +59,7 @@ func setup(p: Node) -> void:
 		if a.begins_with("--end="):
 			_test_kind = a.get_slice("=", 1).get_slice("@", 0)
 			_test = float(a.get_slice("@", 1)) if "@" in a else 2.0
-	set_process(_test > 0.0)
+	set_process(_test > 0.0 and not Settings.act in [1, 3])
 
 func _process(dt: float) -> void:
 	if not Net.client() and (not Net.running or Net.going):
@@ -185,6 +185,7 @@ func _show(kind: String, data: Dictionary, open_jobs: Array, key_at: String) -> 
 	if record:
 		_new_record()
 	await _sleep(float(splash.HOLD))
+	await load("res://scripts/acts/trophies.gd").night_over(party, layer)
 	if won and Settings.act == 2 and not Net.running:   # the clean-up comes first, the morning chat after it
 		var acts: GDScript = load("res://scripts/acts/acts.gd")
 		acts.collect(party.get_parent())

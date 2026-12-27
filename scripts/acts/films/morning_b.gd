@@ -71,7 +71,7 @@ func build() -> void:
 	stage.add_child(car)
 	car.position = Vector3(-2.6, -0.07, 25.5)
 	car.rotation.y = -PI * 0.5
-	marc = person(Marc.LOOKS[0], Vector3(-3.3, 0, 23.3), 180)
+	marc = person(Marc.LOOKS[1], Vector3(-3.3, 0, 23.3), 180)
 	say(STREET + 0.25, "", "the landlord is early")
 	# 4: the two look at each other
 	shot(BACK, length, EYE, EYE + Vector3(0, 0.05, 0), FACE + Vector3(0, 0, 0.08), FACE + Vector3(0, 0, 0.08), 60, {"up": Vector3(0, 0.05, 1)})

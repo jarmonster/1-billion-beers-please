@@ -33,6 +33,7 @@ var quick := false       # local co-op's quick lobby (scripts/local/quick.gd): t
 var acts := true         # BABY / NORMAL alone: play all three (saved)
 var act := 0
 var night := {}
+var films := {}          # act -> films seen before it: they take turns (saved)
 var statues := {}        # won for good: name -> date (acts/trophies.gd; saved)
 
 func begin_night() -> void:   # alone, from the menu or "Play again"
@@ -99,6 +100,8 @@ func _ready() -> void:
 		best = b if b is Dictionary else {}
 		b = c.get_value("records", "statues", {})
 		statues = b if b is Dictionary else {}
+		b = c.get_value("records", "films", {})
+		films = b if b is Dictionary else {}
 		b = c.get_value("records", "splash", {})
 		splash = b if b is Dictionary else {}
 		for a: String in KEYS:
@@ -126,6 +129,7 @@ func save() -> void:
 	c.set_value("records", "pro", best)
 	c.set_value("records", "splash", splash)
 	c.set_value("records", "statues", statues)
+	c.set_value("records", "films", films)
 	c.set_value("settings", "acts", acts)
 	for a: String in keys:
 		c.set_value("keys", a, keys[a])

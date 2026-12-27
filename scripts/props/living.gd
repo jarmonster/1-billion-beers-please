@@ -1,6 +1,7 @@
 # Catalogue category "living": the attic living room before the party (acts 1 and 3) (see catalog.gd for the module contract).
 # Three sets (1, 2, 3) that go together: sofa_a + sofa_b (an L), living_table, living_chair, tv_board.
 # The L: sofa_b stands at the +x end of sofa_a, offset (1.575, 0, 0.25) in sofa_a's frame, same yaw.
+# Set 1 is the one in use: its sofa_b is longer (0.95 x 0.85 x 2.1), offset (1.575, 0, 0.575), back along +x.
 # Furniture keeps its built size (the requested size is not stretched to).
 extends RefCounted
 
@@ -9,10 +10,10 @@ const Storage = preload("res://scripts/props/storage.gd")
 
 const ITEMS := {
 	"sofa_a1": {"name": "Corner sofa, long part", "size": Vector3(2.2, 0.85, 0.95), "colorable": true, "color": Color(0.42, 0.27, 0.16), "solid": true},
-	"sofa_b1": {"name": "Corner sofa, short part", "size": Vector3(0.95, 0.85, 1.45), "colorable": true, "color": Color(0.42, 0.27, 0.16), "solid": true},
+	"sofa_b1": {"name": "Corner sofa, short part", "size": Vector3(0.95, 0.85, 2.1), "colorable": true, "color": Color(0.42, 0.27, 0.16), "solid": true},
 	"living_table1": {"name": "Oak dining table", "size": Vector3(1.8, 0.75, 0.85), "colorable": true, "color": Color(0.95, 0.72, 0.48), "solid": true},
 	"living_chair1": {"name": "Oak chair", "size": Vector3(0.45, 0.9, 0.48), "colorable": true, "color": Color(0.95, 0.72, 0.48), "solid": true},
-	"tv_board1": {"name": "Tube TV on a sideboard", "size": Vector3(1.5, 1.2, 0.45), "colorable": true, "color": Color(0.75, 0.5, 0.3), "solid": true},
+	"tv_board1": {"name": "Flat TV on a wooden sideboard", "size": Vector3(1.5, 1.2, 0.45), "colorable": true, "color": Color(0.75, 0.5, 0.3), "solid": true},
 	"sofa_a2": {"name": "Leather sofa, long part", "size": Vector3(2.2, 0.85, 0.95), "colorable": true, "color": Color(0.13, 0.12, 0.12), "solid": true},
 	"sofa_b2": {"name": "Leather sofa, short part", "size": Vector3(0.95, 0.85, 1.45), "colorable": true, "color": Color(0.13, 0.12, 0.12), "solid": true},
 	"living_table2": {"name": "White trestle table", "size": Vector3(1.8, 0.75, 0.85), "colorable": true, "color": Color(0.93, 0.93, 0.9), "solid": true},
@@ -34,6 +35,8 @@ static func build(type: String, p: Prop) -> void:
 	if type.begins_with("sofa_"):
 		if type.begins_with("sofa_a"):
 			_sofa_a(p, v)
+		elif v == 1:
+			_sofa_b1(p)
 		else:
 			_sofa_b(p, v)
 	elif type.begins_with("living_table"):
@@ -227,6 +230,27 @@ static func _sofa_b(p: Prop, v: int) -> void:
 	p.add_collider(Vector3(0.32, 0.64, 0), Vector3(0.3, 0.42, 1.45))
 	p.add_collider(Vector3(-0.1, 0.64, -0.575), Vector3(0.75, 0.42, 0.3))
 
+# Set 1's long short part. In sofa_a's frame it spans x 1.1..2.05, z -0.475..1.625: its -z end carries on sofa_a's
+# back (same planes and heights), its own back runs along +x, the arm closes the +z end.
+static func _sofa_b1(p: Prop) -> void:
+	var c := p.color
+	var f := _fab(1, c)
+	_feet(p, 1, -0.475, 0.475, -1.05, 1.05)
+	_soft(p, Vector3(-0.475, 0.08, -1.045), Vector3(0.455, 0.29, 1.035), f[0], f[1] * 0.75, 0.03)
+	_soft(p, Vector3(0.34, 0.08, -1.05), Vector3(0.475, 0.68, 1.045), f[0], f[1] * 0.85, 0.04)
+	_soft(p, Vector3(-0.475, 0.08, -1.049), Vector3(0.37, 0.678, -0.915), f[0], f[1] * 0.85, 0.04)
+	_arm(p, 1, c, -0.475, 0.475, 0.83, 1.05)
+	# seat: the corner square (level with sofa_a's cushions) and the long part that sticks out
+	_cushion(p, 1, c, Vector3(-0.475, 0.27, -0.845), Vector3(0.24, 0.46, -0.1), 0.015)
+	_cushion(p, 1, c, Vector3(-0.475, 0.27, -0.11), Vector3(0.24, 0.455, 0.835), 0.03)
+	# backs: the corner one carries on sofa_a's row, two along the outer side
+	_cushion(p, 1, c, Vector3(-0.485, 0.43, -0.995), Vector3(0.24, 0.845, -0.745), 0.015)
+	_cushion(p, 1, c, Vector3(0.17, 0.43, -0.985), Vector3(0.42, 0.85, -0.07), 0.0)
+	_cushion(p, 1, c, Vector3(0.17, 0.43, -0.08), Vector3(0.42, 0.83, 0.84), 0.015)
+	p.add_collider(Vector3(0, 0.22, 0), Vector3(0.95, 0.44, 2.1))
+	p.add_collider(Vector3(0.32, 0.64, 0), Vector3(0.3, 0.42, 2.1))
+	p.add_collider(Vector3(-0.1, 0.64, -0.9), Vector3(0.75, 0.42, 0.3))
+
 # ---- tables ----
 
 static func _table(p: Prop, v: int) -> void:
@@ -325,30 +349,21 @@ static func _flat_tv(p: Prop, y: float, x: float) -> void:
 static func _tv(p: Prop, v: int) -> void:
 	var c := p.color
 	match v:
-		1:   # 70s sideboard with sliding doors, tube TV with rabbit ears
-			_soft(p, Vector3(-0.75, 0.16, -0.225), Vector3(0.75, 0.58, 0.21), "oak", c * 1.05, 0.03)
+		1:   # 70s sideboard with sliding doors, the flat TV on its foot on top (top at 1.18)
+			_soft(p, Vector3(-0.75, 0.12, -0.225), Vector3(0.75, 0.48, 0.21), "oak", c * 1.05, 0.03)
 			for i in 3:
 				var x := -0.71 + i * 0.475
-				_bx(p, Vector3(x, 0.2, 0.19), Vector3(x + 0.47, 0.53, 0.212 + (i % 2) * 0.008), "oak", c * (1.35 if i == 1 else 0.8))
-				_bx(p, Vector3(x + 0.4, 0.33, 0.21), Vector3(x + 0.43, 0.42, 0.228), "dark", BLACK)
+				_bx(p, Vector3(x, 0.155, 0.19), Vector3(x + 0.47, 0.44, 0.212 + (i % 2) * 0.008), "oak", c * (1.35 if i == 1 else 0.8))
+				_bx(p, Vector3(x + 0.4, 0.26, 0.21), Vector3(x + 0.43, 0.34, 0.228), "dark", BLACK)
 			for x: float in [-0.66, 0.66]:
 				for z: float in [-0.16, 0.15]:
-					_rod(p, Vector3(x * 1.06, 0, z * 1.1), Vector3(x, 0.18, z), 0.015, 0.03, "oak", c * 0.6)
-			_soft(p, Vector3(-0.42, 0.575, -0.2), Vector3(0.34, 1.11, 0.17), "oak", c * 0.65, 0.05)
-			_soft(p, Vector3(-0.385, 0.61, 0.13), Vector3(0.14, 1.075, 0.183), "dark", BLACK, 0.012)
-			_screen(p, -0.355, 0.11, 0.65, 1.035, 0.19)
-			_bx(p, Vector3(0.17, 0.61, 0.16), Vector3(0.31, 1.075, 0.178), "metal", CHROME * 0.7)
-			for y: float in [1.0, 0.9]:
-				_rod(p, Vector3(0.24, y, 0.17), Vector3(0.24, y, 0.205), 0.03, 0.026, "dark", BLACK, 8)
-			for i in 6:
-				_bx(p, Vector3(0.19, 0.64 + i * 0.03, 0.176), Vector3(0.29, 0.652 + i * 0.03, 0.182), "dark", BLACK)
-			p.cyl(Vector3(-0.04, 1.105, 0), 0.06, 0.035, 0.035, "dark", BLACK, 8, false)
-			for sx: float in [-1.0, 1.0]:
-				_rod(p, Vector3(-0.04, 1.13, 0), Vector3(-0.04 + sx * 0.26, 1.32, -0.05), 0.006, 0.006, "metal", CHROME, 4)
-			_bx(p, Vector3(0.44, 0.578, -0.1), Vector3(0.66, 0.605, 0.12), "carpet", Color(1.7, 1.2, 0.5))   # TV magazines
-			_bx(p, Vector3(0.46, 0.603, -0.08), Vector3(0.65, 0.625, 0.11), "carpet", Color(0.6, 0.9, 1.5))
-			p.add_collider(Vector3(0, 0.29, 0), Vector3(1.5, 0.58, 0.45))
-			p.add_collider(Vector3(-0.04, 0.84, 0), Vector3(0.76, 0.53, 0.4))
+					_rod(p, Vector3(x * 1.06, 0, z * 1.1), Vector3(x, 0.14, z), 0.015, 0.03, "oak", c * 0.6)
+			_bx(p, Vector3(-0.22, 0.475, -0.13), Vector3(0.22, 0.497, 0.09), "dark", BLACK)
+			_bx(p, Vector3(-0.04, 0.49, -0.06), Vector3(0.04, 0.55, -0.03), "dark", BLACK)
+			_flat_tv(p, 0.53, 0.0)
+			_bx(p, Vector3(0.44, 0.478, 0.02), Vector3(0.66, 0.5, 0.18), "carpet", Color(1.7, 1.2, 0.5))   # TV magazines
+			_bx(p, Vector3(0.46, 0.498, 0.04), Vector3(0.65, 0.516, 0.17), "carpet", Color(0.6, 0.9, 1.5))
+			p.add_collider(Vector3(0, 0.24, 0), Vector3(1.5, 0.48, 0.45))
 		2:   # white lowboard, open middle shelf, flat TV on a foot
 			_bx(p, Vector3(-0.75, 0.06, -0.225), Vector3(0.75, 0.1, 0.225), "trim", c)
 			_bx(p, Vector3(-0.75, 0.42, -0.225), Vector3(0.75, 0.47, 0.225), "trim", c * 1.08)

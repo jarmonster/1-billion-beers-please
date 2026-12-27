@@ -798,6 +798,7 @@ func _drunk(r: Dictionary, game: String, g: Node) -> void:
 func _aggressive(r: Dictionary, serial: int) -> void:
 	if brawl == "" and not r.get("quit", false) and int(r.wrong) == 0:
 		_event("talk_good")
+		load("res://scripts/acts/trophies.gd").note("calm", _me())
 		_react("laugh")
 		return
 	var sure := _angry != null and _sure

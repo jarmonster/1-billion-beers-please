@@ -245,6 +245,7 @@ func _resolved(seat: int, cup: Node3D) -> void:
 		_cheer(seat, won or back or streak[seat] >= 3)
 		var party := get_tree().get_first_node_in_group("party")
 		if party != null and streak[seat] >= 2:
+			load("res://scripts/acts/trophies.gd").note("row", p, streak[seat])
 			party.event("combo", p)
 			if streak[seat] >= HARD:
 				party.event("combo_hard", p)

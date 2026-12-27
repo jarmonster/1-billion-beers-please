@@ -4,9 +4,9 @@
   "type": "sofa_a1",
   "level": 2,
   "pos": [
-   15.61,
+   15.485,
    0,
-   8.3
+   11.28
   ],
   "rot_y": -90,
   "color": null,
@@ -17,24 +17,11 @@
   "type": "sofa_b1",
   "level": 2,
   "pos": [
-   15.36,
+   14.91,
    0,
-   9.875
+   12.855
   ],
   "rot_y": -90,
-  "color": null,
-  "size": null
- },
- {
-  "id": 902,
-  "type": "living_table1",
-  "level": 2,
-  "pos": [
-   12.2,
-   0,
-   6.85
-  ],
-  "rot_y": 0,
   "color": null,
   "size": null
  },
@@ -43,9 +30,9 @@
   "type": "living_chair1",
   "level": 2,
   "pos": [
-   11.75,
+   11.6,
    0,
-   6.25
+   6.15
   ],
   "rot_y": 0,
   "color": null,
@@ -56,9 +43,9 @@
   "type": "living_chair1",
   "level": 2,
   "pos": [
-   12.65,
+   12.8,
    0,
-   6.25
+   6.15
   ],
   "rot_y": 0,
   "color": null,
@@ -69,9 +56,9 @@
   "type": "living_chair1",
   "level": 2,
   "pos": [
-   11.75,
+   11.6,
    0,
-   7.45
+   7.85
   ],
   "rot_y": 180,
   "color": null,
@@ -82,9 +69,9 @@
   "type": "living_chair1",
   "level": 2,
   "pos": [
-   12.65,
+   12.8,
    0,
-   7.45
+   7.85
   ],
   "rot_y": 180,
   "color": null,

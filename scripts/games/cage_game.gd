@@ -431,6 +431,8 @@ func _close_call() -> void:
 func _stack(next: int, mine: Node3D, landed := false) -> void:
 	var theirs: Node3D = _at[next]
 	stacked[next] += 1
+	if is_human((next + SEATS - 1) % SEATS):   # who sent it
+		load("res://scripts/acts/trophies.gd").note("stack", _body((next + SEATS - 1) % SEATS), hash([get_instance_id(), _gen]))
 	_queue[next] = (_queue[next] as Array).filter(func(a: Array) -> bool: return a[0] != "throw")
 	drink(next)
 	if is_human(next):

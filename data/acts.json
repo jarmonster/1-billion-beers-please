@@ -1,0 +1,432 @@
+{
+ "chats": {
+  "before": {
+   "scripts": [
+    [
+     [
+      "Sophia",
+      "Thirty minutes. The sofa, the chairs and the TV go into our rooms. All of them."
+     ],
+     [
+      "Juan",
+      "bro the sofa likes it where it is"
+     ],
+     [
+      "Katharina",
+      "It takes two per end. Grab somebody before you grab furniture :)"
+     ],
+     [
+      "Pia",
+      "Heard a certain person said last time the TV \"would be fine\". It was not fine."
+     ],
+     [
+      "Johannes",
+      "Beer pong is on our living room table, rage cage in the garage. Action is required."
+     ],
+     [
+      "Caro",
+      "i can report that the bar needs drinks. i checked. thoroughly"
+     ],
+     [
+      "Sophie",
+      "OMG who has seen my room key, this is literally a crisis"
+     ],
+     [
+      "You",
+      "Carry something while you look for it."
+     ],
+     [
+      "Sophia",
+      "The DJs set up by themselves. Do not help them. Lock your rooms."
+     ],
+     [
+      "Katharina",
+      "Four minutes left! Tables, drinks, locks. Go go go"
+     ]
+    ],
+    [
+     [
+      "Katharina",
+      "Quick plan: TV, sofa, big table down, rage cage up from the garage"
+     ],
+     [
+      "Caro",
+      "quick plan: drinks first. i have already started"
+     ],
+     [
+      "Juan",
+      "bro why does the sofa have to leave, it lives here"
+     ],
+     [
+      "Sophia",
+      "Because last time somebody slept in it with a kebab."
+     ],
+     [
+      "Pia",
+      "Somebody. Sure. We all know it was Johannes."
+     ],
+     [
+      "Johannes",
+      "I formally dispute this account. The kebab was not opened."
+     ],
+     [
+      "Sophie",
+      "OMG i cannot carry anything, i just did my nails, i'm so serious"
+     ],
+     [
+      "You",
+      "Then you can lock doors. It takes one finger."
+     ],
+     [
+      "Katharina",
+      "The bar needs beer and long drinks. The DJs handle their own gear"
+     ],
+     [
+      "Sophia",
+      "Four minutes. If your room is open, strangers will be in it."
+     ]
+    ],
+    [
+     [
+      "Johannes",
+      "Status: furniture 0 percent relocated. Guests arrive in 30 minutes."
+     ],
+     [
+      "Juan",
+      "thats like loads of time bro"
+     ],
+     [
+      "Sophia",
+      "It is not. Sofa, chairs and TV into the bedrooms, please. Today."
+     ],
+     [
+      "Sophie",
+      "not MY room, there's a mood in there and a sofa would kill it"
+     ],
+     [
+      "Pia",
+      "A mood. Is the mood called Tom? Asking for everybody."
+     ],
+     [
+      "Caro",
+      "the rage cage table is heavy. had a drink about it. still heavy"
+     ],
+     [
+      "Katharina",
+      "Two people per table and it is easy. Our big one is for beer pong, it goes downstairs"
+     ],
+     [
+      "You",
+      "I love how typing is the only thing getting done."
+     ],
+     [
+      "Katharina",
+      "DJs are building their stuff. We just stock the bar and lock up"
+     ],
+     [
+      "Johannes",
+      "Final notice: four minutes remain. All rooms are to be locked."
+     ]
+    ],
+    [
+     [
+      "Sophie",
+      "OMG people said they're coming in half an hour and we have a SOFA out"
+     ],
+     [
+      "Juan",
+      "just put a sign on it bro"
+     ],
+     [
+      "Sophia",
+      "No signs. It goes into a room, together with the chairs and the TV."
+     ],
+     [
+      "Caro",
+      "the TV can sleep in my room. we'll be very happy"
+     ],
+     [
+      "Pia",
+      "Caro's room is already half bottles, just so you know before you volunteer."
+     ],
+     [
+      "Katharina",
+      "A full room locks itself, so spread the stuff around!"
+     ],
+     [
+      "Johannes",
+      "Request: two volunteers for the big table and the rage cage board in the garage."
+     ],
+     [
+      "You",
+      "Volunteers. In this flat. Good one."
+     ],
+     [
+      "Caro",
+      "putting drinks in the bar now. some of them are arriving"
+     ],
+     [
+      "Sophia",
+      "Four minutes left. Whoever has not locked their room should start running."
+     ]
+    ]
+   ]
+  },
+  "after": {
+   "scripts": [
+    [
+     [
+      "Caro",
+      "morning. my head has its own party and i'm not invited"
+     ],
+     [
+      "Juan",
+      "bro who put a traffic cone in the sink"
+     ],
+     [
+      "Sophia",
+      "The kitchen is a disgrace. There are bottles on the stairs."
+     ],
+     [
+      "Sophie",
+      "OMG there's something on the floor and it has a TEXTURE"
+     ],
+     [
+      "Katharina",
+      "Water, painkillers, bin bags. In that order :)"
+     ],
+     [
+      "Pia",
+      "Fun fact, someone left at six with only one shoe. I have a theory."
+     ],
+     [
+      "You",
+      "I don't want the theory. I want the shoe off my pillow."
+     ],
+     [
+      "Johannes",
+      "Notice: the landlord has written. He intends to drop by today."
+     ],
+     [
+      "Sophia",
+      "Today? Open the windows. Every single one, now."
+     ],
+     [
+      "Johannes",
+      "Update: his car was seen nearby. Estimated arrival in four minutes."
+     ]
+    ],
+    [
+     [
+      "Sophie",
+      "i woke up on the floor and the floor was sticky, i can't do this"
+     ],
+     [
+      "Johannes",
+      "Preliminary damage assessment: considerable. Smell assessment: worse."
+     ],
+     [
+      "Juan",
+      "its not that bad bro, i've seen worse. here. last month"
+     ],
+     [
+      "Caro",
+      "found a beer under the bed. it's called breakfast"
+     ],
+     [
+      "Sophia",
+      "It is called evidence. Put it in a bag."
+     ],
+     [
+      "Katharina",
+      "The furniture has to go back where it was. I'll start with the chairs"
+     ],
+     [
+      "Pia",
+      "Apparently the neighbours were \"awake all night\". Their words, not mine."
+     ],
+     [
+      "You",
+      "Everything hurts, including that sentence."
+     ],
+     [
+      "Pia",
+      "Oh and the landlord just messaged. He's dropping by today. Smile!"
+     ],
+     [
+      "Katharina",
+      "He's here in four minutes! Bags, windows, furniture. Move"
+     ]
+    ],
+    [
+     [
+      "Juan",
+      "why is it so bright, who did this"
+     ],
+     [
+      "Sophia",
+      "That is the sun. It has revealed the state of the hallway."
+     ],
+     [
+      "Sophie",
+      "OMG my feet hurt, my head hurts, my HAIR hurts"
+     ],
+     [
+      "Katharina",
+      "Somebody take the bags, somebody take the bottles, I'll do the windows"
+     ],
+     [
+      "Caro",
+      "i'll take the bottles. i have a relationship with them"
+     ],
+     [
+      "Pia",
+      "Did anyone see who was crying in the bathroom at three? Just curious."
+     ],
+     [
+      "Johannes",
+      "It was a private matter concerning a kebab."
+     ],
+     [
+      "You",
+      "Can we clean first and be weird later."
+     ],
+     [
+      "Sophia",
+      "The landlord writes that he will visit today. This is not a drill."
+     ],
+     [
+      "Sophia",
+      "Correction. He will be at the door in four minutes. Hide nothing badly."
+     ]
+    ],
+    [
+     [
+      "Johannes",
+      "Good morning. I have counted the bottles. I have stopped counting."
+     ],
+     [
+      "Caro",
+      "i'm not hungover if i never stop. think about it"
+     ],
+     [
+      "Sophia",
+      "Think about the sofa instead. It is still in somebody's room."
+     ],
+     [
+      "Juan",
+      "bro my bed is a sofa now, i'm living the dream"
+     ],
+     [
+      "Katharina",
+      "Sweet dream. It goes back to the living room, today :)"
+     ],
+     [
+      "Sophie",
+      "there's a stain in the hallway shaped like Italy, i'm traumatised"
+     ],
+     [
+      "Pia",
+      "I know who made Italy. I'm saving it for a special occasion."
+     ],
+     [
+      "You",
+      "Save it. Mop it. In that order, please."
+     ],
+     [
+      "Katharina",
+      "Uh. The landlord says he's dropping by today. To \"say hello\"."
+     ],
+     [
+      "Johannes",
+      "Amendment: he says hello in four minutes. He is here in four minutes."
+     ]
+    ]
+   ]
+  }
+ },
+ "marc": {
+  "ring": [
+   "Good morning. I was in the area. I made sure of it.",
+   "Only a short visit. I have brought a long list.",
+   "I heard nothing last night. I heard it for six hours.",
+   "Don't worry, I won't stay. That depends on you.",
+   "Your neighbour sends greetings. And a timestamp.",
+   "I rang twice. Somebody in there whispered."
+  ],
+  "bottle": [
+   "A bottle. Empty. At least somebody finished something.",
+   "Is this decoration? It smells like Friday.",
+   "I count one. I suspect it has relatives.",
+   "This was not here at the handover.",
+   "Green glass on my floor. How festive.",
+   "You collect these? You should collect them faster."
+  ],
+  "piece": [
+   "This furniture has moved. Furniture does not do that.",
+   "Interesting place for that. Was it tired?",
+   "My floor plan disagrees with this arrangement.",
+   "Who carried this in here, and why in a hurry?",
+   "A bedroom is a bedroom. This is a warehouse.",
+   "I see fresh scratches. They lead right here."
+  ],
+  "puke": [
+   "That stain was once somebody's dinner.",
+   "I will not ask what it is. I know what it is.",
+   "This floor is original. That is not.",
+   "Somebody did not make it. By about three metres.",
+   "Please tell me you own a dog. You don't.",
+   "A puddle. Indoors. With a crust."
+  ],
+  "smoke": [
+   "It smells like a taxi from 1994 in here.",
+   "Somebody smoked. The curtains told me.",
+   "I can taste this room. I did not want to.",
+   "The lease says no smoking. It says it twice.",
+   "Either you burned toast or forty cigarettes.",
+   "My jacket will remember this visit."
+  ],
+  "trash": [
+   "A full bag. So close to the bin, and yet.",
+   "Rubbish indoors. You are saving it for what?",
+   "Forty paper cups. A very thirsty quiet evening.",
+   "The bag is leaking. I am writing that down.",
+   "Bin day was Thursday. This is from Saturday.",
+   "I see you tidied. Into one large heap."
+  ],
+  "clean": [
+   "Clean. Suspiciously clean.",
+   "Nothing. I even brought a second pen.",
+   "Not one bottle. How very disappointing.",
+   "It smells of lemon. Who are you people?",
+   "I looked behind everything. I feel a bit empty.",
+   "In order. All of it. I shall have to sit down."
+  ],
+  "evicted": [
+   "That is enough. You have until Friday.",
+   "I have seen all I need. Start packing.",
+   "Out. All eight of you. And the traffic cone.",
+   "Your lease has ended. Just now, at that door.",
+   "I will keep the deposit. You may keep the smell.",
+   "This was a home. Kindly leave what is left of it."
+  ],
+  "bye": [
+   "Well. I cannot prove anything. Today.",
+   "I will be back. I will not say when.",
+   "Carry on. Quietly, if you know how.",
+   "Good day. I have photographed the hallway.",
+   "No action for now. I underlined 'for now'.",
+   "You may stay. I find that regrettable."
+  ]
+ },
+ "tips": [
+  "Big things need two. A free flatmate will grab the other end.",
+  "A room at 100 % locks itself. Nothing more fits, not even a chair.",
+  "Spread the furniture out. One bedroom cannot swallow the living room.",
+  "Watch the outline: it shows where the piece you carry belongs.",
+  "Sofas hate doorways. Go in lengthwise and don't argue.",
+  "Every bottle you bin is one the landlord can't comment on.",
+  "Open windows before he rings. Smell is evidence too.",
+  "Put heavy things back first. Bottles are quick, sofas are not."
+ ]
+}

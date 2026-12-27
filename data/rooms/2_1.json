@@ -1,0 +1,23 @@
+[
+{"id": 333, "type": "bed_double", "level": 0, "pos": [10.9, 0.0, -0.505], "rot_y": 0, "color": "#dfe0e8", "size": null},
+{"id": 334, "type": "drawers", "level": 0, "pos": [10.31, 0.0, 1.75], "rot_y": 90, "color": "#d9b98a", "size": null},
+{"id": 337, "type": "table_dining", "level": 0, "pos": [12.6, 0.0, -1.1], "rot_y": 0, "color": "#c89a64", "size": null},
+{"id": 338, "type": "chair_wood", "level": 0, "pos": [12.6, 0.0, -0.35], "rot_y": 180, "color": null, "size": null},
+{"id": 339, "type": "hall_rug", "level": 0, "pos": [12.6, 0.0, 0.6], "rot_y": 90, "color": "#243a75", "size": null},
+{"id": 335, "type": "wardrobe", "level": 0, "pos": [13.45, 0.0, 5.345], "rot_y": 180, "color": "#d9d2c0", "size": null},
+{"id": 336, "type": "wardrobe", "level": 0, "pos": [13.755, 0.0, -1.05], "rot_y": -90, "color": "#d9d2c0", "size": null},
+{"id": 2200, "type": "pc_monitor", "level": 0, "pos": [12.45, 0.75, -1.25], "rot_y": 0, "color": null, "size": null},
+{"id": 2201, "type": "lr_top2", "level": 0, "pos": [13.0, 0.75, -1.05], "rot_y": 0, "color": null, "size": null},
+{"id": 2202, "type": "lr_lamp3", "level": 0, "pos": [11.95, 0.75, -1.295], "rot_y": 0, "color": "#ffd060", "size": null},
+{"id": 2203, "type": "lr_shelf", "level": 0, "pos": [13.87, 0.0, 0.0], "rot_y": -90, "color": "#b98a58", "size": null},
+{"id": 2204, "type": "lr_shelf", "level": 0, "pos": [13.87, 0.0, 1.05], "rot_y": -90, "color": "#b98a58", "size": null},
+{"id": 2205, "type": "ra_binders", "level": 0, "pos": [10.056, 1.25, 1.5], "rot_y": 90, "color": null, "size": null},
+{"id": 2206, "type": "ra_binders", "level": 0, "pos": [10.056, 1.25, 2.75], "rot_y": 90, "color": null, "size": null},
+{"id": 2207, "type": "drawers", "level": 0, "pos": [10.31, 0.0, 2.85], "rot_y": 90, "color": "#d9b98a", "size": null},
+{"id": 2208, "type": "calendar", "level": 0, "pos": [11.35, 1.4, -1.569], "rot_y": 0, "color": null, "size": null},
+{"id": 2209, "type": "wall_clock", "level": 0, "pos": [13.9, 1.9, -1.569], "rot_y": 0, "color": null, "size": null},
+{"id": 2210, "type": "hall_whiteboard", "level": 0, "pos": [10.095, 1.2, -0.1], "rot_y": 90, "color": null, "size": null},
+{"id": 2211, "type": "poster_circles", "level": 0, "pos": [14.044, 1.4, 4.0], "rot_y": -90, "color": null, "size": null},
+{"id": 2212, "type": "poster_stripes", "level": 0, "pos": [14.044, 1.35, 4.6], "rot_y": -90, "color": null, "size": null},
+{"id": 2213, "type": "lr_lamp1", "level": 0, "pos": [11.75, 0.0, -1.35], "rot_y": 0, "color": "#ffd8a0", "size": null}
+]

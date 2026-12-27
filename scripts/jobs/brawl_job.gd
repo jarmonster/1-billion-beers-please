@@ -210,6 +210,7 @@ func _solve() -> void:
 	var two := _who.duplicate()
 	Net.as_player(two[0], func() -> void: jobs.complete(ID, true))
 	for p: Node in two:
+		load("res://scripts/acts/trophies.gd").note("brawl", p)
 		Net.as_player(p, func() -> void: party.gain_aura(AURA))
 
 func _free_spots() -> void:

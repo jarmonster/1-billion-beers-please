@@ -1,7 +1,8 @@
 # Records the films between the acts (scripts/acts/films/<name>.gd) as they look in the game: previews/acts/<name>.mp4 (30 fps,
 # 640x480, no sound) and .png (one still). Captions and fade as in intro/loader.gd.
 # usage: tasks/coop/slot.sh tasks/quiet/godot.sh 120 --path . --fixed-fps 30 -s res://scripts/tools/clips/film_rec.gd -- <name> [--still=8.0]
-#   [--sheet=1,2.5,4 --out=/path/x.png]   only these moments, on one sheet, nothing else is written
+#   [--sheet=1,2.5,4 --out=/path/x.png]   only these moments, on one sheet, nothing else is written; a SEAMLESS film (in_hand.gd) adds its
+#   last picture and what the player sees after it, and says how much they differ
 # With --headless: --test plays the films named, one to the end, once more with skip() in the middle, and compares the scene.
 extends SceneTree
 
@@ -41,6 +42,9 @@ func _init() -> void:
 func _process(dt: float) -> bool:
 	if main == null:
 		root.get_node("Settings").practice = true   # an empty house, as acts 1 and 3 have it
+		if names[0].begins_with("open_"):   # with act 1's furniture
+			root.get_node("Settings").act = 1
+			load("res://scripts/acts/acts.gd").prepare()
 		main = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
 		current_scene = main
@@ -106,6 +110,8 @@ func _play(who: String) -> void:
 	var shown: Image = null
 	while not over[0]:
 		await process_frame
+		if not sheet.is_empty() and film.get("SEAMLESS") == true and want.is_empty():
+			continue
 		if not sheet.is_empty():
 			if want.is_empty():
 				break
@@ -124,6 +130,8 @@ func _play(who: String) -> void:
 		n += 1
 	print("FILM %s: %.2f s, %d frames" % [who, film.t, n])
 	if not sheet.is_empty():
+		if film.get("SEAMLESS") == true:
+			await _hand_over()
 		var cols := 4
 		var s := Image.create(320 * cols, 240 * int(ceil(frames.size() / float(cols))), false, Image.FORMAT_RGB8)
 		for i in frames.size():
@@ -137,6 +145,38 @@ func _play(who: String) -> void:
 	var code := OS.execute("/opt/homebrew/bin/ffmpeg", ["-v", "error", "-y", "-framerate", "30", "-i", dir + "/f_%04d.jpg", "-vf", "scale=640:480:flags=neighbor",
 		"-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", to + ".mp4"])
 	print("ffmpeg %d" % code)
+
+# The film's last picture beside the player's first one.
+func _hand_over() -> void:
+	RenderingServer.force_draw(false)
+	frames.append(root.get_texture().get_image())
+	var player := main.get_node("Player")
+	player.global_transform = film.start_at()
+	var room: Node = film._show.get("node")
+	var gear: Array = film._hidden.filter(func(n: Node) -> bool: return room != null and n is Node3D and (n in room._spots.map(func(s: Dictionary) -> Node: return s.pivot) or str(n.get_meta("type", "")).begins_with("dj_") or str(n.get_meta("type", "")) in ["led_wall", "truss_gate", "dance_floor", "pc_monitor"]))
+	film.clean_up()
+	if room != null:   # (the act keeps the DJs' things away at first, too)
+		room._party = 0.0
+		main.get_node("Crowd")._party[room.ROOM_KEY] = false
+		for n: Node3D in gear:
+			n.visible = false
+	player.show_arms(true)
+	player.cam.current = true
+	await process_frame
+	RenderingServer.force_draw(false)
+	frames.append(root.get_texture().get_image())
+	var d := 0
+	var worst := 0.0
+	for y in 240:
+		for x in 320:
+			var a: Color = (frames[-1] as Image).get_pixel(x, y)
+			var b: Color = (frames[-2] as Image).get_pixel(x, y)
+			var e := maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b)))
+			worst = maxf(worst, e)
+			d += int(e > 0.1)
+	print("HANDOVER: %.1f %% of the pixels differ visibly, at most by %.2f" % [d / 768.0, worst])
+	for i in [-1, -2]:
+		(frames[i] as Image).convert(Image.FORMAT_RGB8)
 
 func _label(at: Vector2, size: int, col: Color) -> Label:   # loader.gd _caption
 	var f := SystemFont.new()
@@ -168,11 +208,35 @@ func _note(x: Node, d: Dictionary) -> void:
 	var key := str(main.get_path_to(x))
 	var v: Variant = x.get("visible")
 	var place := ""
-	if x is Node3D and not x.is_in_group("characters") and x != cam:
+	# (interior/party_room.gd: haze and show lamps drift all the time, there only `visible` counts)
+	# (nor do the player's arms, a SEAMLESS film leaves the fingers as it showed them, and the doors shut)
+	if x is Node3D and not main.get_node("Player").arms.is_ancestor_of(x) and not x.get_parent().is_in_group("house_doors") and not x.is_in_group("characters") and x != cam and not x.get_parent().get("_haze") is Array:
 		place = str((x as Node3D).transform.origin.snapped(Vector3.ONE * 0.02), (x as Node3D).rotation.snapped(Vector3.ONE * 0.01))
 	d[key] = [v, x.process_mode, x.is_physics_processing(), x.is_processing(), place]
 	for c: Node in x.get_children():
 		_note(c, d)
+
+# SEAMLESS: is the last picture the player's, and has the player room there?
+func _handover_ok() -> String:
+	var player: CharacterBody3D = main.get_node("Player")
+	var was := player.global_transform
+	player.global_transform = film.start_at()
+	var eye: Transform3D = player.global_transform * Transform3D(Basis(), player.EYE)
+	var out := "\n  camera off by %.4f m, %.3f degrees, fov %.2f" % [eye.origin.distance_to(cam.global_position), rad_to_deg(eye.basis.get_rotation_quaternion().angle_to(cam.global_basis.get_rotation_quaternion())), absf(cam.fov - player.FOV_BASE)]
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = player.col.shape
+	q.transform = player.global_transform * player.col.transform.translated(Vector3(0, 0.03, 0))
+	q.exclude = [player.get_rid()]
+	q.collision_mask = player.collision_mask
+	var space := player.get_world_3d().direct_space_state
+	out += ", in the way: %s" % str(space.intersect_shape(q).map(func(h: Dictionary) -> String: return str(h.collider.name)))
+	var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye.origin, eye.origin + Vector3.DOWN * 2.0))
+	out += ", floor %.3f m under the eyes" % (eye.origin.y - (down.position as Vector3).y if not down.is_empty() else -1.0)
+	for who: String in film._doubles:
+		var c: Node3D = film._real(who)
+		out += ", %s %.1f m" % [who, c.global_position.distance_to(player.global_position)]
+	player.global_transform = was
+	return out + "\n"
 
 func _test() -> void:
 	var Daylight: GDScript = load("res://scripts/acts/daylight.gd")
@@ -205,6 +269,7 @@ func _test() -> void:
 				if film.t > film.length * cut:
 					film.skip()
 			var secs: float = film.t
+			var handed := _handover_ok() if film.get("SEAMLESS") == true else ""
 			film.skip()   # once more must do nothing
 			film.clean_up()
 			film.clean_up()
@@ -227,5 +292,5 @@ func _test() -> void:
 			for k: String in now:
 				if not was.has(k):
 					bad.append("new " + k)
-			print("TEST %s %s: %.1f s, finished %d, nodes %d -> %d, orphans %d -> %d, differences %d %s" % [who, "skipped" if cut < 1.0 else "whole", secs, over[0], was.size(), now.size(),
-				orphans, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), bad.size(), bad.slice(0, 12)])
+			print("TEST %s %s: %.1f s, finished %d, nodes %d -> %d, orphans %d -> %d, differences %d %s%s" % [who, "skipped" if cut < 1.0 else "whole", secs, over[0], was.size(), now.size(),
+				orphans, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), bad.size(), bad.slice(0, 12), handed])

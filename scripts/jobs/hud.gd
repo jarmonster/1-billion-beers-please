@@ -176,7 +176,8 @@ func set_bar(state: Dictionary) -> void:
 
 func flash(text: String, secs := 5.0) -> void:
 	_msg.text = text
-	_msg_t = secs
+	var tutorial := Settings.practice and Settings.act == 0 and not Settings.quick
+	_msg_t = secs if tutorial else maxf(minf(secs, 1.5), secs * 0.6)   # shorter: it is in the way
 
 func _text(at: Vector2, text: String, col: Color, on: Control) -> void:
 	var f := ThemeDB.fallback_font

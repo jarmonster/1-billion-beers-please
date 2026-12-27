@@ -11,18 +11,22 @@ signal over                 # time is up or the player is done
 
 const Rooms = preload("res://scripts/rooms.gd")
 const Furniture = preload("res://scripts/furniture.gd")
+const L = preload("res://scripts/house_layout.gd")
 const LOADING := "res://scenes/loading.tscn"
-const LIVING := "res://data/furniture_acts.json"
+const LIVING := "res://data/furniture_acts.json"   # what the player carries (haul.gd)
+const DECOR := "res://data/living_decor.json"      # the rest of the living room: "stays" also during the party, "on" = lies on that piece, else the flatmates clear it away (crew())
+const ROOMS := "res://data/flatmate_rooms.json"    # room -> {version, owner}: the design data/rooms/<room>_<version>.json it has in acts 1 and 3
 const TIMES := {1: "dusk", 3: "morning"}
 # --- everything to tune
-const LENGTH := {1: 180.0, 3: 240.0}   # s
+const LENGTH := {1: 240.0, 3: 240.0}   # s
 const LAST := 30.0                     # s before the end the HUD counts loudly
 const FUN := Vector2(45.0, 68.0)       # start of the party: nothing .. everything done (just the party: 60, 10, 0)
 const DANGER := Vector2(28.0, 4.0)
 const STRESS := Vector2(25.0, 0.0)
 const LATE := 180.0                    # s into the party until flatmates have set up a game table nobody brought in
 const LEFT := 0.1                      # share of danger and stress that is left after a perfect clean-up
-const GARAGE := {430: {"level": 0, "pos": [-2.75, 0.0, 3.0], "rot_y": 90.0}, 431: {"level": 0, "pos": [-2.75, 0.0, -0.4], "rot_y": 90.0}}
+# where the game tables stand without a party: beer pong is the living room table, rage cage waits in the garage
+const HOMES := {430: {"level": 2, "pos": [12.2, 0.0, 7.0], "rot_y": 0.0}, 431: {"level": 0, "pos": [-2.75, 0.0, -0.4], "rot_y": 90.0}}
 # ---
 
 var main: Node3D
@@ -43,21 +47,51 @@ static func prepare() -> void:
 	Rooms.open_all = act_ in [1, 3]
 	Furniture.extra = []
 	Furniture.patch = {}
+	Furniture.skip = {}
 	var night := Settings.night
 	match act_:
 		1:
-			Furniture.extra = _read(LIVING)
-			Furniture.patch = GARAGE.duplicate(true)
+			Furniture.extra = _read(LIVING) + _read(DECOR)
+			Furniture.patch = HOMES.duplicate(true)
 		2:
 			for e: Dictionary in _read(LIVING):   # what was left lying about is in the way; the rooms are locked
 				var p: Dictionary = night.get("places", {}).get(int(e.id), {})
 				if not p.is_empty() and not p.room in Rooms.LOCKED and p.room != "":
 					Furniture.extra.append(_at(e, p))
+			Furniture.extra += _read(DECOR).filter(func(e: Dictionary) -> bool: return e.stays and not e.has("on"))
 		3:
+			Furniture.extra = _read(DECOR)
 			if not night.has("places"):
 				night["places"] = _pretend()
 			for e: Dictionary in _read(LIVING):
 				Furniture.extra.append(_at(e, night.places[int(e.id)]))
+	if act_ != 0:
+		_flatmate_rooms(act_ == 2)
+
+# The flatmates' rooms: furnished as picked, or empty (the party: they are locked, it saves the frames).
+static func _flatmate_rooms(empty: bool) -> void:
+	Furniture.load_data()
+	L.load_data()
+	var there := {}
+	for e: Dictionary in Furniture.items:
+		there[int(e.id)] = e
+	var picks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOMS))
+	for room: String in picks:
+		if empty:
+			for key: String in Rooms.LOCKED:
+				if key.ends_with("Room " + room):
+					for id: int in there:
+						var p: Array = there[id].pos
+						if Rooms.room_at(Vector3(p[0], L.base(int(there[id].level)) + 0.1, p[2])) == key:
+							Furniture.skip[id] = true
+			continue
+		for e: Dictionary in _read("res://data/rooms/%s_%d.json" % [room, int(picks[room].version)]):
+			e["id"] = int(e.id)
+			e["level"] = int(e.level)
+			if there.has(e.id):
+				Furniture.patch[e.id] = e
+			else:
+				Furniture.extra.append(e)
 
 static func _at(e: Dictionary, p: Dictionary) -> Dictionary:
 	var out := e.duplicate()
@@ -107,7 +141,7 @@ static func collect(m: Node) -> void:
 	var party := m.get_node("Party")
 	var jobs := m.get_node("Jobs")
 	var n := Settings.night
-	n["party"] = {"fun": party.fun, "drunk": minf(party.drunk, 100.0), "danger": party.danger, "stress": party.stress, "aura": party.aura,
+	n["party"] = {"fun": party.fun, "drunk": party.drunk, "danger": party.danger, "stress": party.stress, "aura": party.aura,
 		"tally": party.tally.duplicate(true), "stats": party.stats.duplicate(true), "job_log": party.job_log.duplicate(true)}
 	n["open"] = jobs.active.keys()
 	n["empties"] = m.get_tree().get_nodes_in_group("empties").size()
@@ -123,9 +157,9 @@ func _goals() -> Dictionary:
 	var out := {}
 	for e: Dictionary in _read(LIVING):
 		out[int(e.id)] = {} if act == 1 else e
-	for id: int in GARAGE:
+	for id: int in HOMES:
 		if act == 3:
-			out[id] = GARAGE[id]
+			out[id] = HOMES[id]
 		else:
 			for e: Dictionary in Furniture.items:
 				if int(e.id) == id:
@@ -148,6 +182,7 @@ func begin(m: Node3D) -> void:
 		var was: Dictionary = Settings.night.get("party", {"fun": 70.0, "drunk": 50.0, "danger": 80.0, "stress": 40.0, "aura": 10.0})
 		for k: String in was:
 			party.set(k, was[k])
+	_lay_on()
 	haul = load("res://scripts/acts/haul.gd").new()
 	haul.name = "Haul"
 	add_child(haul)
@@ -165,6 +200,36 @@ func begin(m: Node3D) -> void:
 		hud.setup(self)
 	running = true
 	changed.emit()
+
+# Cushions and blankets go where their sofa goes.
+func _lay_on() -> void:
+	var nodes: Dictionary = main.get_node("House").furniture
+	var own := {}
+	for e: Dictionary in _read(LIVING):
+		own[int(e.id)] = Transform3D(Basis(Vector3.UP, deg_to_rad(float(e.rot_y))), Vector3(e.pos[0], e.pos[1], e.pos[2]))
+	for e: Dictionary in _read(DECOR):
+		if e.has("on") and nodes.has(int(e.id)) and nodes.has(int(e.on)):
+			var n: Node3D = nodes[int(e.id)]
+			n.reparent(nodes[int(e.on)], false)
+			n.transform = (own[int(e.on)] as Transform3D).affine_inverse() * Transform3D(Basis(Vector3.UP, deg_to_rad(float(e.rot_y))), Vector3(e.pos[0], e.pos[1], e.pos[2]))
+
+# The small things in the living room that the flatmates clear away in act 1 and bring back in act 3: id -> node.
+func crew() -> Dictionary:
+	var nodes: Dictionary = main.get_node("House").furniture
+	var out := {}
+	for e: Dictionary in _read(DECOR):
+		if not e.stays and not e.has("on") and nodes.has(int(e.id)):
+			out[int(e.id)] = nodes[int(e.id)]
+	return out
+
+# Big things stand somewhere else now: the people's walking map follows (baked in the background).
+func rebake() -> void:
+	var crowd := main.get_node("Crowd")
+	if crowd.region.bake_finished.is_connected(crowd._on_baked):
+		crowd.region.bake_finished.disconnect(crowd._on_baked)
+	if crowd.region.is_baking():
+		await crowd.region.bake_finished
+	crowd.region.bake_navigation_mesh(true)
 
 func is_busy(who: String) -> bool:
 	return _busy.has(who)

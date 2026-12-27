@@ -14,7 +14,7 @@ const Templates = preload("res://scripts/character/templates.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 const Acts = preload("res://scripts/acts/acts.gd")
 const Daylight = preload("res://scripts/acts/daylight.gd")
-const FILMS := {1: "open_a", 3: "morning_a"}   # acts 1 and 3 open with one of these instead of the intro (acts/films/)
+const FILMS := {1: ["open_c", "open_d", "open_e"], 3: ["morning_a", "morning_b"]}   # acts 1 and 3 open with one of these, by turns, instead of the intro (acts/films/)
 const Together = preload("res://scripts/menu/together.gd")
 const PHOTO := Vector3(-1.9, 0.0, 8.6)   # driveway, in front of the garage door
 const SETTLE := 3.0        # s the guests get to spread out
@@ -114,13 +114,13 @@ func _run() -> void:
 			await get_tree().process_frame
 	if not Settings.quick and Settings.act != 1:   # (they have no ending)
 		await party.get_node("ending").warm()
-	while (_t - from < SETTLE or _t < CHAT_MIN) and not Settings.quick and not OS.get_cmdline_user_args().has("--no-film"):
+	while (_t - from < SETTLE or _t < CHAT_MIN) and not Settings.quick and not OS.get_cmdline_user_args().has("--no-chat"):
 		_progress(0.8 + 0.2 * minf((_t - from) / SETTLE, 1.0))
 		await get_tree().process_frame
 	var coop: bool = Net.running
 	if coop:
 		await _wait_for_all()
-	if chat != null and OS.get_cmdline_user_args().has("--no-film"):   # tests: straight in
+	if chat != null and OS.get_cmdline_user_args().has("--no-chat"):   # tests: straight in
 		chat.queue_free()
 		chat = null
 	if chat != null:
@@ -138,9 +138,16 @@ func _run() -> void:
 		await _play_intro(shots, player)
 		hero.queue_free()
 	if alone and not OS.get_cmdline_user_args().has("--no-film"):
-		await _film(FILMS[Settings.act])
+		var films: Array = FILMS[Settings.act]
+		var seen: int = Settings.films.get(Settings.act, 0)
+		Settings.films[Settings.act] = seen + 1
+		Settings.save()
+		await _film(films[seen % films.size()])
 		Daylight.apply(main, Acts.TIMES[Settings.act])
-	fade.color.a = 0.0
+		if fade.color.a > 0.0:   # (a seamless film that was not skipped has none)
+			_fade_to(0.0, 0.25)
+	else:
+		fade.color.a = 0.0
 	player.cam.current = true
 	cam.queue_free()
 	player.show_arms(true)
@@ -352,6 +359,12 @@ func _film(which: String) -> void:
 			_skip = false
 			film.skip()
 		await get_tree().process_frame
+	if film.get("SEAMLESS"):   # it ends in the player's eyes, without a black picture
+		var player: Node3D = main.get_node("Player")
+		player.global_transform = film.start_at()
+		player.cam.rotation = Vector3.ZERO
+		player.velocity = Vector3.ZERO
+		player.reset_physics_interpolation()
 	film.clean_up()
 	film.queue_free()
 	_big.queue_free()

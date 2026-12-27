@@ -38,6 +38,8 @@ func _process(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
+	if Settings.act in [1, 3]:   # before and after the party nobody plays: the tables are only carried
+		return
 	var crowd := get_tree().get_first_node_in_group("crowd")
 	if crowd == null or not crowd.ready_nav:   # the players may not end up in the navmesh bake
 		return

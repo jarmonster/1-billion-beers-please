@@ -29,7 +29,7 @@ func build() -> void:
 	(seats[6][0] as CharacterBody3D).held = _beer()
 	var table := prop("table_coffee", sofa * Vector3(0.45, 0, 2.05), EAST)
 	var top: float = 6.0 + 0.42
-	mobile = phone("80 PEOPLE\nARE COMING")
+	mobile = phone("80\nPEOPLE")
 	mobile.position = Vector3(table.position.x - 0.08, top, 8.62)
 	mobile.rotation.y = deg_to_rad(EAST)
 	for b: Array in [["beer", 0.12, 8.42, 0.0], ["beer", 0.16, 8.98, 40.0], ["cup", -0.02, 8.95, 0.0], ["beer", 0.05, 9.12, 0.0]]:
@@ -49,8 +49,8 @@ func build() -> void:
 	stage.add_child(glow)
 	glow.position = Vector3(11.8, 7.1, 8.7)
 	# 1: nothing happens
-	shot(0, 1.7, Vector3(15.85, 7.30, 8.42), Vector3(15.80, 7.27, 8.42), Vector3(6.3, 6.85, 8.98), Vector3(6.3, 6.85, 8.98), 27)
-	shot(1.7, 3.6, Vector3(11.5, 7.55, 8.1), Vector3(12.2, 7.25, 8.5), Vector3(15.5, 6.7, 8.75), Vector3(15.5, 6.72, 8.8), 47)
+	shot(0, 1.5, Vector3(15.85, 7.30, 8.42), Vector3(15.80, 7.27, 8.42), Vector3(6.3, 6.85, 8.98), Vector3(6.3, 6.85, 8.98), 27)
+	shot(1.5, 3.6, Vector3(11.5, 7.55, 8.1), Vector3(12.2, 7.25, 8.5), Vector3(15.5, 6.7, 8.75), Vector3(15.5, 6.72, 8.8), 47)
 	say(0.4, "NO PLANS", "none at all")
 	# 2: the phone
 	shot(3.6, 6.0, Vector3(13.10, 6.76, 8.50), Vector3(13.20, 6.70, 8.54), Vector3(13.50, 6.39, 8.62), Vector3(13.51, 6.39, 8.62), 40)
