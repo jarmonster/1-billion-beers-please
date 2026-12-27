@@ -82,7 +82,8 @@ func _build() -> void:
 	add_child(_blip)
 	gen.free()
 
-func start() -> void:
+# act: "before" / "after" = the messages of that act (data/acts.json "chats"), "" = the party's.
+func start(act := "") -> void:
 	_build()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/group_chat.json"))
 	if data is Dictionary:
@@ -90,6 +91,11 @@ func start() -> void:
 	else:
 		push_warning("group chat: cannot read data/group_chat.json")
 	var scripts: Array = _data.get("scripts", [])
+	if act != "" and FileAccess.file_exists("res://data/acts.json"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/acts.json"))
+		if d is Dictionary and d.has("chats") and d.chats.has(act):
+			scripts = d.chats[act].scripts
+			_data = d.chats[act]
 	if not scripts.is_empty():
 		var i := randi() % scripts.size()
 		if i == _last_script:

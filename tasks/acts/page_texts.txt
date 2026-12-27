@@ -1,0 +1,36 @@
+pong_1: Oiled oak, round corners, turned legs
+pong_2: Long farmhouse table of thick planks
+pong_3: Sage green, paint worn through to the wood, with a drawer
+cage_1: Workbench with vice, paint tins on the shelf
+cage_2: Plywood sheet on two sawhorses
+cage_3: Orange beer garden table with green folding legs
+statue_blacklung_4: Your version cleaned up: smooth lobes, tar drips, stubbed cigarette
+statue_blacklung_5: Plumper, dark red, bigger tar puddle, round stone base
+statue_blacklung_6: Black lacquer with golden windpipe and airways
+statue_combostar_4: Your version cleaned up: flames, red cup, ball
+statue_combostar_5: Star straight up out of a spiral of fire
+statue_combostar_6: Tipped blue cup with foam, star with a wide comet tail
+statue_pacifist_4: Golden leaf crown upright on a stand
+statue_pacifist_5: Lying on a dark red cushion
+statue_pacifist_6: On a short marble column
+statue_ironliver_4: Bright steel liver on a black anvil
+statue_ironliver_5: Copper red liver
+statue_ironliver_6: Bright steel with a red outline
+statue_diplomat_4: Your version cleaned up, in a golden laurel
+statue_diplomat_5: In a plain gold ring
+statue_diplomat_6: In a gold frame shaped like a speech bubble
+open_c: On the corner sofa: the text comes in, you put the phone away and get up
+open_d: Standing in the living room: three quick texts, two flatmates are already lifting the table
+open_e: Downstairs in the hallway: the dark phone lights up, you walk on while two flatmates hurry past with crates
+living_1: Film and reading den: armchairs round a red rug at the TV, board game with floor cushions in the middle, reading corner by the window
+living_2: Plants and records: bean bags at the TV, record player and palm in the middle, desk and laundry by the window
+living_3: Gaming den: console and bean bags, table football in the middle, laptop desk and clothes by the window
+statue_guanyin_4: Your version cleaned up: praying on the pink lotus, round fan of arms, three beers
+statue_guanyin_5: At ease with one knee up, a beer in each hand, pointed fan
+statue_guanyin_6: Veiled, both hands round one big beer, arms holding a golden hoop
+statue_saint_4: Your version cleaned up: white robe, blue mantle, sun halo
+statue_saint_5: Mantle over the bowed head, solid sun disc, round base
+statue_saint_6: Long hair and beard, looking up, double halo (looks a lot like Jesus)
+statue_dirtydancing_4: Your version cleaned up: lifted on both hands, arms out like wings
+statue_dirtydancing_5: Held by the hips, long flowing dress
+statue_dirtydancing_6: He lunges in a waistcoat, she flies with one knee bent, short skirt

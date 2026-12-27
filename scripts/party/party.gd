@@ -48,7 +48,7 @@ const EVENTS := {
 	"beer_sip": {"drunk": 4.0}, "long_sip": {"drunk": 5.0}, "cup": {"drunk": 12.0},
 	"job_done": {}, "shift_failed": {"fun": -0.28}, "game_won": {"fun": 0.56}, "served": {"stress": 1.0},   # served: its fun is bar_serve()
 	"shot": {"fun": 0.0, "drunk": 14.0}, "door_shot": {"drunk": 9.0}, "puff": {"stress": -10.0}, "own_job": {"stress": 8.0}, "helped": {"stress": -1.0},
-	"text": {"stress": 3.0}, "calmed": {"danger": -15.0}, "key_missing": {"fun": -0.28, "stress": 5.0},
+	"text": {"stress": 3.0}, "nagged": {}, "calmed": {"danger": -15.0}, "key_missing": {"fun": -0.28, "stress": 5.0},
 	"door_good_in": {"fun": 0.28}, "door_good_out": {"fun": -0.28}, "door_bad_in": {"danger": 8.0}, "door_bad_out": {},   # turning people away never lowers the danger
 	"lost_beer_pong": {},   # only for the recap
 	"close_call": {}, "combo": {}, "stacked": {},   # rage cage / beer pong: only aura
@@ -104,6 +104,7 @@ const ARRIVE_EVERY := 8.0    # ... one every so many s
 
 const DRUNK_MAX := 110.0     # blackout; the effects are at their worst from 100 on
 const SOBER := 0.07          # drunk per second
+const AFTER_SOBER := 0.5     # ... times this while cleaning up (act 3)
 const CALM := 0.06           # danger per second
 const HUSH := 0.04           # ... more per silent party room (nothing from volume 1 on)
 const LOUD := 0.38            # danger per second and party room at volume 10, nothing up to 5 (sound.gd nuisance)
@@ -143,7 +144,7 @@ const PRO_SLOW := Vector2(55.0, 0.5)   # ... and from this drunk on every drink 
 const PRO_FREE := 150.0      # ... counts once you have been that drunk, or from this second on
 const AURA := {"puff": 9.0, "close_call": 15.0, "combo": 6.0, "game_won": 15.0, "fight_won": 25.0, "bar_good": 3.0, "kid_out": 4.0, "kid_home": 4.0}   # event -> aura (puff: only inside the house)
 const AURA_LOSS := {"talk_wrong": 6.0, "talk_angry": 10.0, "refuse": 4.0, "bar_bad": 4.0, "fight_lost": 18.0,
-	"lost_beer_pong": 12.0, "stacked": 5.0, "kid_in": 12.0, "blackout": 15.0}
+	"lost_beer_pong": 12.0, "stacked": 5.0, "nagged": 6.0, "kid_in": 12.0, "blackout": 15.0}
 const AURA_FADE := 0.12      # ... back towards 0 per second
 const STRESS_AURA := 0.5     # aura lost per point of stress gained
 const LOW_TIME := 0.8        # at -100 aura: answer_time() times this
@@ -232,6 +233,7 @@ func _ready() -> void:
 		add_child(n)
 		n.setup(self)
 		if Pace.due(): await Pace.rest(self)
+	load("res://scripts/acts/trophies.gd").attach(self)
 	built = true
 	var j := _jobs()
 	if j != null:
@@ -472,7 +474,7 @@ func tick(dt: float) -> void:
 	_night_clock()
 	for p: Node in (Net.players() if Net.running else [null]):
 		Net.as_player(p, func() -> void:
-			_move("drunk", -SOBER * dt)
+			_move("drunk", -SOBER * (AFTER_SOBER if Settings.act == 3 else 1.0) * dt)
 			aura = move_toward(aura, 0.0, AURA_FADE * dt))
 	if Settings.practice or (stage in STILL and not easy):
 		return

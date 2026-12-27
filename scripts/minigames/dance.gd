@@ -302,6 +302,8 @@ func _resolve(c: Dictionary) -> void:
 		combo += 1
 		joints += 1
 		best = maxi(best, combo)
+		if _net:
+			load("res://scripts/acts/trophies.gd").note("dance", null, combo)
 		_clap.pitch_scale = 1.0 + minf(combo, 10.0) * 0.02
 		_clap.play()
 	else:

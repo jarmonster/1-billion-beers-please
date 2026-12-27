@@ -78,6 +78,7 @@ var _key: SpotLight3D     # soft light on the DJs
 var _ropes: Array[OmniLight3D] = []
 var _near := 1.0          # 1 = camera on this floor (the unshadowed show lights would shine through the slab)
 var _env_party := -1.0
+var day := 0.0            # 1 = daylight outside (acts/daylight.gd): the room is no darker than the others
 var _dark := false        # the show has faded out and its lamps are switched off: nothing left to do for them
 var rail := Vector3.ZERO  # LED line along the post-and-rail frame: x, y, south end z (living_room.gd)
 var _haze: Array = []     # [[node, home]]
@@ -382,6 +383,7 @@ func _update_env(dt: float) -> void:
 		return
 	_k = k
 	_env_party = _party
+	k *= 1.0 - 0.85 * day
 	_env.ambient_light_color = (_saved.ambient_light_color as Color).lerp(AMBIENT_OFF.lerp(AMBIENT, _party), k)
 	_env.ambient_light_energy = lerpf(_saved.ambient_light_energy, AMBIENT_E, k)
 	_env.fog_light_color = (_saved.fog_light_color as Color).lerp(FOG, k)

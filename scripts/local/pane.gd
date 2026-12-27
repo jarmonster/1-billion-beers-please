@@ -1,6 +1,6 @@
 # Local co-op, one player's side (child of Net, `--pane=<port> --pane-n=<1..4>`): this copy of the game is hidden (a window off the
 # screen) and joined with the others through Net. macOS stops the drawing of a window nobody can see (DisplayServer.window_can_draw()
-# turns false after some seconds), so this node draws by itself: force_draw(), up to DRAWS times a second. It
+# turns false after some seconds), so this node draws by itself: force_draw(), once per step (RATES). It
 #   sends that picture (320 wide, as tall as the shell has room for: tall.gd; 240 while all look at one) to the shell (shell.gd),
 #   turns what the player's phone says into the keys and mouse events a person would make,
 #   says which controls fit right now ("layout").
@@ -11,14 +11,15 @@ const Tall = preload("res://scripts/local/tall.gd")
 const PICTURE := 1
 const TEXT := 2
 const FAR := Vector2i(-6000, -6000)
-const FPS := 60                  # steps
 const SHADOWS := 1024            # the moon's shadow map: at 320x240 that is plenty and saves a third of the drawing
 const REST := 3.0                # pictures a second of players 2.. while all look at player 1's big one
-const TICKS := 30                # physics: more costs the first copy (it runs the crowd) its pictures; player.gd glide() smooths the walking
+const Trace = preload("res://scripts/local/trace.gd")
+const RATES: Array[int] = [60, 30, 20]   # pictures a second, the same for every copy: the shell says which (shell.gd _set_rate())
+const RIM := Vector2(0.86, 0.95)   # the stick runs from the second on, until it is back inside the first: a thumb is never quite still
 const CATCH_UP := 2              # physics steps in one frame at most: catching up on 8 made a late copy ever later (12 pictures/s)
-const DRAWS: Array[int] = [60, 30, 20]   # pictures a second; one step down when this copy cannot keep up (_pace()), 20 only with three or four
 const CENTRE := Vector2(160, 120)
 const LOOK := {"house": 3.5, "aim": 1.8}   # mouse counts per px of the finger: 180 px turn 90 degrees; the far cups are one swipe away
+const EVEN := 0.018   # s, twice: looking about is spread over the next pictures. The finger comes in lumps: a third of the pictures got no turn, others two
 const STATE_EVERY := 0.1
 const SCROLL := 0.8              # px of the chat per px of the finger
 # button of the phone -> [action of Settings.KEYS | key | mouse button]
@@ -37,15 +38,15 @@ var _tcp := StreamPeerTCP.new()
 var _keys := {}          # keycode -> true while down
 var _mouse := 0          # button mask
 var _look := Vector2.ZERO
+var _look_on := Vector2.ZERO   # on its way through _even()
+var _look_late := Vector2.ZERO
+var _trace: RefCounted
 var _cursor := CENTRE    # where the pretend mouse is, for games with a pointer (door check)
 var _layout := ""
 var _state_t := 0.0
 var _draw_t := 0.0
-var _draws := DRAWS[0]
-var _pace_n := 0         # where in DRAWS
-var _slow_t := 0.0       # s it has been too slow
-var _up_t := 0.0         # s until it may try the next faster one again
-var _rest_for := 10.0
+var _draws := RATES[0]
+var _shift := 0.0        # ms its pictures still have to come later (< 0: earlier), see _nudge()
 var _was_on := false
 var _resting := false
 var tall := Tall.new()
@@ -57,6 +58,12 @@ var _next := PackedByteArray()      # the newest picture, not sent yet
 var _texts: Array[PackedByteArray] = []
 var _run := true
 var _stamps: Array = []             # touches waiting for the next picture: the shell measures the delay
+var _shown: Array = []              # ... that the drawn one shows
+var _overlap := false               # fetch a picture only right before the next one (_think_overlap)
+var _work := 0.0                    # ms per picture, evened out
+var _drawn := 240                   # how tall the drawn one is
+var _began := 0                     # us, when this step's work started
+var _costs: Array = []              # per picture since the last state: [work ms, draw ms, waiting for the chip ms]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -71,9 +78,6 @@ func _ready() -> void:
 	DisplayServer.window_set_size(Vector2i(320, 240))
 	DisplayServer.window_set_position(FAR)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)   # nobody sees that window
-	if Engine.max_fps == 0:
-		Engine.max_fps = FPS
-	Engine.physics_ticks_per_second = TICKS
 	Engine.max_physics_steps_per_frame = CATCH_UP
 	if _tcp.connect_to_host("127.0.0.1", port) != OK:
 		get_tree().quit()
@@ -89,9 +93,12 @@ func _ready() -> void:
 	say({"t": "pane", "n": number, "pid": OS.get_process_id()})
 	_thread.start(_send)
 	RenderingServer.render_loop_enabled = false
-	if crew > 2:   # smaller pictures, too
-		Engine.max_fps = _draws
+	_set_rate(RATES[0 if crew <= 2 else 1])
+	if Trace.folder() != "":
+		_trace = Trace.new("p%d" % number)
 	RenderingServer.directional_shadow_atlas_set_size(SHADOWS if crew <= 2 else SHADOWS / 2, true)
+	get_tree().physics_frame.connect(_begin)
+	get_tree().process_frame.connect(_begin)
 	add_child(tall)
 	Settings.tall = tall
 	Net.begun.connect(_lighten)
@@ -116,26 +123,29 @@ func _exit_tree() -> void:
 
 # ---------- to the shell ----------
 
-# An even 30 is better than an uneven 45, an even 20 than an uneven 25: after 1.5 s too slow the next lower rate, for 10 s and more.
-func _pace(dt: float) -> void:
-	var last := DRAWS.size() - 1 if crew > 2 else 1
-	_slow_t = _slow_t + dt if _pace_n < last and Engine.get_frames_per_second() < _draws * 0.85 and not _resting else 0.0
-	if _slow_t > 1.5:
-		_set_pace(_pace_n + 1)
-		_up_t = _rest_for
-		_rest_for = minf(_rest_for * 2.0, 60.0)   # tried in vain: longer the next time
-	elif _pace_n > 0:
-		_up_t -= dt
-		if _up_t <= 0.0:
-			_set_pace(_pace_n - 1)
-			_up_t = _rest_for
+# So many pictures a second, and as many steps of movement: every picture shows exactly one step, as in single player. (With 30 steps
+# and 60 pictures the ones between were guessed from the speed: at every guest, wall or wobble of the thumb the view jumped 10-20 cm.)
+func _set_rate(hz: int) -> void:
+	_draws = hz
+	_shift = 0.0
+	_tick(hz)
 
-func _set_pace(n: int) -> void:
-	_pace_n = n
-	_slow_t = 0.0
-	_draws = DRAWS[n]
-	if crew > 2:   # the steps, too
-		Engine.max_fps = _draws
+func _tick(hz: int) -> void:
+	Engine.max_fps = hz
+	Engine.physics_ticks_per_second = hz if _draws >= 30 else hz * 2
+
+# The shell wants the pictures a bit later or earlier (shell.gd _aim()): for some pictures the clock, steps and all, runs slower or faster.
+func _nudge() -> void:
+	if _shift == 0.0:
+		return
+	var hz := _draws - 1 if _shift > 0.0 else _draws + 1
+	var by := 1000.0 / hz - 1000.0 / _draws
+	if absf(_shift) < absf(by) * 0.5:
+		_shift = 0.0
+		_tick(_draws)
+		return
+	_tick(hz)
+	_shift -= by
 
 # At the end of every step (timers come after all nodes and their moved transforms): a touch is seen in the picture of the same step.
 func _draw_soon() -> void:
@@ -143,18 +153,58 @@ func _draw_soon() -> void:
 		_draw_now()
 		_draw_soon())
 
+func _begin() -> void:
+	if _began == 0:
+		_began = Time.get_ticks_usec()
+
 func _draw_now() -> void:
+	_draw_step()
+	_began = 0
+
+func _draw_step() -> void:
+	_nudge()
 	var dt := get_process_delta_time()
 	_draw_t += dt
-	_pace(dt)
 	if _draw_t < 1.0 / _draws - 0.004 or (number > 1 and _resting and _draw_t < 1.0 / REST):
 		return
 	tall.lens()
+	var t0 := Time.get_ticks_usec()
+	if _overlap:   # the last one: the chip worked on it while the scripts ran
+		_picture()
+	var t1 := Time.get_ticks_usec()
 	RenderingServer.force_draw(false, _draw_t)
+	if _trace != null and Net.local() != null:
+		var p := Net.local()
+		var e: Vector3 = p.cam.global_position
+		_trace.line([Engine.get_physics_frames(), e.x, e.y, e.z, p.rotation.y, p.cam.rotation.x, Settings.stick.length(), _layout, p.cam.fov, int(p.is_on_wall()), p._brake])
+	var t2 := Time.get_ticks_usec()
 	_draw_t = 0.0 if _draw_t > 2.0 / _draws else maxf(_draw_t - 1.0 / _draws, 0.0)
-	_picture()
+	_drawn = tall.high
+	_shown.append_array(_stamps)
+	_stamps.clear()
+	if not _overlap:
+		_picture()
+	var t3 := Time.get_ticks_usec()
+	_costs.append([(t3 - _began) / 1000.0, (t2 - t1) / 1000.0, (t1 - t0 + t3 - t2) / 1000.0])
+	_think_overlap(_costs[-1][0])
+
+# Waiting for the chip at once costs a third of a step in which the scripts could run already. When time gets short the picture is
+# fetched right before the next one is drawn instead (measured: 95 pictures/s instead of 80, touch to picture the same). With time to
+# spare it would only come later.
+func _think_overlap(ms: float) -> void:
+	if _resting:
+		_overlap = false
+		return
+	_work = lerpf(_work, ms, 0.05)
+	var room := 1000.0 / _draws
+	if not _overlap and _work > room * 0.7:
+		_overlap = true
+	elif _overlap and _work < room * 0.4:
+		_overlap = false
 
 func _picture() -> void:
+	if _drawn != tall.high:   # another size since then: that picture is gone
+		return
 	var img := get_tree().root.get_texture().get_image()
 	if img == null or img.is_empty():
 		return
@@ -164,8 +214,8 @@ func _picture() -> void:
 	_next = img.get_data()
 	_lock.unlock()
 	_wake.post()
-	while not _stamps.is_empty():
-		say({"t": "seen", "at": _stamps.pop_front()})
+	while not _shown.is_empty():
+		say({"t": "seen", "at": _shown.pop_front()})
 
 func say(d: Dictionary) -> void:
 	_lock.lock()
@@ -198,14 +248,19 @@ func _put(kind: int, b: PackedByteArray) -> void:
 func _process(dt: float) -> void:
 	_tcp.poll()
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED or not _run:
-		get_tree().quit()
+		OS.kill(OS.get_process_id())   # not quit(): in the middle of loading that waits for ever, and a hidden copy would stay behind
 		return
 	while _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED and _tcp.get_available_bytes() >= 5:
 		var head: PackedByteArray = _tcp.get_data(5)[1]
 		var d: Variant = JSON.parse_string((_tcp.get_data(head.decode_u32(1))[1] as PackedByteArray).get_string_from_utf8())
 		if d is Dictionary:
 			_told(d)
+	if _layout == "house":
+		_even(dt)
 	_move_mouse()   # all of a frame's finger movement at once
+	if _layout == "house":   # what has not been turned yet waits for the next picture
+		_look = _look_late
+		_look_late = Vector2.ZERO
 	_was_on = _was_on or Net.going
 	if _was_on and not Net.on:   # the night is over and this copy is back in the menu: the shell has the lobby
 		get_tree().quit()
@@ -215,12 +270,27 @@ func _process(dt: float) -> void:
 	tall.set_high(240 if _resting else (416 if crew > 2 and _open_board() != null else _room))
 	var now := layout()
 	if now != _layout:
+		if _layout == "house":
+			_look = Vector2.ZERO
+			_look_on = Vector2.ZERO
 		_layout = now
 		let_go()
 		_state_t = 0.0
 	if _state_t <= 0.0:
 		_state_t = STATE_EVERY
 		_state()
+
+# Two soft steps one after the other: nothing is lost, it is all there about 0.04 s later.
+func _even(dt: float) -> void:
+	var k := 1.0 - exp(-dt / EVEN)
+	_look_on += _look * k
+	_look_late = _look * (1.0 - k)
+	_look = _look_on * k
+	_look_on -= _look
+	if _look_late.length() + _look_on.length() < 0.02:   # the rest at once: it ends
+		_look += _look_late + _look_on
+		_look_late = Vector2.ZERO
+		_look_on = Vector2.ZERO
 
 func _move_mouse() -> void:
 	if _look == Vector2.ZERO:
@@ -246,12 +316,16 @@ func _told(d: Dictionary) -> void:
 		"s":
 			var v := Vector2(float(d.x), float(d.y)).limit_length(1.0)
 			Settings.stick = v if v.length() > 0.12 else Vector2.ZERO
-			_key(Settings.code("run"), v.length() >= 0.95)
+			_key(Settings.code("run"), v.length() >= (RIM.x if _keys.has(Settings.code("run")) else RIM.y))
 		"l":
 			_look += Vector2(float(d.x), float(d.y))
 		"v":   # the slider: where the finger is = where the knob is
 			if is_instance_valid(Feedback.minigame) and Feedback.minigame.has_method("place"):
 				Feedback.minigame.place(float(d.x))
+		"rate":
+			_set_rate(clampi(int(d.hz), 10, 60))
+		"nudge":
+			_shift = clampf(float(d.ms), -10.0, 10.0)
 		"room":
 			_room = clampi(int(d.high), 240, 440)
 		"free":
@@ -262,7 +336,8 @@ func _told(d: Dictionary) -> void:
 		_stamps.append(d.at)
 
 func _button(id: String, on: bool) -> void:
-	_move_mouse()   # what the finger did before this comes first (a card let go, a throw)
+	if _layout != "house":
+		_move_mouse()   # what the finger did before this comes first (a card let go, a throw)
 	if BUTTONS.has(id):
 		var b: int = BUTTONS[id]
 		var bit := 1 << (b - 1)
@@ -424,6 +499,15 @@ func _up() -> bool:
 func _state() -> void:
 	var d := {"t": "state", "layout": _layout, "shared": shared(), "up": _up(), "steps": Engine.get_frames_per_second(),
 		"ms": [snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1), snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)]}
+	if not _costs.is_empty():
+		var sum := [0.0, 0.0, 0.0]
+		for c: Array in _costs:
+			for k in 3:
+				sum[k] += c[k] / _costs.size()
+		d["cost"] = [_costs.size(), snappedf(sum[0], 0.1), snappedf(sum[1], 0.1), snappedf(sum[2], 0.1),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), int(_overlap)]
+		_costs.clear()
 	if _taps_drink():
 		d["hold"] = 1
 	if is_instance_valid(Feedback.minigame):

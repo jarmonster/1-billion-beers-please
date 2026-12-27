@@ -4,8 +4,8 @@
 # While this player works the bar, its ticket stays long: the drinks left, served and the time (hud.set_bar, set_bar()).
 extends Control
 
-const FOCUS_T := 6.0      # s a changed ticket stays down
-const FOCUS_MIN := 3.0    # ... at least, when others are waiting for their turn
+const FOCUS_T := 3.5      # s a changed ticket stays down
+const FOCUS_MIN := 2.0    # ... at least, when others are waiting for their turn
 const WIDE := 112.0
 const NARROW := 72.0
 const GAP := 2.0
@@ -14,6 +14,8 @@ const TOP := 3.0          # paper starts under the rail
 const LINE := 9.0
 const INK := Color(0.13, 0.1, 0.09)
 const RED := Color(0.78, 0.1, 0.08)
+const PLACE := Color(0.05, 0.33, 0.36)
+const Rooms := preload("res://scripts/rooms.gd")
 const BAR_JOBS := ["bar_shift", "duo_bar"]
 const BAR_W := 72.0      # the drinks block (design D, docs/designs/bar_meter.html): 8 in a row, two rows, served and time
 const BAR_H := 43.0
@@ -22,12 +24,12 @@ const BEER := [".cc.", ".oo.", ".oo.", ".oo.", "oooh", "oooh", "rrrr", "rwwr", "
 const LONG := ["...s.", "...s.", "g.sig", "gKsKg", "giKKg", "gKKig", "gkKkg", "gkkkg", ".ggg."]
 const PAL := {"o": "ffa21c", "h": "ffd277", "d": "c96a10", "c": "d8d8d0", "r": "d8342c", "w": "fff3dc", "g": "d9eef2",
 	"k": "7d2320", "K": "a83a2c", "i": "f0cfc0", "s": "ff4438"}
-# short titles; puke is not here, its own one says where
+# short titles; puke and brawl are not here, their own ones say where
 const TITLES := {"unclog": "Unclog", "dj_overheat": "DJ set hot", "room5_overheat": "Nico's room hot",
 	"beer_pong": "Beer pong", "rage_cage": "Rage cage", "bar_shift": "Bar shift", "garage_key": "Find key",
 	"restock_bar": "Stock bar", "couple": "Bathroom", "door_shift": "Shot shift",
 	"tidy": "Empties", "fridge": "Fill fridge", "calm": "Noise", "fresh_air": "Fresh air",
-	"duo_bar": "Duo bar shift", "brawl": "Brawl", "dance": "Dance duet"}
+	"duo_bar": "Duo bar shift", "dance": "Dance duet"}
 const WORDS := {"unclog": "Clog", "dj_overheat": "DJ", "room5_overheat": "Nico", "beer_pong": "Pong",
 	"rage_cage": "Cage", "bar_shift": "Bar", "garage_key": "Key", "restock_bar": "Beer", "puke": "Puke",
 	"couple": "WC", "door_shift": "Shot", "tidy": "Cups", "fridge": "Cold", "calm": "Shh", "fresh_air": "Air",
@@ -56,6 +58,7 @@ class Ticket extends Control:
 	var title := ""
 	var step := ""
 	var helper := ""
+	var spot := Vector3.INF   # where the step is done (jobs `where`)
 	var players := 0        # co-op: players on it
 	var heat := 0.0         # 0 fresh .. 1 all red: how hard it drains (party.gd heat)
 	var state := ""         # "", "done", "fail"
@@ -155,6 +158,11 @@ class Ticket extends Control:
 			return bool(get_parent().get("duty"))
 		return jobs != null and jobs.modules.has("bar_shift") and jobs.modules.bar_shift.on_duty()
 
+	# Where to go, as far as the ticket does not say it already. [] = nothing to add.
+	func place_lines() -> PackedStringArray:
+		var said := (title if focus else str(TITLES.get(id, title))) + " " + body()
+		return wrap_words(Rooms.place_beside(said, spot, not focus), gw - 7.0)
+
 	func tiny() -> bool:
 		return not focus and gw < TINY
 
@@ -173,7 +181,7 @@ class Ticket extends Control:
 		if not focus:
 			steps = steps.slice(0, 2)
 		return 16.0 + title_lines().size() * LINE + (3.0 + steps.size() * LINE if not steps.is_empty() else 0.0) \
-			+ (11.0 if stamp() != "" else 0.0)
+			+ place_lines().size() * LINE + (11.0 if stamp() != "" else 0.0)
 
 	func _extra() -> bool:   # tips or a streak: one more line
 		return int(bar.get("tips", 0)) > 0 or int(bar.get("streak", 0)) >= 2
@@ -262,6 +270,11 @@ class Ticket extends Control:
 				if y > h - 3.0:
 					break
 				_write(4, y, l, Color(0.2, 0.15, 0.13))
+		for l in place_lines():
+			y += LINE
+			if y > h - 3.0:
+				break
+			_write(4, y, l, PLACE)
 		if stamp() != "" and y + 11.0 <= h:   # pen stamp: who is on it, or that only the player can do it
 			var blue := Color(0.1, 0.2, 0.7) if helper != "" else RED
 			var sw := minf(_width(stamp()) + 6.0, w - 6.0)
@@ -454,7 +467,10 @@ func _sync() -> void:
 			k.size = Vector2(NARROW, 80)
 			k.goal_x = -1.0
 			add_child(k)
-			_list.append(k)
+			if id in BAR_JOBS:   # the bar is always far left
+				_list.push_front(k)
+			else:
+				_list.append(k)
 			k.knock(0.12)
 		var step := str(a.step)
 		var who := _helper(id)
@@ -463,6 +479,9 @@ func _sync() -> void:
 		var there: int = (on.get(id, []) as Array).size()
 		if there != k.players:
 			k.players = there
+			k.queue_redraw()
+		if a.where != k.spot:
+			k.spot = a.where
 			k.queue_redraw()
 		# a counter going up or down is no news
 		var news: bool = fresh or who != k.helper or _words(step) != _words(k.step)

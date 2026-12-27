@@ -38,7 +38,9 @@ const FACE_W := 18.0        # the sender's face left of a bubble in the group
 const KEEP := 30            # messages kept per chat
 const MINUTE := 4.0         # s of play per in-game minute
 const START := 22 * 60
-const TOAST_T := 4.0
+const TOAST_T := 2.5
+const NAG_T := 60.0          # s: from the NAGS-th order to a flatmate within this long, each costs aura (party "nagged")
+const NAGS := 3
 const BANNER_W := 190.0
 const BANNER_X := 4.0
 const SLIDE_T := 0.25       # s the banner takes to slide in and to leave
@@ -63,6 +65,7 @@ var _pick := 0            # row
 var _scroll := 0.0        # px above the newest message
 var _opts: Array = []     # rows of the open chat [{"text", "cb", "quiet": no message of mine, "say": my message, "state", "head"}]
 var _clock := 0.0
+var _ordered: Array[float] = []   # _clock of this player's latest orders
 var _t := 0.0
 var _closing := false     # a flatmate is shutting the windows
 var _bar_who := ""
@@ -192,7 +195,9 @@ func message(from: String, text: String) -> void:
 			_toast_text = text
 		else:
 			_push_banner(from, text)
-		_toast_t = maxf(TOAST_T * (2.0 if from == _pinned else 1.0), 3.0 + text.length() * 0.08)
+		_toast_t = maxf(TOAST_T, 1.8 + text.length() * 0.048)
+		if from == _pinned:   # the tutorial keeps its times
+			_toast_t = maxf(8.0, 3.0 + text.length() * 0.08)
 	if _typing == from:
 		_typing = ""
 	var party := get_tree().get_first_node_in_group("party")
@@ -243,22 +248,22 @@ func _say(who: String, key: String, sub := "") -> void:
 		return
 	message(who, _styled(who, _line(key, sub)))
 
-# Where the job is: the module knows (place()), else its marker.
-func _place(id: String) -> String:
-	var at: Vector3 = jobs.active[id].where if jobs.active.has(id) else Vector3.INF
-	if jobs.active.has(id) and jobs.modules.has(id) and jobs.modules[id].has_method("place"):
-		at = jobs.modules[id].place()
-	if at == Vector3.INF:
-		return ""
-	var key := Rooms.room_at(at)
-	if key == "":
-		return " outside"
-	var lvl := Rooms.level_of(key)
-	var room := Rooms.shown(key)
-	if lvl == 2 and not Rooms.is_bathroom(key):
-		return " in the attic"
-	var floor_name: String = ["ground floor", "first floor", "attic"][lvl]
-	return " (%s, %s)" % [floor_name, room if room.begins_with("Nico") else room.to_lower()]
+# Where job `id` is: the module knows (place()), else its marker.
+func _at_job(id: String) -> Vector3:
+	if not jobs.active.has(id):
+		return Vector3.INF
+	if jobs.modules.has(id) and jobs.modules[id].has_method("place"):
+		return jobs.modules[id].place()
+	return jobs.active[id].where
+
+# `line` about job `id` with the place in it: at {place}, else before the full stop.
+func _placed(line: String, id: String) -> String:
+	var words := Rooms.place_beside(line, _at_job(id))
+	var add := "" if words == "" else " (%s)" % words
+	if line.contains("{place}"):
+		return line.replace("{place}", add)
+	var end := line.right(1) if line.right(1) in [".", "!", "?"] else ""
+	return line.trim_suffix(end) + add + end
 
 func _job_started(id: String) -> void:
 	if not Settings.practice:   # in the tutorial Nico does the talking
@@ -269,7 +274,7 @@ func announce(id: String) -> void:
 	var who: String = _here().pick_random()
 	var table: Dictionary = _text.get("jobs", {})
 	var line := str(table.get(id, table.get("default", ["{title}"])).pick_random())
-	message(who, _styled(who, line.replace("{place}", _place(id)).replace("{title}", jobs.title(id))))
+	message(who, _styled(who, _placed(line.replace("{title}", jobs.title(id)), id)))
 
 func _too_loud(key: String) -> void:
 	var who: String = _here().pick_random()
@@ -325,7 +330,7 @@ func _pack() -> Dictionary:
 	var mates := _mates_list().map(func(m: Dictionary) -> Dictionary:
 		return {"name": m.name, "busy": m.busy, "state": m.state, "at": _at(m)})
 	var todos := _todos().map(func(t: Dictionary) -> Dictionary:
-		var out := {"key": t.key, "text": t.text, "at": t.at}
+		var out := {"key": t.key, "text": t.text, "at": t.at, "place": t.get("place", "")}
 		if t.has("who"):
 			out["who"] = t.who
 		return out)
@@ -423,14 +428,19 @@ func _close_windows(who: String) -> void:
 	if not _send(who, task):
 		_closing = false
 
+# The job behind a helper task, "" = none.
+func _job_of(task: String) -> String:
+	if jobs.active.has(task):
+		return task
+	for id: String in jobs.active:
+		if jobs.modules.has(id) and jobs.get("_helper_of").get(task) == jobs.modules[id]:
+			return id
+	return ""
+
 # Seconds since the job behind this task started.
 func _age(t: Dictionary) -> float:
-	if jobs.active.has(t.id):
-		return jobs.age(t.id)
-	for id: String in jobs.active:
-		if jobs.modules.has(id) and jobs.get("_helper_of").get(t.id) == jobs.modules[id]:
-			return jobs.age(id)
-	return INF
+	var job := _job_of(str(t.id))
+	return jobs.age(job) if job != "" else INF
 
 # Everything that can be handed out now, newest job first:
 # [{"key", "text", "at": Vector3 or INF, "go": Callable(who), "who": only this one}]
@@ -450,7 +460,11 @@ func _todos() -> Array:
 	tasks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _age(a) < _age(b))
 	for t: Dictionary in tasks:
 		var stops: Array = t.get("stops", [])
-		out.append({"key": str(t.id), "text": _todo_text(t), "at": stops[0].at if not stops.is_empty() else Vector3.INF,
+		var at: Vector3 = stops[0].at if not stops.is_empty() else Vector3.INF
+		var text := _todo_text(t)
+		var job := _job_of(str(t.id))
+		var there := _at_job(job)
+		out.append({"key": str(t.id), "text": text, "at": at, "place": Rooms.place_beside(text, there if there != Vector3.INF else at),
 			"go": func(who: String) -> void: _send(who, t)})
 	var table: Dictionary = _text.get("todo", {})
 	if not _closing and not _windows_to_close().is_empty():
@@ -501,7 +515,7 @@ func _options() -> Array:
 				var m := _mate(who)
 				if m.is_empty() or m.busy:
 					continue
-				out.append({"text": who, "state": m.state, "say": _ask(t, who), "cb": func() -> void:
+				out.append({"text": who, "state": m.state, "order": true, "say": _ask(t, who), "cb": func() -> void:
 					_todo = {}
 					t.go.call(who)})
 			out.append({"text": "< Another job", "quiet": true, "cb": func() -> void: _todo = {}})
@@ -511,11 +525,12 @@ func _options() -> Array:
 		if t.has("who"):
 			out.append({"text": t.text, "say": "%s, %s" % [t.who, _text.bar_stop_say], "cb": t.go.bind(t.who)})
 		else:
-			out.append({"text": t.text, "quiet": true, "cb": func() -> void:
+			out.append({"text": t.text, "place": t.get("place", ""), "quiet": true, "cb": func() -> void:
 				_todo = t
 				_todo["names"] = _ranked(t.at)})
 	if not out.is_empty():
 		out[0]["head"] = "1. What needs doing?"
+		out[0]["rows"] = 8   # rows with a place under them are two high
 	if _pinned != "":
 		out.append({"text": "< Chats" + (" (%d new)" % _chats[_pinned].unread if _chats[_pinned].unread > 0 else ""), "head": "Nothing to hand out." if out.is_empty() else "", "quiet": true, "cb": show_list})
 	return out
@@ -532,6 +547,11 @@ func _choose() -> void:
 		var party := get_tree().get_first_node_in_group("party")
 		if party != null and _chat != _pinned:
 			party.event("text")
+			if o.get("order", false) and not Settings.practice:
+				_ordered = _ordered.filter(func(t: float) -> bool: return _clock - t < NAG_T)
+				_ordered.append(_clock)
+				if _ordered.size() >= NAGS:
+					party.event("nagged")
 	_scroll = 0.0
 	_pick = 0
 	_opts = []   # the next rows are others: start at the top
@@ -859,6 +879,8 @@ func _head() -> PackedStringArray:
 
 # A row with a "section" carries that little heading above it.
 func _row_h(i: int) -> float:
+	if str(_opts[i].get("place", "")) != "":
+		return 20.0
 	return 21.0 if _opts[i].has("section") else 11.0
 
 # Height of the rows in sight: up to ROWS plain rows, more if the first one asks for it ("rows").
@@ -935,17 +957,20 @@ func _draw() -> void:
 			_body.draw_rect(Rect2(o.x + 5, y + 9, w - 16, 1), Color(0.70, 0.78, 0.77))
 			y += 10.0
 		var on := i == _pick and not _locked()
-		var r := Rect2(o.x + 3, y, w - 12, 10)
+		var under := str(_opts[i].get("place", ""))
+		var r := Rect2(o.x + 3, y, w - 12, 10 if under == "" else 19)
 		if on:   # a yellow rim round the chosen one
 			_box(_body, r.grow(1), Color(1.0, 0.78, 0.15), 5)
 		_box(_body, r, Color(0.07, 0.36, 0.34) if on else Color.WHITE, 4)
 		_put(_body, o.x + 7, y + 8, str(_opts[i].text), Color.WHITE if on else INK, w - 20)
+		if under != "":
+			_put(_body, o.x + 13, y + 17, under, Color(0.75, 0.9, 0.88) if on else HEAD_COL, w - 26)
 		if _opts[i].has("state"):
 			var note: String = NOTE[_opts[i].state]
 			_put(_body, o.x + w - 22 - _width(note), y + 8, note, Color.WHITE if on else STATE_COL[_opts[i].state])
 			_body.draw_circle(Vector2(o.x + w - 15, y + 5), 3.5, Color.WHITE)
 			_body.draw_circle(Vector2(o.x + w - 15, y + 5), 2.5, STATE_COL[_opts[i].state])
-		y += 11.0
+		y += 11.0 if under == "" else 20.0
 	if first > 0:
 		_put(_body, o.x + w - 7, top + 10, "^", GREY)
 	if last + 1 < _opts.size():

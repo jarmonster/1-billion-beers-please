@@ -1,5 +1,6 @@
 # Boot splash -> title -> main menu -> settings (sound, mouse, keys, player name) / difficulty -> scenes/loading.tscn.
 # PLAY asks: alone (difficulty) or together (co-op): menu/together.gd, host or join -> lobby -> scenes/loading.tscn.
+# Alone on BABY / NORMAL one more page: three acts or just the party (Settings.acts). STATUES opens acts/statue_page.gd.
 # One set for every page: the drinks table at the party (menu/stage.gd). Choices are things standing on it, their names are
 # written on masking tape (menu/tape.gd). This file: input, focus, sound and the flow. 320x240 viewport.
 extends Node3D
@@ -12,6 +13,8 @@ const Together = preload("res://scripts/menu/together.gd")
 const LOADING := "res://scenes/loading.tscn"
 const TUTORIAL := "res://scenes/tutorial.tscn"
 const EDITOR := "res://scenes/editor.tscn"
+const Things = preload("res://scripts/menu/things.gd")
+const STATUES := "res://scripts/acts/statue_page.gd"
 const BURPS := ["burp_small", "burp_large", "burp_huge"]   # BABY, NORMAL, PRO
 const LEVELS := ["BABY", "NORMAL", "PRO"]
 # What Settings.difficulty does: BABY 2/3 of the jobs, NORMAL as tuned (won after 10 / 14 min), PRO never ends, gets harder and wants you drunk.
@@ -57,7 +60,9 @@ var typing_address := false    # ... it is the host's address, on the together p
 var together: Together
 
 func _ready() -> void:
-	Settings.practice = false
+	Settings.enter_act(0)
+	Settings.night = {}
+	(load("res://scripts/acts/acts.gd") as GDScript).prepare()
 	var f := SystemFont.new()
 	f.font_names = PackedStringArray(["Impact", "Arial Black"])
 	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
@@ -185,7 +190,10 @@ func _build_ui() -> void:
 	_thing(mp, "menu", 2, "SETTINGS", "Sound, mouse and keys.", func() -> void: _show("settings"), 10, at[2])
 	_thing(mp, "menu", 3, "EDITOR", "Rearrange the house.", func() -> void: _leave(EDITOR), 10, at[3])
 	_thing(mp, "menu", 4, "QUIT", "Drink some water and go to bed.", _quit, 10, at[4])
-	_row_focus("menu", null)
+	var statues: Button = null
+	if ResourceLoader.exists(STATUES):
+		statues = _strip_button(mp, "menu", "STATUES", 34.0, "What you have won for good.", _open_statues)
+	_row_focus("menu", statues)
 
 	var pp := _panel("play")
 	_tape(pp, "WHO IS IN?", Vector2(160, 14), 14)
@@ -199,6 +207,16 @@ func _build_ui() -> void:
 		_thing(dp, "difficulty", i, LEVELS[i],
 			LEVEL_LINES[i] if i != 2 or Settings.best_time() <= 0.0 else "Endless. Stay drunk. Your best: " + Clock.text(Settings.best_time()), _choose.bind(i))
 	_row_focus("difficulty", _back(dp, "difficulty", "Alone or together?"))
+
+	# Its two things stand where the bottles of the difficulty page stood (the camera stays there).
+	var ap := _panel("acts")
+	_tape(ap, "HOW MUCH NIGHT?", Vector2(160, 14), 14)
+	stage.things["acts"] = [stage._place(Things.house(), 1.22), stage._place(Things.stereo(), 1.78)]
+	for d: Dictionary in stage.things["acts"]:
+		(d["node"] as Node3D).visible = false
+	_thing(ap, "acts", 0, "THREE ACTS", "Set up, party, clean up before Marc.", _pick_acts.bind(0), 12)
+	_thing(ap, "acts", 1, "JUST THE PARTY", "Straight to the party, nothing else.", _pick_acts.bind(1), 12)
+	_row_focus("acts", _back(ap, "acts", "Another poison?"))
 
 	var sp := _panel("settings")
 	_tape(sp, "SETTINGS", Vector2(160, 14), 14)
@@ -237,7 +255,7 @@ func _spread(pg: String, names: Array, px: int) -> Array[float]:
 
 # Invisible button over a thing on the table and its tape below.
 func _thing(p: Control, pg: String, i: int, text: String, line: String, cb: Callable, px := 14, x := -1.0) -> void:
-	var r := stage.screen_rect(pg, i)
+	var r := _rect(pg, i)
 	var tape := _tape(p, text, Vector2(r.get_center().x if x < 0.0 else x, LABEL_Y), px)
 	var b := Button.new()
 	_clear_style(b)
@@ -250,6 +268,16 @@ func _thing(p: Control, pg: String, i: int, text: String, line: String, cb: Call
 			cb.call())
 	p.add_child(b)
 	_hook(b, pg, i, tape, line)
+
+# stage.screen_rect(); the "acts" page has no camera of its own, it is seen from the difficulty page's.
+func _rect(pg: String, i: int) -> Rect2:
+	if pg != "acts":
+		return stage.screen_rect(pg, i)
+	var keep: Array = stage.things["difficulty"]
+	stage.things["difficulty"] = stage.things["acts"]
+	var r := stage.screen_rect("difficulty", i)
+	stage.things["difficulty"] = keep
+	return r
 
 func _hook(c: Control, pg: String, i: int, tape: Tape, line: String) -> void:
 	c.set_meta("tape", tape)
@@ -272,14 +300,18 @@ func _clear_style(b: Button) -> void:
 		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 
 func _back(p: Control, pg: String, line := "Back to the main menu.") -> Button:
-	var tape := _tape(p, "BACK", Vector2(30, STRIP_Y + 9), 12)
+	return _strip_button(p, pg, "BACK", 30.0, line, _go_back)
+
+# A strip of tape at the left end of the bottom line.
+func _strip_button(p: Control, pg: String, text: String, x: float, line: String, cb: Callable) -> Button:
+	var tape := _tape(p, text, Vector2(x, STRIP_Y + 9), 12)
 	var b := Button.new()
 	_clear_style(b)
 	b.position = tape.rect().position - Vector2(4, 3)
 	b.size = tape.rect().size + Vector2(8, 6)
 	b.pressed.connect(func() -> void:
 		if not busy:
-			_go_back())
+			cb.call())
 	p.add_child(b)
 	_hook(b, pg, -1, tape, line)
 	return b
@@ -607,19 +639,25 @@ func _show(name: String) -> void:
 	stage.focus("menu", -1)
 	for k: String in panels:
 		panels[k].visible = k == name
-	strip.visible = name in ["menu", "play", "difficulty", "settings", "together", "lobby"]
+	strip.visible = name in ["menu", "play", "difficulty", "acts", "settings", "together", "lobby"]
 	hint.visible = strip.visible
 	if name == "title":
 		if not _greeted:
 			_greeted = true
 			Sfx.play(self, "one_billion_beers")
 		stage.cheer()
-	if name in ["menu", "play", "difficulty"]:
+	if name in ["menu", "play", "difficulty", "acts"]:
 		stage.restore()
+	if name == "acts":
+		for d: Dictionary in stage.things["difficulty"]:
+			(d["node"] as Node3D).visible = false
+	for d: Dictionary in stage.things["acts"]:
+		(d["node"] as Node3D).visible = name == "acts"
 	if name == "keys":
 		_refresh_keys()
 	if hits.has(name):
-		(hits[name][Settings.difficulty if name == "difficulty" else 0] as Control).grab_focus()
+		var first: int = Settings.difficulty if name == "difficulty" else (0 if Settings.acts or name != "acts" else 1)
+		(hits[name][first] as Control).grab_focus()
 
 func _smash(pg: String, i: int, then: Callable) -> void:
 	busy = true
@@ -635,10 +673,40 @@ func _choose(level: int) -> void:
 	get_tree().create_timer(0.35).timeout.connect(func() -> void:
 		Sfx.play(self, BURPS[level])
 		stage.cheer(true))
-	_smash("difficulty", level, _play)
+	_smash("difficulty", level, _play if level == 2 or Net.running or Settings.quick else _ask_acts)
+
+func _ask_acts() -> void:
+	await get_tree().create_timer(0.8).timeout   # the burp and the laugh
+	_show("acts")
+
+func _pick_acts(i: int) -> void:
+	Settings.acts = i == 0
+	Settings.save()
+	busy = true   # nothing to smash here
+	stage.cheer(true)
+	_play()
+
+# The camera flies to the trophy shelf; while it is there, keys and clicks are acts/statue_page.gd's.
+func _open_statues() -> void:
+	var s: Control = load(STATUES).new()
+	s.set_anchors_preset(Control.PRESET_FULL_RECT)
+	s.set("stage", stage)
+	page = "statues"
+	stage.focus("menu", -1)
+	stage.go("statues")
+	for k: String in panels:
+		panels[k].visible = false
+	strip.visible = false
+	hint.visible = false
+	s.connect("closed", func() -> void:
+		s.queue_free()
+		_show("menu")
+		(hits["menu"][0] as Control).grab_focus())
+	ui.add_child(s)
 
 func _play() -> void:
 	await get_tree().create_timer(0.5).timeout   # the burp and the laugh
+	Settings.begin_night()
 	_leave(LOADING)
 
 func _leave(scene: String) -> void:
@@ -663,7 +731,7 @@ func _go_back() -> void:
 	else:
 		if page == "together":
 			together.leave()
-		_show("play" if page in ["together", "difficulty"] else "menu")
+		_show("difficulty" if page == "acts" else "play" if page in ["together", "difficulty"] else "menu")
 
 # Timer signal (not tween.finished), so a killed tween never strands a waiting coroutine.
 func _fade(to: float, d := 0.5) -> Signal:
@@ -694,6 +762,8 @@ func _is_any_press(e: InputEvent) -> bool:
 
 # _input (not _unhandled_input) so GUI controls can't swallow these.
 func _input(e: InputEvent) -> void:
+	if page == "statues":
+		return
 	if busy:
 		if _is_any_press(e):
 			get_viewport().set_input_as_handled()
@@ -725,7 +795,7 @@ func _input(e: InputEvent) -> void:
 			_show("title")
 		else:
 			_show("menu")
-	elif page in ["play", "settings", "difficulty", "keys", "together", "lobby"] and e.is_action_pressed("ui_cancel"):
+	elif page in ["play", "settings", "difficulty", "acts", "keys", "together", "lobby"] and e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_go_back()
 

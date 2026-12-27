@@ -17,6 +17,16 @@ const HIDE := "res://data/local/hide.dylib"   # Mac: keeps the copies in the bac
 const FPS := 60
 const LOOK_AROUND := 2.0        # s between two looks at the network
 const START_MOST := 90.0        # s a copy may take until its first picture
+const Trace = preload("res://scripts/local/trace.gd")
+const RATES: Array[int] = [60, 30, 20]   # pictures a second, the same for all (_set_rate())
+const ROOM_60 := 22.0           # ms of work per picture up to which 60 is tried (at 30 the chip idles along: 18 there was 13 at 60) ...
+const ROOM_30 := 34.0           # ... and 30, coming from 20
+# Copies and screen have clocks of their own: when a picture came in just when the window took it, one was shown twice and the next
+# one never, again and again. So every copy is moved until its pictures come so many ms before (the first and last copy; the others between).
+const AIM: Array[float] = [7.0, 10.0]   # not all at once: they share the chip
+const AIM_OFF := 3.0            # ms that are left alone: a picture is never exactly on time
+const AIM_EVERY := 45           # pictures between two looks; two have to say the same: a copy is late for a second now and then
+const WAIT_MOST := 90           # refreshes in a row one picture may lie in wait: every one is shown a refresh later meanwhile
 const START_WAIT := 1.0         # s the boss's START waits for a READY that is pressed in the same instant
 
 # One hidden copy: its process, connection and newest picture. The thread reads, so a picture never waits for the window's next frame.
@@ -28,7 +38,8 @@ class Copy extends RefCounted:
 	var lock := Mutex.new()
 	var io := Mutex.new()   # the socket is used by both threads: a failed write closes it under the reader's feet
 	var run := true
-	var pic := PackedByteArray()
+	var pics: Array[PackedByteArray] = []   # not shown yet. Two came between two refreshes: the second waits for the next one, which may get none
+	var waits := 0
 	var texts: Array[Dictionary] = []
 	var tex: ImageTexture
 	var state := {}
@@ -36,6 +47,9 @@ class Copy extends RefCounted:
 	var got := 0            # pictures this second
 	var gap := 0            # longest wait between two of them, us
 	var last := 0
+	var ages := Vector2.ZERO   # how long its pictures lay there, as angles (0 = 16.7 ms), summed up
+	var aged := 0
+	var off := 0.0
 	func read() -> void:
 		while run:
 			io.lock()
@@ -56,7 +70,9 @@ class Copy extends RefCounted:
 				return
 			lock.lock()
 			if head[0] == 1:
-				pic = b
+				pics.append(b)
+				if pics.size() > 2:
+					pics.pop_front()
 				got += 1
 				var now := Time.get_ticks_usec()
 				if last > 0:
@@ -108,6 +124,7 @@ var _serving := false
 var _sent := ""                 # the last "lobby" message to the phones
 var _night_t := 0.0
 var _stats := false
+var _trace: RefCounted   # trace.gd
 var film := ""             # tests: `--film=a` shows this one while the copies load (house_film.gd)
 var _stats_for := 0.0
 var _stats_t := 0.0
@@ -115,6 +132,12 @@ var _delays: Array[float] = []
 var _played := 0.0
 var _lobby_t := 0.0
 var _was := []
+var _rate := 1               # where in RATES
+var _slow_t := 0.0           # s somebody has been too slow for it
+var _easy_t := 0.0           # s everybody has had room for the next faster one
+var _new_t := 0.0            # s until the copies' counters show the new rate
+var _wait_t := 0.0           # s until that may be tried again
+var _wait := 10.0
 
 func _ready() -> void:
 	var w := get_window()
@@ -125,6 +148,8 @@ func _ready() -> void:
 	Fried.visible = false        # the copies' pictures have it already
 	w.disable_3d = true
 	Engine.max_fps = FPS
+	if Trace.folder() != "":
+		_trace = Trace.new("shell")
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--film="):
 			film = a.trim_prefix("--film=")
@@ -236,6 +261,8 @@ func _told(place: int, d: Dictionary) -> void:
 			if not copies.has(place):
 				return
 			d["at"] = Time.get_ticks_usec()
+			if _trace != null:
+				_trace.line(["t", place, d.t, d.get("x", 0.0), d.get("y", 0.0), d.get("ts", 0.0)])
 			copies[place].tell(d)
 			if _together() and d.t == "b":   # one big picture: whoever presses on does it for all
 				for i: int in copies:
@@ -259,6 +286,11 @@ func _start() -> void:
 		return
 	started = true
 	_night_t = 0.0
+	_rate = 0 if pads.here().size() == 2 else 1   # as pane.gd starts
+	_slow_t = 0.0
+	_easy_t = 0.0
+	_wait_t = 0.0
+	_wait = 10.0
 	_lobby.queue_free()
 	_lobby = null
 	if not OS.get_cmdline_user_args().has("--windowed"):
@@ -307,6 +339,8 @@ func _launch(i: int, port: int) -> int:
 		args = PackedStringArray(["--audio-driver", "Dummy"]) + args
 	args.append("--host=%d" % places if i == 1 else "--join=127.0.0.1")
 	args.append("--crew=%d" % places)
+	if _trace != null:
+		args.append("--trace=" + Trace.folder())
 	if level == QUICK:
 		args.append("--quick")
 	if _stats:
@@ -367,11 +401,22 @@ func _process(dt: float) -> void:
 					get_tree().quit()
 	while _door.is_listening() and _door.is_connection_available():
 		_welcome(_door.take_connection())
+	var news := ["r"]
 	for i: int in copies:
 		var c: Copy = copies[i]
 		c.lock.lock()
-		var pic := c.pic
-		c.pic = PackedByteArray()
+		var age := Time.get_ticks_usec() - c.last
+		var pic := PackedByteArray()
+		var took := 0
+		if not c.pics.is_empty():
+			pic = c.pics.pop_front()
+			took = 1
+		c.waits = 0 if c.pics.is_empty() else c.waits + 1
+		if c.waits > WAIT_MOST:
+			pic = c.pics.pop_front()
+			took = 2
+			c.waits = 0
+		news.append(took)
 		var texts := c.texts
 		c.texts = []
 		c.lock.unlock()
@@ -380,6 +425,7 @@ func _process(dt: float) -> void:
 			c.tell({"t": "room", "high": c.room})
 		if not pic.is_empty() and pic.size() % 960 == 0:   # 320 wide, 240 or taller
 			_night.dirty = true
+			_aim(c, age / 1000.0)
 			if _stats and c.tex == null:
 				print("local: player %d shows a picture after %.0f s" % [i, _night_t])
 			var img := Image.create_from_data(320, pic.size() / 960, false, Image.FORMAT_RGB8, pic)
@@ -393,11 +439,75 @@ func _process(dt: float) -> void:
 				pads.layout(i, d.layout, int(d.get("n", -1)), d.has("hold"))
 			elif d.t == "seen":
 				_delays.append((Time.get_ticks_usec() - float(d.at)) / 1000.0)
+	if started and _trace != null:
+		_trace.line(news)
 	if started:
 		_watch(dt)
+	if started:
+		_think_rate(dt)
 	_tell_lobby()
 	if _stats:
 		_measure(dt)
+
+# See AIM.
+func _aim(c: Copy, age: float) -> void:
+	if _together() or _new_t > 0.0:
+		c.ages = Vector2.ZERO
+		c.aged = 0
+		return
+	var ms := 1000.0 / FPS
+	c.aged += 1
+	if c.aged > 0:
+		c.ages += Vector2.from_angle(age / ms * TAU)
+	if c.aged < AIM_EVERY:
+		return
+	var is_ := fposmod(c.ages.angle() / TAU, 1.0) * ms
+	var want := lerpf(AIM[0], AIM[1], (c.n - 1.0) / maxf(places - 1.0, 1.0))
+	var off := wrapf(is_ - want, -ms * 0.5, ms * 0.5)   # > 0: too early
+	c.ages = Vector2.ZERO
+	c.aged = 0
+	if _trace != null:
+		_trace.line(["a", c.n, is_, off])
+	if absf(off) > AIM_OFF and absf(wrapf(off - c.off, -ms * 0.5, ms * 0.5)) < 2.0:
+		c.tell({"t": "nudge", "ms": off})
+		c.aged = -AIM_EVERY / 2   # it takes a moment to get there
+		off = 0.0
+	c.off = off
+
+# One rate for all: a copy that runs faster than the others takes the chip's time from the slowest (the first: it moves the crowd, too).
+# An even 30 is what counts, but one hitch (the counters show it for a second) is no reason to leave 60. 60 only when everybody has clear room, and not again soon if that did not last.
+func _think_rate(dt: float) -> void:
+	_wait_t = maxf(_wait_t - dt, 0.0)
+	_new_t = maxf(_new_t - dt, 0.0)
+	if _together() or _new_t > 0.0:   # loading, films: only one draws
+		_slow_t = 0.0
+		_easy_t = 0.0
+		return
+	var slow := false
+	var easy := _rate > 0 and _wait_t <= 0.0
+	for c: Copy in copies.values():
+		slow = slow or float(c.state.get("steps", 0)) < RATES[_rate] * 0.87
+		var cost: Array = c.state.get("cost", [])
+		if cost.is_empty() or float(cost[1]) > (ROOM_60 if _rate == 1 else ROOM_30):
+			easy = false
+	_slow_t = _slow_t + dt if slow else 0.0
+	_easy_t = _easy_t + dt if easy else maxf(_easy_t - dt * 3.0, 0.0)   # (one busy moment does not start it all over)
+	if _slow_t > (2.2 if _rate == 0 else 4.0) and _rate < RATES.size() - 1:
+		_set_rate(_rate + 1)
+		_wait_t = _wait
+		_wait = minf(_wait * 2.0, 160.0)
+	elif _easy_t > (3.0 if _rate == 1 else 6.0):
+		_set_rate(_rate - 1)
+
+func _set_rate(n: int) -> void:
+	_rate = n
+	_new_t = 2.5
+	_slow_t = 0.0
+	_easy_t = 0.0
+	if _stats:
+		print("local: %d pictures/s for all" % RATES[n])
+	for c: Copy in copies.values():
+		c.tell({"t": "rate", "hz": RATES[n]})
 
 # A copy that is gone ends the night: by itself after the ending (or "to the menu"), or because it crashed or never came up.
 func _watch(dt: float) -> void:
@@ -448,7 +558,7 @@ func _measure(dt: float) -> void:
 	var out := []
 	for c: Copy in copies.values():
 		c.lock.lock()
-		out.append("p%d fps %d gap %.0f steps %d ms %s %s" % [c.n, c.got, c.gap / 1000.0, c.state.get("steps", 0), c.state.get("ms", []), c.state.get("layout", "-")])
+		out.append("p%d fps %d gap %.0f steps %d ms %s %s cost %s" % [c.n, c.got, c.gap / 1000.0, c.state.get("steps", 0), c.state.get("ms", []), c.state.get("layout", "-"), str(c.state.get("cost", [])).replace(" ", "")])
 		c.got = 0
 		c.gap = 0
 		c.lock.unlock()

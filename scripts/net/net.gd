@@ -255,6 +255,7 @@ func _go(info: Dictionary) -> void:
 	missing = info.missing
 	_own_level = Settings.difficulty
 	Settings.difficulty = info.level
+	Settings.enter_act(0)   # together: just the party for now
 	Settings.quick = info.get("quick", false)
 	Settings.practice = Settings.quick
 	running = true

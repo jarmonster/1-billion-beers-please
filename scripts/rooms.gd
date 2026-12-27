@@ -9,6 +9,8 @@ const PARTY := ["1:Room 5", "2:Living room"]
 # The property outside the house (garden, driveway, garage): x1, z1, x2, z2 (hedges / street fence).
 const PROPERTY := [-8.5, -13.3, 19.5, 20.6]
 
+static var open_all := false   # acts 1 and 3: every room can be entered, its door locks by hand (acts/haul.gd)
+
 static func key(lvl: int, name: String) -> String:
 	return "%d:%s" % [lvl, name]
 
@@ -41,6 +43,51 @@ static func words_for(p: Vector3) -> String:
 	var k := room_at(p)
 	return "outside" if k == "" else "%s, %s" % [shown(k), ["ground floor", "1st floor", "attic"][level_of(k)]]
 
+const FLOORS := ["ground floor", "1st floor", "attic"]
+const SHORT_NAMES := {"Bathroom": "Bath", "Hallway": "Hall", "Living room": "Living", "Nico's room": "Nico's", "Entrance": "Entry", "Balcony": "Balc."}
+const SHORT_FLOORS := {"ground floor": "gr. fl.", "1st floor": "1st fl.", "attic": "attic"}
+const REPEATED := ["Bathroom", "Hallway", "Balcony"]   # on more than one floor
+
+# Where to go: "Bathroom, 1st floor", "Garage", "Front door", "Garden", "Stairs"; "" = no place (INF).
+static func place(p: Vector3) -> String:
+	if p == Vector3.INF:
+		return ""
+	if room_at(p) != "":
+		return words_for(p)
+	var s: Array = L.STAIRWELL
+	if p.x >= float(s[0]) and p.x <= float(s[2]) and p.z >= float(s[1]) and p.z <= float(s[3]):
+		return "Stairs"
+	var Garage: GDScript = load("res://scripts/garage.gd")   # (not preload: it needs the autoloads, tools started with -s do not have them yet)
+	if p.x >= L.X0 - 5.675 and p.x < L.X0 and p.z >= Garage.Z0 and p.z <= Garage.Z1:
+		return "Garage"
+	if p.x >= L.X0 - 3.0 and p.x < L.X0 and p.z >= 9.5 and p.z <= 12.6:   # the door in the west wall and its step
+		return "Front door"
+	return "Garden"
+
+static func place_short(p: Vector3) -> String:
+	return _short(place(p))
+
+static func _short(words: String) -> String:
+	var parts := words.split(", ")
+	for i in parts.size():
+		parts[i] = str(SHORT_NAMES.get(parts[i], SHORT_FLOORS.get(parts[i], parts[i])))
+	return " ".join(parts)
+
+# What `text` does not say yet about where p is: all of place(p), only the room or the floor, or "".
+static func place_beside(text: String, p: Vector3, short := false) -> String:
+	var words := place(p)
+	if words == "":
+		return ""
+	var parts := words.split(", ")
+	var low := text.to_lower()
+	var named := low.contains(parts[0].to_lower())
+	var floored := parts.size() > 1 and low.contains(parts[1].to_lower())
+	if named:
+		words = parts[1] if not floored and parts[0] in REPEATED else ""
+	elif floored:
+		words = parts[0]
+	return _short(words) if short else words
+
 static func rect(key_: String) -> Array:
 	if key_ == "":
 		return []
@@ -60,7 +107,7 @@ static func centre(key_: String) -> Vector3:
 	return Vector3((float(r[0]) + float(r[2])) * 0.5, L.base(level_of(key_)), (float(r[1]) + float(r[3])) * 0.5)
 
 static func is_locked(key_: String) -> bool:
-	return key_ in LOCKED
+	return key_ in LOCKED and not open_all
 
 static func is_party(key_: String) -> bool:
 	return key_ in PARTY

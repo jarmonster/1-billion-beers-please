@@ -18,6 +18,7 @@ extends Node
 
 const Sfx = preload("res://scripts/sfx.gd")
 const Pace = preload("res://scripts/pace.gd")
+const Acts = preload("res://scripts/acts/acts.gd")
 
 const JOBS := {   # id -> [number, title]
 	"unclog": [1, "Unclog the bathroom"], "dj_overheat": [2, "DJ set overheated"],
@@ -130,6 +131,8 @@ func title(id: String) -> String:
 	return JOBS[id][1] if JOBS.has(id) else id
 
 func can_start(id: String) -> bool:
+	if Settings.act == 2 and Acts.not_ready(id, float(get_tree().get_first_node_in_group("party").stats["time"])):
+		return false
 	return modules.has(id) and not active.has(id) and modules[id].can_start(id)
 
 func start(id: String) -> bool:

@@ -92,7 +92,7 @@ static func _v(h, a: Vector3, b: Vector3, mat: String, shadow := false, cell := 
 	bm.subdivide_width = int(size.x / cell)
 	bm.subdivide_height = int(size.y / cell)
 	bm.subdivide_depth = int(size.z / cell)
-	h.add_mesh(Merge.of(bm), mat, Transform3D(Basis(), (a + b) * 0.5), shadow)
+	h.add_mesh(Merge.of(bm), mat, Transform3D(Basis(), (a + b) * 0.5), shadow, size)
 
 static func _col(h, a: Vector3, b: Vector3) -> void:
 	if not h.solid:   # inside-only game: the outdoors have no collision

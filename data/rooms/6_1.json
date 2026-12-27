@@ -1,0 +1,23 @@
+[
+ {"id": 2600, "type": "bed_double", "level": 1, "pos": [14.27, 0.0, 13.7], "rot_y": 90, "color": "#b0201c", "size": null},
+ {"id": 2601, "type": "lr_lamp1", "level": 1, "pos": [13.48, 0.0, 12.55], "rot_y": 0, "color": null, "size": null},
+ {"id": 2602, "type": "lr_tapestry3", "level": 1, "pos": [13.215, 1.1, 13.55], "rot_y": 90, "color": "#b81a1a", "size": [1.7, 1.1, 0.03]},
+ {"id": 2603, "type": "poster_car", "level": 1, "pos": [13.215, 1.45, 11.6], "rot_y": 90, "color": null, "size": null},
+ {"id": 2604, "type": "rb_shirt", "level": 1, "pos": [13.215, 1.15, 10.3], "rot_y": 90, "color": null, "size": null},
+ {"id": 2605, "type": "drawers", "level": 1, "pos": [16.55, 0.0, 14.42], "rot_y": 180, "color": "#8a5a36", "size": null},
+ {"id": 2606, "type": "beer_crate", "level": 1, "pos": [15.65, 0.0, 14.38], "rot_y": 90, "color": null, "size": null},
+ {"id": 2607, "type": "lr_desk", "level": 1, "pos": [16.77, 0.0, 12.45], "rot_y": -90, "color": null, "size": null},
+ {"id": 2608, "type": "chair_office", "level": 1, "pos": [16.1, 0.0, 12.35], "rot_y": 105, "color": null, "size": null},
+ {"id": 2609, "type": "rb_spill", "level": 1, "pos": [15.6, 0.0, 11.7], "rot_y": 30, "color": null, "size": null},
+ {"id": 2610, "type": "calendar", "level": 1, "pos": [17.07, 1.45, 12.45], "rot_y": -90, "color": null, "size": null},
+ {"id": 2611, "type": "lr_console", "level": 1, "pos": [16.82, 0.0, 10.25], "rot_y": -90, "color": null, "size": null},
+ {"id": 2612, "type": "lr_beanbag", "level": 1, "pos": [15.7, 0.0, 10.2], "rot_y": 90, "color": "#c01818", "size": null},
+ {"id": 2613, "type": "lr_rug2", "level": 1, "pos": [14.9, 0.0, 10.35], "rot_y": 90, "color": "#9a9a9a", "size": null},
+ {"id": 2614, "type": "lr_shelf", "level": 1, "pos": [16.9, 0.0, 7.3], "rot_y": -90, "color": "#8a5a36", "size": null},
+ {"id": 2615, "type": "wardrobe", "level": 1, "pos": [16.5, 0.0, 6.05], "rot_y": 0, "color": "#d8d4cc", "size": null},
+ {"id": 2616, "type": "lr_clothes_rack", "level": 1, "pos": [14.85, 0.0, 6.04], "rot_y": 0, "color": null, "size": null},
+ {"id": 2617, "type": "pennants", "level": 1, "pos": [15.5, 2.15, 5.76], "rot_y": 0, "color": null, "size": null},
+ {"id": 2618, "type": "poster_gig", "level": 1, "pos": [13.215, 1.35, 9.35], "rot_y": 90, "color": null, "size": null},
+ {"id": 2619, "type": "rb_football", "level": 1, "pos": [14.05, 0.0, 9.4], "rot_y": 35, "color": null, "size": null},
+ {"id": 2620, "type": "lr_shoes", "level": 1, "pos": [15.7, 0.0, 6.85], "rot_y": 20, "color": null, "size": null}
+]

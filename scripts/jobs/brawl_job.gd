@@ -9,6 +9,7 @@ const Character := preload("res://scripts/character/character.gd")
 const Templates := preload("res://scripts/character/templates.gd")
 const Hotspot := preload("res://scripts/jobs/hotspot.gd")
 const L := preload("res://scripts/house_layout.gd")
+const Rooms := preload("res://scripts/rooms.gd")
 const ID := "brawl"
 const NET := ["let_go"]                   # what a client may call
 const COOL := Vector2(150.0, 240.0)       # s between two of them: rarer than the other tasks
@@ -115,8 +116,10 @@ func start(_id: String) -> void:
 	_spots = []
 	for i in 2:
 		_spots.append(Hotspot.make(_heroes[i], Vector3(0.8, 1.8, 0.8), Vector3(0, 0.9, 0), _grab.bind(i), HOLD_HINT))
+	var title := "Brawl: " + Rooms.words_for(at)
+	jobs.active[ID].title = title
 	jobs.set_step(ID, "Two of you: hold one each", at)
-	Net.flash(null, "Somebody is fighting! Two of you: hold one each", 4.0)
+	Net.flash(null, title + "! Two of you: hold one each", 4.0)
 
 func _free_hands() -> bool:
 	return _party().stage == "" and not jobs.busy and not jobs.locked
@@ -207,6 +210,7 @@ func _solve() -> void:
 	var two := _who.duplicate()
 	Net.as_player(two[0], func() -> void: jobs.complete(ID, true))
 	for p: Node in two:
+		load("res://scripts/acts/trophies.gd").note("brawl", p)
 		Net.as_player(p, func() -> void: party.gain_aura(AURA))
 
 func _free_spots() -> void:

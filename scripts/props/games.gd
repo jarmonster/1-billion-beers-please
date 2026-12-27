@@ -19,21 +19,16 @@ const ITEMS := {
 }
 
 static func build(type: String, p: Prop) -> void:
+	# the flat's own tables (user's pick): beer pong on the living room table, rage cage on a board from the garage
+	var tables: GDScript = load("res://scripts/props/game_tables.gd")
+	var look: String = {"beer_pong": "pong_living1", "rage_cage": "cage_garage2"}[type]
+	p.color = tables.ITEMS[look].color
+	tables.build(look, p)
+
+# The cups on top, as the minigames measure them (game_tables.gd uses them too). type: "beer_pong" or "rage_cage".
+static func cups(type: String, p: Prop) -> void:
 	var w := p.size.x
 	var h := p.size.y
-	var d := p.size.z
-	# folding table: top, apron rail, X-less splayed legs
-	p.box(Vector3(-w / 2, h - TABLE_TOP, -d / 2), Vector3(w / 2, h, d / 2), "laminate", p.color, false)
-	p.add_collider(Vector3(0, h - TABLE_TOP / 2, 0), Vector3(w, TABLE_TOP, d))
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			var cx := sx * (w / 2 - 0.12)
-			var cz := sz * (d / 2 - 0.06)
-			p.box(Vector3(cx - 0.02, 0, cz - 0.02), Vector3(cx + 0.02, h - TABLE_TOP, cz + 0.02), "metal", Color(0.45, 0.45, 0.5), false)
-	for sx: float in [-1.0, 1.0]:
-		var bx := sx * (w / 2 - 0.12)
-		p.box(Vector3(bx - 0.015, 0.25, -d / 2 + 0.06), Vector3(bx + 0.015, 0.28, d / 2 - 0.06), "metal", Color(0.45, 0.45, 0.5), false)
-	p.add_collider(Vector3(0, (h - TABLE_TOP) / 2, 0), Vector3(w - 0.3, h - TABLE_TOP, d - 0.1))
 	var spots: Array[Vector3] = []
 	if type == "beer_pong":
 		for s: float in [-1.0, 1.0]:

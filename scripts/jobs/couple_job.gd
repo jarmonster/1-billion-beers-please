@@ -69,7 +69,12 @@ func start(_id: String) -> void:
 	_time = 0.0
 	_try_t = 0.0
 	_hunt = true
-	jobs.set_step(ID, "Two guests are sneaking off", Vector3.INF)
+	var at := Vector3.INF   # a place from the start, also while every bathroom is taken
+	for t: Dictionary in c.toilets():
+		if not c.clogged(t.key):
+			at = _inside(str(t.key))
+			break
+	jobs.set_step(ID, "Two guests are sneaking off", at)
 	_seek()
 
 func _seek() -> void:
@@ -81,7 +86,7 @@ func _seek() -> void:
 		if c.couple_start(key):
 			_hunt = false
 			_time = 0.0
-			jobs.set_step(ID, "Two guests are sneaking off (%s)" % _where(), c.bathroom_door(key))
+			jobs.set_step(ID, "Two guests are sneaking off (%s)" % _where(), _inside(key))
 			return
 	_key = ""
 
@@ -96,7 +101,13 @@ func _ready_in(key: String) -> void:
 	jobs.active[ID].at = jobs.get("_clock")   # it counts from when the door is locked
 	_door = _crowd().bathroom_door(_key)
 	_offer()
-	jobs.set_step(ID, "Knock on the bathroom door (%s)" % _where(), _door)
+	jobs.set_step(ID, "Knock on the bathroom door (%s)" % _where(), _inside(_key))
+
+# The ticket's place: just inside the door, so it says the bathroom and not the hallway before it.
+func _inside(key: String) -> Vector3:
+	var at: Vector3 = _crowd().bathroom_door(key)
+	var r := Rooms.rect(key)
+	return Vector3(clampf(at.x, r[0] + 0.1, r[2] - 0.1), at.y, clampf(at.z, r[1] + 0.1, r[3] - 0.1))
 
 # The door itself: the nearest point of the bathroom's edge to the point outside it.
 func _offer() -> void:
@@ -193,7 +204,7 @@ func helper_tasks() -> Array:
 func helper_begin(id: String) -> void:
 	_drop()
 	_knock_t = 0.0
-	jobs.set_step(id, "%s is on it" % jobs.claimed[id], _door)
+	jobs.set_step(id, "%s is on it" % jobs.claimed[id], _inside(_key))
 
 func _helper_knocks(dt: float) -> void:
 	var c := _crowd()
@@ -215,4 +226,4 @@ func helper_finish(_id: String) -> void:
 func helper_fail(_id: String) -> void:
 	if _key != "" and _locked:
 		_offer()
-		jobs.set_step(ID, "Knock on the bathroom door (%s)" % _where(), _door)
+		jobs.set_step(ID, "Knock on the bathroom door (%s)" % _where(), _inside(_key))

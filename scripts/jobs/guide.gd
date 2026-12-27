@@ -35,7 +35,7 @@ var _clock := 0.0
 
 func setup(j: Node) -> void:
 	jobs = j
-	if not Settings.practice or Settings.quick:
+	if not Settings.practice or Settings.quick or Settings.act != 0:   # (acts 1 and 3 have a list of their own)
 		set_process(false)
 		return
 	get_tree().node_added.connect(_added)

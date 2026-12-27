@@ -10,6 +10,8 @@
 # One MultiMesh per look: LOOKS draw calls for all extras. Instance i uses look i % LOOKS.
 # A look is only a cut of clothes and hair: each of its people has their own face, skin, hair and clothes colours, print
 # (Templates.recolour) and size. The shader's "per person" uniforms (PERSON) become arrays, indexed by INSTANCE_CUSTOM.a.
+# Meshes are indexed (shared corners are worked out once). In a split-screen copy (Settings.pane) only the figures the
+# picture about to be drawn shows are in the MultiMeshes (_draw_seen), the far ones with a simpler mesh.
 # API (field.gd / crowd.gd): setup(n, rng, fixed), set_count(m), set_extra(i, pos, yaw, anim 0 idle / 1 walk / 2 dance, amount).
 # Co-op: `fixed` with the night's seed gives the same looks on every computer; `code` is what goes to the clients.
 extends Node3D
@@ -30,6 +32,11 @@ const DANCE_LEVELS := [3, 2, 4, 3, 5, 3, 4, 2, 3, 4, 2, 5]          # by look
 const PEOPLE := 6                   # most people per look (size of the arrays)
 const PERSON: Array[String] = ["skin", "hair", "hair2", "eyes", "top", "top2", "accent", "legs", "shoes", "hatc"]
 const PERSON_F: Array[String] = ["face_id", "print_id"]
+
+const FAR_ON := 7.0                 # m from the eye: the simple mesh beyond this ...
+const FAR_OFF := 6.5                # ... and the full one again inside this, so nobody flickers
+const FAR_PART := 0.2               # of a part's triangles the simple mesh keeps at least
+const AROUND := 1.25                # m, a generous ball round a figure's middle (raised arms, dance steps)
 
 const UNIFORMS := """
 uniform sampler2D anim : filter_nearest;   // part transforms: x = part * 3 + row, y = frame
@@ -77,8 +84,21 @@ const HIDDEN := 192
 
 const Pace = preload("res://scripts/pace.gd")
 
+# split screen only
+var _pane := false
+var _count := 0                                  # set_count
+var _far_mms: Array[MultiMesh] = []              # by look, the simple mesh
+var _data: Array[PackedFloat32Array] = []        # per extra: its 16 floats in a MultiMesh buffer
+var _mid := PackedVector3Array()                 # per extra: its middle
+var _is_far := PackedByteArray()
+var _bits := PackedInt32Array()                  # room_sight layers, kept until it has moved 0.25 m from _bits_at
+var _bits_at := PackedVector3Array()
+var _sight: Node
+
 func setup(n: int, rng: RandomNumberGenerator, fixed := false) -> void:
 	_dt = 1.0 / float(Engine.physics_ticks_per_second)
+	_pane = Settings.pane
+	_count = n
 	var shader := _shader()
 	# the looks first, in one go: with `fixed` the guests' decks are set aside, so nothing drawn before changes them
 	var deck: Dictionary = Templates._deck
@@ -129,27 +149,57 @@ func setup(n: int, rng: RandomNumberGenerator, fixed := false) -> void:
 		mm.use_custom_data = true
 		mm.mesh = b.mesh
 		mm.instance_count = n / LOOKS + (1 if k < n % LOOKS else 0)
-		var mi := MultiMeshInstance3D.new()
-		mi.name = "Look%d" % k
-		mi.multimesh = mm
-		mi.material_override = mat
-		add_child(mi)
 		_mms.append(mm)
+		_show_mm(mm, "Look%d" % k, mat)
+		if _pane:
+			var far := mm.duplicate() as MultiMesh
+			far.mesh = b.far
+			far.instance_count = mm.instance_count
+			_far_mms.append(far)
+			_show_mm(far, "Far%d" % k, mat)
 	_phase.resize(n)
 	_beat.resize(n)
 	code.resize(n)
+	if _pane:
+		_data.resize(n)
+		_mid.resize(n)
+		_is_far.resize(n)
+		_bits.resize(n)
+		_bits_at.resize(n)
+		_bits_at.fill(Vector3.INF)
 	for i in n:
 		_phase[i] = rng.randf() * 64.0
 		var tall := rng.randf_range(0.96, 1.04)
 		_size.append(Vector3(tall * rng.randf_range(0.95, 1.08), tall, tall * rng.randf_range(0.96, 1.06)))
 		_beat[i] = (float(i * 5 % 16) + rng.randf_range(-0.07, 0.07)) / Character.BPS
 		set_extra(i, Vector3(0, -100, 0), 0.0, 0, 0.0)
+	if _pane:   # after the house's room_sight connected: its rooms are worked out when ours runs
+		RenderingServer.frame_pre_draw.connect(_draw_seen)
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_draw_seen):
+		RenderingServer.frame_pre_draw.disconnect(_draw_seen)
+
+func _show_mm(mm: MultiMesh, node_name: String, mat: Material) -> void:
+	var mi := MultiMeshInstance3D.new()
+	mi.name = node_name
+	mi.multimesh = mm
+	mi.material_override = mat
+	if _pane:   # the box is not worked out from whoever happens to be in it; a copy's figures throw no shadow (pane.gd)
+		mm.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400))
+		mm.visible_instance_count = 0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _physics_process(dt: float) -> void:
 	_time += dt
+	_dt = dt   # the split screen changes the number of steps
 
 # Only the first m extras exist (the field may place fewer than asked).
 func set_count(m: int) -> void:
+	_count = mini(m, code.size())
+	if _pane:
+		return
 	for k in LOOKS:
 		_mms[k].visible_instance_count = m / LOOKS + (1 if k < m % LOOKS else 0)
 
@@ -161,15 +211,86 @@ func set_extra(i: int, pos: Vector3, yaw: float, anim: int, amount: float) -> vo
 		rate = amount / V_BAKE / _walk_t
 	_phase[i] = fposmod(_phase[i] + rate * _dt, 1024.0)
 	var clip := _phase[i] if anim != 2 else (_time + _beat[i]) / DANCE_T
-	var mm := _mms[i % LOOKS]
 	var s := i / LOOKS
-	mm.set_instance_transform(s, Transform3D(Basis(Vector3.UP, yaw + PI).scaled_local(_size[i]), pos))
+	var b := Basis(Vector3.UP, yaw + PI).scaled_local(_size[i])
+	if _pane:   # kept here until the next picture (_draw_seen)
+		_data[i] = PackedFloat32Array([b.x.x, b.y.x, b.z.x, pos.x, b.x.y, b.y.y, b.z.y, pos.y, b.x.z, b.y.z, b.z.z, pos.z,
+				fposmod(clip, 1.0), float(anim), amount, float(s % PEOPLE)])
+		_mid[i] = pos + Vector3(0, 0.95 * _size[i].y, 0)
+		return
+	var mm := _mms[i % LOOKS]
+	mm.set_instance_transform(s, Transform3D(b, pos))
 	mm.set_instance_custom_data(s, Color(fposmod(clip, 1.0), float(anim), amount, float(s % PEOPLE)))
 
 # Not at the party: zero scale (set_extra brings it back).
 func hide_extra(i: int) -> void:
 	code[i] = HIDDEN
+	if _pane:
+		return
 	_mms[i % LOOKS].set_instance_transform(i / LOOKS, Transform3D(Basis().scaled(Vector3.ZERO), Vector3(0, -100, 0)))
+
+# Right before a picture (split screen): the figures it can show go to the front of each MultiMesh, near or far.
+func _draw_seen() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var all := cam == null or cam.projection != Camera3D.PROJECTION_PERSPECTIVE
+	var eye := Transform3D.IDENTITY
+	var th := 0.0   # tangent of half the view, sideways and up
+	var tv := 0.0
+	if not all:
+		eye = cam.get_camera_transform()
+		var t := tan(deg_to_rad(cam.fov) * 0.5)
+		var px := get_viewport().get_visible_rect().size
+		var high: int = Settings.tall.high if Settings.tall != null else 240
+		if high != 240:   # tall.gd widens the camera only while drawing: as wide as at 4:3, more above and below
+			th = t * 4.0 / 3.0
+			tv = t * high / 240.0
+		elif cam.keep_aspect == Camera3D.KEEP_HEIGHT:
+			th = t * px.x / px.y
+			tv = t
+		else:
+			th = t
+			tv = t * px.y / px.x
+	var right := eye.basis.x
+	var up := eye.basis.y
+	var ahead := -eye.basis.z
+	var mh := AROUND * sqrt(1.0 + th * th)
+	var mv := AROUND * sqrt(1.0 + tv * tv)
+	if not is_instance_valid(_sight):
+		_sight = get_tree().get_first_node_in_group("room_sight")
+		_bits_at.fill(Vector3.INF)
+	var lists: Array = []
+	for j in LOOKS * 2:
+		lists.append([])
+	for i in _count:
+		if code[i] >= HIDDEN:
+			continue
+		var p := _mid[i]
+		var k := i % LOOKS
+		if not all:
+			var d := p - eye.origin
+			var z := d.dot(ahead)
+			if z < -AROUND or absf(d.dot(right)) > z * th + mh or absf(d.dot(up)) > z * tv + mv:
+				continue
+			if _sight != null:
+				if p.distance_squared_to(_bits_at[i]) > 0.0625:
+					_bits_at[i] = p
+					_bits[i] = _sight.layers_at(p)
+				if not _sight.shows(_bits[i]):
+					continue
+			var limit := FAR_OFF if _is_far[i] == 1 else FAR_ON
+			_is_far[i] = 1 if d.length_squared() > limit * limit else 0
+			k += LOOKS * _is_far[i]
+		lists[k].append(_data[i])
+	for j in LOOKS * 2:
+		var mm := _mms[j] if j < LOOKS else _far_mms[j - LOOKS]
+		var list: Array = lists[j]
+		if not list.is_empty():
+			var buf := PackedFloat32Array()
+			for d: PackedFloat32Array in list:
+				buf.append_array(d)
+			buf.resize(mm.instance_count * 16)
+			mm.buffer = buf
+		mm.visible_instance_count = list.size()
 
 # psx_char.gdshader with the animated vertex stage (its painting code is reused as is).
 func _shader() -> Shader:
@@ -196,7 +317,8 @@ func _shader() -> Shader:
 	sh.code = code
 	return sh
 
-# Builds one look offscreen, merges its parts and records its clips. -> {"mesh": ArrayMesh, "tex": ImageTexture}
+# Builds one look offscreen, merges its parts and records its clips. -> {"mesh": ArrayMesh, "far": ArrayMesh (split
+# screen only, else null), "tex": ImageTexture}
 func _bake(t: Dictionary, item_kind: String, level: int, style: int) -> Dictionary:
 	var c: CharacterBody3D = Character.new()
 	c.setup(t)
@@ -214,11 +336,15 @@ func _bake(t: Dictionary, item_kind: String, level: int, style: int) -> Dictiona
 		add_child(item)
 		c.held = item
 		parts.append_array(item.find_children("*", "MeshInstance3D", true, false))
-	var v := PackedVector3Array()
-	var nrm := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var col := PackedColorArray()
+	var near := []   # mesh arrays under construction
+	near.resize(Mesh.ARRAY_MAX)
+	near[Mesh.ARRAY_VERTEX] = PackedVector3Array()
+	near[Mesh.ARRAY_NORMAL] = PackedVector3Array()
+	near[Mesh.ARRAY_TEX_UV] = PackedVector2Array()
+	near[Mesh.ARRAY_TEX_UV2] = PackedVector2Array()
+	near[Mesh.ARRAY_COLOR] = PackedColorArray()
+	near[Mesh.ARRAY_INDEX] = PackedInt32Array()
+	var far_index := PackedInt32Array()   # the simple mesh: the same corners, fewer triangles
 	for j in parts.size():
 		var mi: MeshInstance3D = parts[j]
 		for s in mi.mesh.get_surface_count():
@@ -236,9 +362,14 @@ func _bake(t: Dictionary, item_kind: String, level: int, style: int) -> Dictiona
 					if colour.a < 1.0:   # clear drink: icy grey-blue, as opaque white it would be milk
 						colour = colour.lerp(Color(0.42, 0.52, 0.60), 0.7)
 					colour = colour.srgb_to_linear()
-			var index := PackedInt32Array()   # primitive meshes are indexed, the rig's are not
+			var index := PackedInt32Array()
 			if arr[Mesh.ARRAY_INDEX] != null:
 				index = arr[Mesh.ARRAY_INDEX]
+			var v := PackedVector3Array()
+			var nrm := PackedVector3Array()
+			var uv := PackedVector2Array()
+			var uv2 := PackedVector2Array()
+			var col := PackedColorArray()
 			for k in (index.size() if not index.is_empty() else pv.size()):
 				var q: int = index[k] if not index.is_empty() else k
 				v.append(pv[q])
@@ -246,16 +377,33 @@ func _bake(t: Dictionary, item_kind: String, level: int, style: int) -> Dictiona
 				uv.append(pu[q] if j < rig_n else Vector2(ITEM_PART, 0))
 				uv2.append(Vector2(j, 0))
 				col.append(colour)
+			var one := []
+			one.resize(Mesh.ARRAY_MAX)
+			one[Mesh.ARRAY_VERTEX] = v
+			one[Mesh.ARRAY_NORMAL] = nrm
+			one[Mesh.ARRAY_TEX_UV] = uv
+			one[Mesh.ARRAY_TEX_UV2] = uv2
+			one[Mesh.ARRAY_COLOR] = col
+			var st := SurfaceTool.new()
+			st.create_from_arrays(one)
+			st.index()   # corners alike in everything become one: the same picture
+			one = st.commit_to_arrays()
+			var base: int = (near[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			for q: int in one[Mesh.ARRAY_INDEX]:
+				near[Mesh.ARRAY_INDEX].append(base + q)
+			if _pane:
+				for q: int in _simple(one):
+					far_index.append(base + q)
+			for a: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR]:
+				near[a].append_array(one[a])
 	if Pace.due(): await Pace.rest(self)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	arrays[Mesh.ARRAY_COLOR] = col
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near)
+	var far: ArrayMesh = null
+	if _pane:
+		near[Mesh.ARRAY_INDEX] = far_index
+		far = ArrayMesh.new()
+		far.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near)
 	var img := Image.create(parts.size() * 3, WALK_F + IDLE_F + DANCE_F, false, Image.FORMAT_RGBAF)
 	var row := 0
 	# walk: one gait cycle at V_BAKE (treadmill)
@@ -287,7 +435,21 @@ func _bake(t: Dictionary, item_kind: String, level: int, style: int) -> Dictiona
 	c.queue_free()
 	if item != null:
 		item.queue_free()
-	return {"mesh": mesh, "tex": ImageTexture.create_from_image(img)}
+	return {"mesh": mesh, "far": far, "tex": ImageTexture.create_from_image(img)}
+
+# A part's triangles for the far mesh (indices into its own corners): the engine's level of detail with about a
+# quarter of them. One part at a time, so nothing gets welded to the next limb.
+static func _simple(one: Array) -> PackedInt32Array:
+	var best: PackedInt32Array = one[Mesh.ARRAY_INDEX]
+	var full := best.size()
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, one)
+	im.generate_lods(180.0, 180.0, [])
+	for l in im.get_surface_lod_count(0):   # coarser and coarser
+		var at := im.get_surface_lod_indices(0, l)
+		if at.size() >= full * FAR_PART and at.size() < best.size():
+			best = at
+	return best
 
 static func _run(c: Node, secs: float) -> void:
 	for _k in int(secs * 30.0):

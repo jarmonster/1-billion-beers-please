@@ -94,6 +94,12 @@ module and rerun `python3 tasks/assets.py`.
 | `dance_floor` | Dance floor | 7.0×0.02×4.0 | dj.gd |  |
 | `led_strip` | LED strip | 2.0×0.08×0.05 | dj.gd | yes |
 | `pc_monitor` | PC monitor | 0.56×0.44×0.2 | dj.gd |  |
+| `pong_living1` | Oak table, turned legs | 2.4×0.76×1.2 | game_tables.gd |  |
+| `pong_living2` | Farmhouse table | 2.4×0.76×1.2 | game_tables.gd |  |
+| `pong_living3` | Painted table | 2.4×0.76×1.2 | game_tables.gd |  |
+| `cage_garage1` | Workbench | 2.4×0.76×1.2 | game_tables.gd |  |
+| `cage_garage2` | Board on sawhorses | 2.4×0.76×1.2 | game_tables.gd |  |
+| `cage_garage3` | Folding beer garden table | 2.4×0.76×1.2 | game_tables.gd |  |
 | `beer_pong` | Beer pong table | 2.4×0.76×1.2 | games.gd |  |
 | `rage_cage` | Rage cage table | 2.4×0.76×1.2 | games.gd |  |
 | `hall_sideboard` | Sideboard | 1.44×1.28×0.46 | hallway.gd |  |
@@ -130,6 +136,63 @@ module and rerun `python3 tasks/assets.py`.
 | `trash_bag` | Trash bag (folded) | 0.22×0.04×0.18 | kitchen.gd |  |
 | `trash_bag_full` | Trash bag (full) | 0.36×0.45×0.36 | kitchen.gd |  |
 | `wheelie_bin` | Wheelie bin | 0.6×1.08×0.74 | kitchen.gd |  |
+| `sofa_a1` | Corner sofa, long part | 2.2×0.85×0.95 | living.gd |  |
+| `sofa_b1` | Corner sofa, short part | 0.95×0.85×2.1 | living.gd |  |
+| `living_table1` | Oak dining table | 1.8×0.75×0.85 | living.gd |  |
+| `living_chair1` | Oak chair | 0.45×0.9×0.48 | living.gd |  |
+| `tv_board1` | Flat TV on a wooden sideboard | 1.5×1.2×0.45 | living.gd |  |
+| `sofa_a2` | Leather sofa, long part | 2.2×0.85×0.95 | living.gd |  |
+| `sofa_b2` | Leather sofa, short part | 0.95×0.85×1.45 | living.gd |  |
+| `living_table2` | White trestle table | 1.8×0.75×0.85 | living.gd |  |
+| `living_chair2` | White shell chair | 0.45×0.9×0.48 | living.gd |  |
+| `tv_board2` | Flat TV on a lowboard | 1.5×1.2×0.45 | living.gd |  |
+| `sofa_a3` | Second-hand sofa, long part | 2.2×0.85×0.95 | living.gd |  |
+| `sofa_b3` | Second-hand sofa, short part | 0.95×0.85×1.45 | living.gd |  |
+| `living_table3` | Door on beer crates | 1.8×0.75×0.85 | living.gd |  |
+| `living_chair3` | Painted kitchen chair | 0.45×0.9×0.48 | living.gd |  |
+| `tv_board3` | Flat TV on beer crates | 1.5×1.2×0.45 | living.gd |  |
+| `lr_rug1` | Oriental rug | 2.6×0.026×1.8 | living_decor.gd |  |
+| `lr_rug2` | Striped jute rug | 2.6×0.026×1.8 | living_decor.gd |  |
+| `lr_rug3` | Round rug | 2.0×0.026×2.0 | living_decor.gd |  |
+| `lr_lamp1` | Floor lamp | 0.45×1.6×0.45 | living_decor.gd |  |
+| `lr_lamp2` | Paper lamp | 0.45×1.1×0.45 | living_decor.gd |  |
+| `lr_lamp3` | Lava lamp | 0.16×0.45×0.16 | living_decor.gd |  |
+| `lr_lantern` | Paper lantern | 0.45×1.0×0.45 | living_decor.gd |  |
+| `lr_shelf` | Bookshelf | 1.0×1.7×0.32 | living_decor.gd |  |
+| `lr_records` | Record player and LPs | 1.1×0.85×0.42 | living_decor.gd |  |
+| `lr_coffee_crate` | Crate coffee table | 1.1×0.4×0.6 | living_decor.gd |  |
+| `lr_coffee_pallet` | Pallet coffee table | 1.2×0.32×0.6 | living_decor.gd |  |
+| `lr_top1` | Tea things | 0.7×0.2×0.4 | living_decor.gd |  |
+| `lr_top2` | Magazines and candles | 0.7×0.2×0.4 | living_decor.gd |  |
+| `lr_top3` | Pizza box and bottles | 0.8×0.25×0.45 | living_decor.gd |  |
+| `lr_beanbag` | Bean bag | 0.9×0.7×0.9 | living_decor.gd |  |
+| `lr_pouf` | Pouf | 0.55×0.38×0.55 | living_decor.gd |  |
+| `lr_cushions` | Sofa cushions | 0.9×0.36×0.25 | living_decor.gd |  |
+| `lr_throw` | Folded blanket | 0.6×0.12×0.7 | living_decor.gd |  |
+| `lr_basket` | Basket of blankets | 0.55×0.65×0.55 | living_decor.gd |  |
+| `lr_monstera` | Big leaf plant | 0.8×1.3×0.8 | living_decor.gd |  |
+| `lr_palm` | Potted palm | 0.9×1.8×0.9 | living_decor.gd |  |
+| `lr_hanging` | Hanging plant | 0.45×1.2×0.45 | living_decor.gd |  |
+| `lr_pots` | Small pots | 0.7×0.3×0.18 | living_decor.gd |  |
+| `lr_clothes_rack` | Clothes rack | 1.2×1.6×0.5 | living_decor.gd |  |
+| `lr_console` | Games console corner | 0.7×0.6×0.45 | living_decor.gd |  |
+| `lr_guitar` | Guitar on a stand | 0.4×1.05×0.3 | living_decor.gd |  |
+| `lr_curtains` | Curtains | 2.4×1.8×0.025 | living_decor.gd | yes |
+| `lr_armchair` | Soft armchair | 0.95×0.88×0.88 | living_decor.gd |  |
+| `lr_lowtable` | Low table with things | 1.0×0.55×0.55 | living_decor.gd |  |
+| `lr_boardgame` | Board game table | 0.9×0.4×0.9 | living_decor.gd |  |
+| `lr_floorcushion` | Floor cushion | 0.6×0.18×0.6 | living_decor.gd |  |
+| `lr_foosball` | Table football | 1.2×0.9×0.62 | living_decor.gd |  |
+| `lr_desk` | Desk with laptop | 1.2×1.15×0.6 | living_decor.gd |  |
+| `lr_airer` | Clothes horse with laundry | 1.1×1.0×0.6 | living_decor.gd |  |
+| `lr_books` | Books lying about | 0.9×0.25×0.8 | living_decor.gd |  |
+| `lr_shoes` | Shoes and socks | 0.9×0.2×0.7 | living_decor.gd |  |
+| `lr_boxes` | Cardboard boxes | 0.8×0.75×0.6 | living_decor.gd |  |
+| `lr_tapestry1` | Tapestry, medallion | 2.0×1.5×0.03 | living_decor.gd | yes |
+| `lr_tapestry2` | Tapestry, sun and hills | 2.0×1.5×0.03 | living_decor.gd | yes |
+| `lr_tapestry3` | Big flag | 2.0×1.3×0.03 | living_decor.gd | yes |
+| `lr_frames` | Group of frames | 2.0×1.2×0.03 | living_decor.gd | yes |
+| `lr_fairy` | String lights | 2.4×0.35×0.05 | living_decor.gd | yes |
 | `stretcher` | Stretcher | 0.6×0.62×2.3 | medic.gd |  |
 | `tree` | Tree | 5.6×8.2×5.1 | plants.gd |  |
 | `tree_2` | Tree, round crown | 5.2×7.6×5.4 | plants.gd |  |
@@ -141,7 +204,56 @@ module and rerun `python3 tasks/assets.py`.
 | `poster_mountain` | Poster: mountains | 0.6×0.45×0.03 | posters.gd | yes |
 | `poster_circles` | Poster: circles | 0.5×0.5×0.03 | posters.gd | yes |
 | `poster_stripes` | Poster: stripes | 0.4×0.6×0.03 | posters.gd | yes |
+| `ra_easel` | Easel with a painting | 0.75×1.65×0.6 | rooms_a.gd |  |
+| `ra_telescope` | Telescope on a tripod | 0.6×1.4×0.9 | rooms_a.gd |  |
+| `ra_binders` | Shelves of ring binders | 1.2×0.8×0.28 | rooms_a.gd | yes |
+| `ra_ashtray` | Full ashtray and packs | 0.45×0.08×0.3 | rooms_a.gd |  |
+| `ra_empties` | Empty bottles | 0.7×0.32×0.45 | rooms_a.gd |  |
+| `ra_punchbag` | Punching bag on a stand | 0.65×1.8×0.65 | rooms_a.gd |  |
+| `ra_bike` | Bicycle | 1.7×1.05×0.44 | rooms_a.gd |  |
+| `ra_sewing` | Sewing table | 1.1×1.1×0.55 | rooms_a.gd |  |
+| `rb_football` | Football, boots and shin pads | 0.8×0.24×0.5 | rooms_b.gd |  |
+| `rb_shirt` | Football shirt on the wall | 0.9×0.85×0.04 | rooms_b.gd | yes |
+| `rb_spill` | Dropped things | 0.9×0.12×0.7 | rooms_b.gd |  |
+| `rb_pinboard` | Pinboard full of notes | 1.2×0.8×0.03 | rooms_b.gd | yes |
+| `rb_easel` | Easel, half a painting | 0.7×1.55×0.6 | rooms_b.gd |  |
+| `rb_vanity` | Dressing table with bulbs | 1.1×1.55×0.5 | rooms_b.gd |  |
+| `rb_disco` | Mirror ball | 0.5×1.0×0.5 | rooms_b.gd |  |
+| `rb_heels` | Boots and heels | 1.1×0.55×0.3 | rooms_b.gd |  |
 | `shot_glass` | Shot glass | 0.056×0.07×0.056 | shots.gd |  |
+| `statue_guanyin_1` | Guanyin with 100 hands (gold) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_guanyin_2` | Guanyin with 100 hands (porcelain) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_guanyin_3` | Guanyin with 100 hands (carved wood) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_saint_1` | Saint of the Sober Night (marble) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_saint_2` | Saint of the Water Glass (wood) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_saint_3` | Saint Clear-Head (gold wings) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_blacklung_1` | The Black Lung (tar) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_blacklung_2` | The Black Lung (chain smoker) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_blacklung_3` | The Black Lung (rib cage) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_combostar_1` | Combo Star (cup pyramid) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_combostar_2` | Combo Star (on fire) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_combostar_3` | Combo Star (rage cage) | 0.24×0.4×0.2 | statues_a.gd |  |
+| `statue_pacifist_1` | The Peacemaker | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_pacifist_2` | Dove on the Glove | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_pacifist_3` | Two Fingers Up | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_dirtydancing_1` | The Big Lift | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_dirtydancing_2` | The Deep Dip | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_dirtydancing_3` | Music Box Spin | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_ironliver_1` | Flexing Liver | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_ironliver_2` | Liver on the Anvil | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_ironliver_3` | Bottle-Proof Liver | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_diplomat_1` | The Handshake | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_diplomat_2` | His Excellency | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_diplomat_3` | Kind Words | 0.24×0.4×0.2 | statues_b.gd |  |
+| `statue_guanyin_4` | Guanyin with 100 hands (golden fan) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_guanyin_5` | Guanyin with 100 hands (at ease) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_guanyin_6` | Guanyin with 100 hands (golden hoop) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_saint_4` | Saint of the Sober Night (sun) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_saint_5` | Saint of the Sober Night (veiled) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_saint_6` | Saint of the Sober Night (bearded) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_dirtydancing_4` | The Big Lift | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_dirtydancing_5` | The Big Lift (by the hips) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_dirtydancing_6` | The Big Lift (lunge) | 0.24×0.4×0.2 | statues_c.gd |  |
 | `shelf_beer` | Metal shelf (beer crates) | 1.2×2.0×0.45 | storage.gd |  |
 | `shelf_bottles` | Metal shelf (long drink crates) | 1.2×2.0×0.45 | storage.gd |  |
 | `garage_cupboard` | Garage cupboard | 1.0×1.9×0.5 | storage.gd |  |
@@ -151,5 +263,8 @@ module and rerun `python3 tasks/assets.py`.
 | `table_dining` | Dining table | 1.6×0.75×0.9 | tables.gd |  |
 | `table_coffee` | Coffee table | 1.0×0.42×0.55 | tables.gd |  |
 | `table_bistro` | Bistro table | 0.6×0.72×0.6 | tables.gd |  |
+| `trophy_shelf1` | Trophy shelf, wood with lamps | 1.8×1.38×0.28 | trophy_shelf.gd | yes |
+| `trophy_shelf2` | Trophy cabinet, glass | 1.8×1.4×0.3 | trophy_shelf.gd | yes |
+| `trophy_shelf3` | Trophy shelf, beer crates | 1.72×1.5×0.3 | trophy_shelf.gd | yes |
 | `police_car` | Police car | 1.9×1.64×4.7 | vehicles.gd |  |
 | `ambulance` | Ambulance | 2.15×2.7×5.3 | vehicles.gd |  |

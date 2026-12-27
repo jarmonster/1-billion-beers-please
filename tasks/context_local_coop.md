@@ -44,3 +44,34 @@
 - Built: hold to drink / smoke, cigarette burns down; garden B (`scripts/garden/`, `scripts/props/plants.gd`; A, C, D saved in docs/designs/garden_code); rooms nobody can see are not drawn (`scripts/room_sight.gd`); 3-4 players up to 60 pictures/s (pane.gd DRAWS 60/30/20); online fixes, `Net.VERSION` coop-3, `tasks/coop/slow_net.py`; Jolt, old builds and the double preview deleted.
 - Decided: keep one copy per player, no "one game, four cameras". Copies on mains: 4 players mostly 60; on battery with Low Power Mode 20-30. ALWAYS check `pmset -g | grep lowpower` before comparing numbers.
 - Not tested: real phones, two real computers, Windows, 4 players with room_sight on mains. Open with the user: commit + push of the game code, F6 cheat panel, about 55 lines of dead code, README (garden, 4 players, holding).
+
+## 2026-12-26: steady rate for four (plan how-can-we-try-curious-lighthouse-...)
+- **Built:** one rate for all copies (3-4 players), set by the shell (`shell.gd _think_rate()`: 60 / 30 / 20); `pane.gd _overlap` fetches the picture right before the next one is drawn when time gets short; crowd figures indexed, only the visible ones drawn, a quarter of the triangles beyond 7 m (`extras.gd _draw_seen`); house in blocks, plain shadow shell, bar merged (`merge.gd`). All but the indexing only in panes; solo night identical to before.
+- **Measured** (charger, 4 pretend phones): triangles per picture 800-940k -> 200-400k. No limit: player 1 58 -> 80 -> 95 with overlap. 20 ms extra work per step (pretend slow Mac): 20 / 27 / 28 / 24 -> 30 for all, touch to picture 48 -> 65 ms.
+- Release build runs split screen: 60 for all four. The very first start takes about 45 s, later ones 2 s until the first picture.
+- A copy whose window is gone now ends with OS.kill: quit() in the middle of loading hung for ever.
+- **Open:** battery with Low Power Mode not measured (the user has to switch it on), real phones, `previews/far_guests.html` to be judged by the user. Held back: crowd steps 15/s on player 1's copy.
+
+## 2026-12-26: "super laggy" walking in split screen (user, 2 phones), fixed
+- Cause (older than that day): 30 physics steps, 60 pictures, the eye between two steps guessed from the speed (`player.gd _glide_cam`, removed). Every change of speed (guest, wall, thumb at the rim) threw the view 10-24 cm and back.
+- Now as many steps as pictures (`pane.gd _set_rate`), also for two players, whose rate the shell sets, too (`_pace()` is gone). Run starts at 0.95 of the stick, ends at 0.86.
+- Pretend thumb, 2 players: pictures that go backwards 43 -> 0. Four still 60 on the charger, 30 with 20 ms extra work per step. Test: `tasks/local/walk/` (log_eye.py patches a COPY of the game, phones_thumb.gd = P=, even.py reads the csv).
+- Waiting for the user's try with real phones.
+
+## 2026-12-26, later: still "very stuttery" with real phones -> turning
+- The walking tests never looked at the turning. The page sent looks every 24 ms, pictures come every 17: about 40 % of the pictures got no turn. Now sent with each touch (`index.html`), and `pane.gd _even()` spreads it (house only, about 0.04 s later). Pretend phones: 40 % -> 0 %.
+- Recorder: `-- --trace` on the game (or TR=<folder> two.sh), read with `python3 -I tasks/local/walk/trace.py`. NOT yet confirmed with real phones.
+- Recording of a real round (1 phone moving, 47 s): pictures an even 60, turning 4 % without a turn, but running went on/off 130 times (thumb lifted and pushed to the rim again), each time the view zoomed 70 <-> 78. User's own finding. Now no running zoom in split screen (`player.gd _physics_process`), solo and online keep it. Waiting for the user's verdict.
+- User: "still an FOV toggle from standing to walking". Pictures compared on the spot (walking speed 0): no zoom left. It was the speed: 0 -> 3.2 -> 6 m/s within five pictures. Now `player.gd _momentum()` in split screen changes it by at most THUMB = 35 m/s2 (walk 0.09 s, run 0.17 s, same to stop). Solo and online unchanged. Waiting for the user's verdict.
+- User's idea, replaces "no running zoom": the zoom is back, with a cooldown (`player.gd _think_run()`: RUN_IN 0.25 s, RUN_OUT 0.6 s, RUN_FADE 0.4 s; arms, too; split screen only). On their recorded thumb: running switched 28 times in 9 s, the zoom once. The soft speed (THUMB) stays: that part is movement, not looks. Waiting for the user's verdict.
+- User: the zoom with cooldown still stutters. No zoom at all for standing/walking/running in split screen; the cooldown is only for the arms now. Their recording at the changes of speed: pictures even (17 ms), speed and turning smooth. Next suspects if it is still there: the arms, the soft speed itself.
+
+## 2026-12-26, evening: stutter at collisions and on the screen (plan there-is-a-fundamental-swirling-fog-...)
+- **Corners:** Godot calls off a whole step that touches two walls; with the soft start that was move / stand / move. `player.gd _ready()`: `floor_block_on_wall = false` in a pane (slopes of 55-80 degrees still cannot be climbed).
+- **Walls:** the soft speed (`_soften()`, THUMB) lies before the collisions, in the body's own directions; a wall only takes the part into it. Full sliding speed after at most 0.15 s (was calculated 0.4 s and more).
+- **Guests:** `_squeeze()` in a pane brakes softly (GUEST_*): 0.78 m/s per step at most, solo 2.3 down and 4.5 up.
+- **Screen:** copies and window had clocks of their own, pictures were shown twice / left out. `shell.gd _aim()` measures how long pictures lie there, `pane.gd _nudge()` moves the copy; a second early picture waits for the next refresh (`Copy.pics`). `trace.py` had always said 0 % (a statement stood behind a `#`).
+- **Measured** (charger, recorded thumbs `walk/round_1359` replayed, 3 x 20 s, after the first 3 s): repeats per 10 s player 1 2-39 -> 0-1, player 2 13-29 -> 1-2; touch to picture 33 ms as before. Four: 60 for all after the start, 1-4 repeats each in about 15 s. Speed flips at walls about the same number (thumb wobbles at walls), of the single stops only turning round is left.
+- The turning is uneven by about 1 px; the recorder now has the phone's own time (`ts`), so a new recording tells finger from Wi-Fi.
+- Tests: `walk/wall.gd` (headless: walls, corner, slope, guest), `walk/phones_replay.gd` (P=). NOT yet tried with real phones.
+- **THE zoom the user kept seeing (standing -> walking), fixed:** `room_sight.gd` sets `cam.cull_mask` right before drawing whenever the eye has moved 0.1 m; Godot then resets the camera's lens, so tall.gd's widened one was lost: single pictures 1.7x too large. Now `_look()` calls `Settings.tall.lens()` again. Real pictures while walking: 7 jumps in 60 -> 0. The recorder never showed it: it wrote `cam.fov`, not the lens drawn with.

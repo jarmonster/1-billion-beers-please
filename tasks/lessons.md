@@ -232,3 +232,14 @@
 - **Builds (2026-12-24):** the game reads `sounds/**` raw (`load_from_file`), so every sound's `.import` says `importer="keep"`, else it is missing in an exported build. New sound: `printf '[remap]\n\nimporter="keep"\n' > sounds/<file>.import`. Build: `<godot> --headless --path . --export-release "macOS" "builds/mac/1 Billion Beers Please.zip"` (and "Windows", `builds/windows/... .exe`).
 - **Never write DEPTH or use `discard` in a world shader** (M1 and most laptop chips): it switches off hidden surface removal, so every wall behind a wall is lit and painted. psx.gdshader did (exact depth): it cost two thirds of the picture time. The same depth can be set per corner in vertex(); rare dithering gets its own shader (character.gd `ghost_shader()`).
 - Two players tied side by side (`pinned`) must not block each other's clicks: player.gd `_under()` skips them.
+
+## Speed of the split screen (2026-12-26)
+- The load is triangles, not pixels: half the resolution gained nothing. One mesh or MultiMesh over the whole house is always worked out in full, cut it or fill it per picture.
+- `get_image()` waits for the chip. Fetched right before the NEXT picture is drawn, the scripts run meanwhile.
+- Copies that each choose their own rate steal the chip from the slowest one: one rate for all.
+- `Engine.get_frames_per_second()` is up to a second old: after a change of the rate wait before judging it.
+- Never `quit()` while things load in the background (it hangs in WorkerThreadPool): a hidden process kills itself.
+- A steady 60 pictures/s says nothing about smooth walking: measure how far the eye moves from picture to picture, with a wobbling thumb, at guests and walls (`tasks/local/walk/`). Never guess positions ahead from the speed; one step per picture.
+- Soften what the player WANTS, before the collisions, never what is left after them. And look at the raw steps (asked / moved / hits) before believing a cause: `wall_min_slide_angle` does nothing in grounded mode, `floor_block_on_wall` was it.
+- Two programs with 60 pictures/s each are not in step: count the pictures shown twice, and lock one to the other. Check the measuring script on a case with a known answer.
+- `Camera3D.cull_mask = ...` resets a perspective set through the RenderingServer (tall.gd): widen again after it. And when the user says they SEE something, compare real pictures, not the game's own variables.

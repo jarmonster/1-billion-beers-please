@@ -1,5 +1,6 @@
 # The menu's diorama: the flatmates behind the drinks table in the living room, the DJs and LED wall at the back, the
 # game's name on a pub sign above. The camera slides along the table; every page has its own things standing on it.
+# The trophy shelf hangs on the back wall (page "statues": acts/statue_page.gd, the camera flies there).
 # menu.gd drives it: go(), focus(), smash(), restore(), set_glass(), cheer(); co-op: set_lobby(), lobby_screen().
 extends Node3D
 
@@ -26,7 +27,10 @@ const VIEWS := {
 	"play": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],   # these two: the menu's spot, other things on it
 	"together": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],
 	"lobby": [Vector3(0, 1.0, 5.0), Vector3(0, 0.74, 1.8)],
+	"statues": [Vector3(-3.95, 2.27, -3.62), Vector3(-3.95, 2.25, -6.0)],
 }
+const Shelf = preload("res://scripts/props/trophy_shelf.gd")
+const SHELF_AT := Vector3(-3.95, 1.72, -5.99)   # its lower edge, over the heads, left of the speakers
 const SHARED := ["menu", "play", "together"]
 const LOBBY_Z := 1.8       # the players stand in front of the table
 const LOBBY_GAP := 0.9
@@ -48,6 +52,7 @@ var _focus: Dictionary = {}
 var _spot := SpotLight3D.new()
 var _wash: Array[OmniLight3D] = []
 var _sign: Node3D
+var shelf: Node3D
 var _mates: Array = []     # [{c, wait, yaw}]
 var _shards: Array = []    # [{node, v, w, t}]
 var _foam: Material
@@ -212,6 +217,8 @@ func _people() -> void:
 		c.visible = _view != "lobby"
 		_mates.append({"c": c, "wait": 2.5 + i * 0.7, "yaw": 0.0})
 		await get_tree().process_frame
+	_hang_shelf()
+	await get_tree().process_frame
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for i in 5:
@@ -223,6 +230,17 @@ func _people() -> void:
 		var c := _person(Templates.random_guest(rng), Vector3(s * 0.55, 0, -4.95))
 		c.set_dance(4)
 		await get_tree().process_frame
+
+# The same shelf as in Nico's room, with what has been won so far.
+func _hang_shelf() -> void:
+	shelf = _put((load("res://scripts/acts/trophies.gd") as GDScript).SHELF.type, SHELF_AT)
+	Shelf.fill(shelf, Settings.statues.keys())
+	var l := OmniLight3D.new()   # so that it shows from the drinks table
+	l.position = SHELF_AT + Vector3(0, 0.85, 1.5)
+	l.omni_range = 2.6
+	l.light_color = Color(1.0, 0.86, 0.66)
+	l.light_energy = 1.3
+	add_child(l)
 
 func _person(look: Dictionary, at: Vector3) -> Character:
 	var c: Character = Character.new()

@@ -275,14 +275,14 @@ function unpress(id, el) {
   if (!held[id]) return;
   if (--held[id] === 0) { delete held[id]; send({ t: 'b', id: id, on: 0 }); if (el) el.classList.remove('down'); }
 }
-var stickOut = { x: 0, y: 0, dirty: false, at: 0 }, lookOut = { x: 0, y: 0, at: 0 }, volOut = { dirty: false, at: 0 };
+var stickOut = { x: 0, y: 0, dirty: false, at: 0 }, lookOut = { x: 0, y: 0, at: 0 }, moved = 0, volOut = { dirty: false, at: 0 };
 function flush(force) {
   var now = performance.now();
   if (stickOut.dirty && (force || now - stickOut.at >= 34)) {
     send({ t: 's', x: stickOut.x, y: stickOut.y }); stickOut.dirty = false; stickOut.at = now;
   }
-  if ((lookOut.x || lookOut.y) && (force || now - lookOut.at >= 17)) {
-    send({ t: 'l', x: +lookOut.x.toFixed(1), y: +lookOut.y.toFixed(1) }); lookOut.x = lookOut.y = 0; lookOut.at = now;
+  if ((lookOut.x || lookOut.y) && (force || now - lookOut.at >= 6)) {
+    send({ t: 'l', x: +lookOut.x.toFixed(1), y: +lookOut.y.toFixed(1), ts: Math.round(moved) }); lookOut.x = lookOut.y = 0; lookOut.at = now;
   }
   if (volOut.dirty && (force || now - volOut.at >= 34)) {
     send({ t: 'v', x: +volume.toFixed(3) }); volOut.dirty = false; volOut.at = now;
@@ -383,7 +383,7 @@ function move(id, x, y) {
     if (d > R) { vx *= R / d; vy *= R / d; }
     stickOut.x = +(vx / R).toFixed(3); stickOut.y = +(vy / R).toFixed(3); stickOut.dirty = true;
     $('#knob').style.transform = 'translate(' + vx + 'px,' + vy + 'px)';
-    $('#stick').classList.toggle('run', d / R >= 0.95);
+    var st = $('#stick'); st.classList.toggle('run', d / R >= (st.classList.contains('run') ? 0.86 : 0.95));   // pane.gd RIM
   } else if (f.kind === 'right') {
     if (f.mode === 'done') return;
     if (f.still && f.drinks) f.mode = 'look';   // drinking: held until lifted, the finger may look about
@@ -484,7 +484,9 @@ document.addEventListener('touchstart', function (e) {
 }, { passive: false });
 document.addEventListener('touchmove', function (e) {
   if (!isField(e)) e.preventDefault();
+  moved = e.timeStamp;   // only for the Mac's recorder (trace.gd)
   each(e, function (t) { move(t.identifier, t.clientX, t.clientY); });
+  flush();   // at once: a timer of its own made lumps out of an even turn
 }, { passive: false });
 document.addEventListener('touchend', function (e) {
   if (!isField(e)) e.preventDefault();

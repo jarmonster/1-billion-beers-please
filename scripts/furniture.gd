@@ -11,6 +11,10 @@ const PATH := "res://data/furniture.json"
 
 static var items: Array = []
 static var _loaded := false
+# This night only (acts/acts.gd prepare()), never saved: more pieces, and id -> {pos, rot_y, level} for some that stand elsewhere.
+static var extra: Array = []
+static var patch := {}
+static var skip := {}   # id -> true: not there tonight
 
 static func load_data(force := false) -> void:
 	if _loaded and not force:
@@ -49,7 +53,13 @@ static func next_id() -> int:
 
 static func build(h) -> void:
 	load_data()
-	for e: Dictionary in items:
+	for e0: Dictionary in items + extra:
+		if skip.has(int(e0.id)):
+			continue
+		var e := e0
+		if patch.has(int(e0.id)):
+			e = e0.duplicate()
+			e.merge(patch[int(e0.id)], true)
 		if h.shows(int(e.level)):
 			place(h, e)
 			if Pace.due(): await Pace.rest(h)

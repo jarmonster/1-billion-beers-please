@@ -1,0 +1,21 @@
+[
+ {"id": 2700, "type": "bed_double", "level": 1, "pos": [8.87, 0.0, 13.75], "rot_y": 90, "color": "#d0508a", "size": null},
+ {"id": 2701, "type": "lr_frames", "level": 1, "pos": [7.815, 1.15, 13.75], "rot_y": 90, "color": "#e8d8c0", "size": [1.6, 1.0, 0.03]},
+ {"id": 2702, "type": "wardrobe", "level": 1, "pos": [8.09, 0.0, 10.4], "rot_y": 90, "color": "#e8d8d0", "size": null},
+ {"id": 2703, "type": "lr_lamp2", "level": 1, "pos": [8.1, 0.0, 12.6], "rot_y": 0, "color": "#ffb0c8", "size": null},
+ {"id": 2704, "type": "lr_shoes", "level": 1, "pos": [8.85, 0.0, 11.3], "rot_y": 70, "color": null, "size": null},
+ {"id": 2705, "type": "rb_vanity", "level": 1, "pos": [12.03, 0.0, 10.07], "rot_y": 0, "color": null, "size": null},
+ {"id": 2706, "type": "chair_wood", "level": 1, "pos": [11.95, 0.0, 10.75], "rot_y": 190, "color": null, "size": null},
+ {"id": 2707, "type": "lr_shelf", "level": 1, "pos": [12.43, 0.0, 11.65], "rot_y": -90, "color": "#d8a870", "size": null},
+ {"id": 2708, "type": "rb_pinboard", "level": 1, "pos": [12.59, 1.15, 13.15], "rot_y": -90, "color": null, "size": [1.5, 1.0, 0.03]},
+ {"id": 2709, "type": "lr_armchair", "level": 1, "pos": [12.05, 0.0, 12.8], "rot_y": -80, "color": "#d8902a", "size": null},
+ {"id": 2710, "type": "lr_beanbag", "level": 1, "pos": [11.9, 0.0, 13.98], "rot_y": -135, "color": "#7a3aa0", "size": null},
+ {"id": 2711, "type": "lr_coffee_crate", "level": 1, "pos": [11.15, 0.0, 13.5], "rot_y": 90, "color": null, "size": null},
+ {"id": 2712, "type": "lr_top1", "level": 1, "pos": [11.15, 0.42, 13.5], "rot_y": 90, "color": null, "size": null},
+ {"id": 2713, "type": "lr_rug3", "level": 1, "pos": [11.2, 0.0, 13.45], "rot_y": 0, "color": "#b04070", "size": null},
+ {"id": 2714, "type": "lr_hanging", "level": 1, "pos": [12.3, 1.55, 14.35], "rot_y": 0, "color": null, "size": [1.0, 1.25, 1.0]},
+ {"id": 2715, "type": "lr_floorcushion", "level": 1, "pos": [10.0, 0.0, 14.2], "rot_y": 25, "color": "#d03870", "size": null},
+ {"id": 2716, "type": "lr_fairy", "level": 1, "pos": [12.59, 2.2, 13.15], "rot_y": -90, "color": "#ff9ab0", "size": [2.6, 0.35, 0.05]},
+ {"id": 2717, "type": "lr_books", "level": 1, "pos": [9.7, 0.0, 12.4], "rot_y": 20, "color": null, "size": null},
+ {"id": 2718, "type": "poster_sunset", "level": 1, "pos": [8.55, 1.5, 9.81], "rot_y": 0, "color": null, "size": null}
+]
