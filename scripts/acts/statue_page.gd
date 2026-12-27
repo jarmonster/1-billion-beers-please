@@ -130,8 +130,8 @@ func _pick(i: int) -> void:
 	var won: bool = Settings.statues.has(s.id)
 	_title.text = str(s.title).to_upper()
 	_title.modulate = GOLD if won else Color(1, 1, 1, 0.7)
-	_what.text = s.text
-	_when.text = "Won on " + str(Settings.statues[s.id]) if won else "Not won yet"
+	_what.text = "%s (%s)" % [s.text, Settings.statues[s.id]] if won else str(s.text)
+	_when.text = s.caption if won else "Not won yet"
 	_when.modulate = Color(1, 1, 1, 0.65)
 
 func _process(dt: float) -> void:

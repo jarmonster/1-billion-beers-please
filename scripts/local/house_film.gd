@@ -8,7 +8,7 @@ const Look = preload("res://scripts/local/shell_look.gd")
 const Tape = preload("res://scripts/menu/tape.gd")
 const PATH := "res://data/local/house_%s.film"
 const FILMS := ["a", "c", "d"]
-const JOKES := {"a": "The first guest is three hours early.", "c": "Please do not lean on it.", "d": "Johannes is the boss."}
+const JOKES := {"a": "The first guest is three hours early.", "c": "Please do not lean on it."}
 const HURRY := 2.4       # build speed once the game is ready
 const JOKE_AT := 1.6     # s
 const FLASH := 0.3       # s the light at the end takes to go
@@ -132,7 +132,7 @@ func _draw() -> void:
 		_title.scale = Vector2(u, u)
 		_title.modulate.a = a
 		Look.move(_title, Vector2(_title.rect().size.x * 0.5 + 7.0, 16.0))
-	if _all > JOKE_AT and a > 0.0:
+	if _all > JOKE_AT and a > 0.0 and JOKES.has(_id):
 		var px := int(size.y * 0.03)
 		var x := size.x * 0.5 if _title == null else size.y / 240.0 * (_title.rect().size.x * 0.5 + 7.0)
 		Look.say(self, _font, Vector2(x, size.y * (0.957 if _title == null else 0.145)), JOKES[_id], px, Color(1.0, 0.95, 0.85, a))
