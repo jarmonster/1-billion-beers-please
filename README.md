@@ -10,7 +10,7 @@ Your job: **keep the party alive** without getting it shut down. Or getting carr
 
 ![The house at night](docs/readme/house.png)
 
-**Contents:** [A night](#a-night) · [Meters](#the-meters) · [The fun formula](#how-fun-is-calculated) · [Tasks](#tasks) · [Bar, shots, games and fights](#things-to-do) · [Flatmates](#the-flatmates) · [Guests](#the-guests) · [Rare events and secrets](#rare-events-and-secrets) · [Controls](#controls) · [Start the game](#how-to-start-it) · [Co-op and duo jobs](#co-op-for-2-to-4-players) · [One screen, phones as controllers](#local-co-op-on-one-screen)
+**Contents:** [A night](#a-night) · [Three acts](#the-night-in-three-acts) · [Statues](#the-statue-shelf) · [Meters](#the-meters) · [The fun formula](#how-fun-is-calculated) · [Tasks](#tasks) · [Bar, shots, games and fights](#things-to-do) · [Flatmates](#the-flatmates) · [Guests](#the-guests) · [Rare events and secrets](#rare-events-and-secrets) · [Controls](#controls) · [Start the game](#how-to-start-it) · [Co-op and duo jobs](#co-op-for-2-to-4-players) · [One screen, phones as controllers](#local-co-op-on-one-screen)
 
 ---
 
@@ -45,6 +45,67 @@ You start at the shot table with a queue of guests in front of you. After that t
 
 </details>
 
+### The night in three acts
+
+![How much night? Three acts or just the party](docs/readme/acts_menu.png)
+
+Alone on BABY and NORMAL you choose how much night you want: **three acts**, or **just the party**. PRO and co-op are always just the party.
+
+| | | |
+|---|---|---|
+| **1. Set up** | 4 minutes | Clear the living room, bring the game tables into place, stock the bar, lock the rooms |
+| **2. The party** | 10 or 14 minutes | The night as described below. The better the set-up, the better it starts |
+| **3. Clean up** | 4 minutes | Everything back where it was, before Marc comes. He is the landlord |
+
+![Carrying the sofa round the corner of the stairs with a flatmate](docs/readme/acts_stairs.png)
+
+**Set up.** Sofas and tables are too heavy for one: grab one end and the nearest flatmate takes the other. On the stairs they go on their side to get round the corner. The living room furniture goes into the flatmates' rooms. A full room locks itself. Every flatmate has a furnished room of their own, and only now and in the clean-up do you get to see them.
+
+If you leave something undone, the party feels it: more danger and stress and less fun at the start, an empty bar, or a game table that only turns up after three minutes.
+
+| | |
+|---|---|
+| ![The list of things to clean up](docs/readme/acts_cleanup.png) | ![Marc, the landlord, at the front door](docs/readme/acts_marc.png) |
+| The morning after: bottles, puddles, trash bags, open windows | Marc. He would like to have a look around |
+
+**Clean up.** You only get this far if you survive the party. The DJs are gone, and you are as drunk as you were when it ended. You sober up only half as fast as during the party. A perfect clean-up takes away nine tenths of your danger and stress. Then Marc walks through the house, and everything he finds adds danger. **At 100 he throws you out** and the night scores nothing.
+
+![The night in figures: five parts and the score](docs/readme/acts_score.png)
+
+**The score** goes from 0 to 100.
+
+<details>
+<summary>What Marc counts and how the score works (spoilers)</summary>
+
+| Marc finds | Danger |
+|---|---|
+| A piece of furniture in the wrong place | +6 each |
+| Puke | +10 |
+| Cigarette smoke | +5 |
+| Trash bags | +5 |
+| Bottles | +1 each, at most 20 |
+
+Score = (fun + drunk - half of the danger - a quarter of the stress) / 2 + a fifth of your aura. Drunk counts up to 100.
+
+</details>
+
+### The statue shelf
+
+![The shelf with all eight statues](docs/readme/statues.png)
+
+Eight statues to win for good. They stand on a shelf in your room and in the main menu. Those you have not won yet are only shadows.
+
+| Statue | For |
+|---|---|
+| Guanyin with 100 hands | 30 guests served in one night |
+| Saint | Survived without a drink or a cigarette |
+| Black lung | 6 cigarettes in one night |
+| Combo star | 6 in a row at beer pong or rage cage |
+| Pacifist | 3 fights stopped in one night |
+| Dirty dancing | 20 hits in a row in a dance for two |
+| Iron liver | 5 minutes very drunk, no blackout |
+| Diplomat | Only good conversations, no fight |
+
 ### How it ends
 
 ![The six ending screens](docs/readme/endings.png)
@@ -56,6 +117,7 @@ You start at the shot table with a queue of guests in front of you. After that t
 | **WACK** | On PRO also: you sobered up |
 | **BUSTED** | The police came and you said the wrong thing |
 | **WASTED** | The ambulance had to come a second time |
+| **EVICTED** | Three acts only: Marc found too much |
 
 You can also give up from the Esc menu. After an ending, the next morning's group chat tells you what you did.
 
@@ -96,7 +158,7 @@ No bars, no numbers. Your party is a boombox, your liver and somebody else's hea
 A liver fills with yellow. Full means 110 drunk, and that is a **blackout**. From 77 it turns green and wobbles like jelly, and near the top it foams over and spits. On PRO a line shows how drunk you have to stay. Below it, the line blinks red.
 
 - **Up:** beer sip +4, long drink sip +5, cup +12, shot +14 (+9 for a shot at the door)
-- **Down:** 0.07 per second
+- **Down:** 0.07 per second, half of that in the clean-up
 
 ### Stress: hidden
 
@@ -200,7 +262,7 @@ Finishing a task only stops the bleeding. Fun comes from music and from the good
 
 ## Tasks
 
-A new one comes due every 18 to 40 seconds (longer on BABY). With fewer than two open the next one comes sooner, and no new one appears while eight are waiting. The ticket turns redder the longer you leave it.
+A new one comes due every 18 to 40 seconds (longer on BABY). With fewer than two open the next one comes sooner, and no new one appears while eight are waiting. The ticket turns redder the longer you leave it, and it tells you where to go. A bar shift always hangs on the far left.
 
 | Task | What you do | Hurts | Red after | Who | Next-task chance |
 |---|---|---|---|---|---|
@@ -233,7 +295,7 @@ The percentages assume all ten random tasks are possible and have waited equally
 
 </details>
 
-**Do it yourself or send somebody?** Doing it yourself, quickly, makes you more radiant but adds stress. Texting a flatmate costs a little stress, and an open task counts only 40% while somebody is on it.
+**Do it yourself or send somebody?** Doing it yourself, quickly, makes you more radiant but adds stress. Texting a flatmate costs a little stress, and an open task counts only 40% while somebody is on it. Do not overdo it: from the third order within a minute, each one makes you more stinky (-6 aura).
 
 | | |
 |---|---|
