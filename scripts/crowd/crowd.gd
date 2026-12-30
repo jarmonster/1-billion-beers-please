@@ -771,7 +771,10 @@ func release_bathroom(who: Node3D) -> void:
 
 # Door rule (door.gd): shut while the hero who reserved it is at the toilet. Not as soon as they are inside the
 # room rect: on the threshold the closing leaf pushed them back out, it reopened, and they never got in.
+# Never with a player inside: whoever walked in meanwhile gets out again.
 func bathroom_locked(key: String) -> bool:
+	if _player_in(key):
+		return false
 	if Net.client():
 		var i := _bath_keys().find(key)
 		return i >= 0 and _net_locked & (1 << i) != 0

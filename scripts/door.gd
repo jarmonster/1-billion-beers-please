@@ -7,6 +7,7 @@ extends Node3D
 
 const T = preload("res://scripts/psx_textures.gd")
 const OPEN_DIST := 1.8
+const SWING := 1.3       # m from the middle of the opening: a player there would be hit by the closing leaf
 const OPEN_ANGLE := deg_to_rad(95.0)
 const OPEN_TIME := 0.35
 const JAMB := 0.03     # jamb lining inside the opening
@@ -205,7 +206,7 @@ func _physics_process(dt: float) -> void:
 	if bath_key != "":
 		if _crowd == null:
 			_crowd = get_tree().get_first_node_in_group("crowd")
-		if _crowd != null and _crowd.bathroom_locked(bath_key):
+		if _crowd != null and _crowd.bathroom_locked(bath_key) and not (t > 0.0 and _in_the_way()):
 			open = false
 			t = move_toward(t, 0.0, dt / OPEN_TIME)
 			leaf.rotation.y = sign_ * OPEN_ANGLE * smoothstep(0.0, 1.0, t)
@@ -232,6 +233,10 @@ func _physics_process(dt: float) -> void:
 	# +angle about y swings local +x toward -z: player on the +z side => positive (leaf swings away)
 	leaf.rotation.y = sign_ * OPEN_ANGLE * smoothstep(0.0, 1.0, t)
 	_solid()
+
+# A player on the threshold: a bathroom's door does not lock itself against them.
+func _in_the_way() -> bool:
+	return Net.players().any(func(p: Node3D) -> bool: return p.global_position.distance_to(centre) < SWING)
 
 # An open leaf blocks only the player (layer 12): the navmesh does not know open leaves, guests got wedged behind them.
 func _solid() -> void:

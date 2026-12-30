@@ -584,7 +584,7 @@ func _process(dt: float) -> void:
 				continue
 		elif Engine.get_process_frames() % 30 == 0:
 			var party := get_tree().get_first_node_in_group("party")
-			var hot: float = snappedf(party.heat(k.id), 0.05) if party != null else 0.0
+			var hot: float = snappedf(party.heat(k.id), 0.005) if party != null else 0.0
 			if hot != k.heat:
 				if floorf(hot * 3.0) > floorf(k.heat * 3.0):
 					k.knock(0.05)

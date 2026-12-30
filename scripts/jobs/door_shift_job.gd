@@ -248,7 +248,7 @@ func _waiting_step() -> String:
 	if Settings.practice:
 		return "Guests want in: shot shift at the outside table"
 	var p := _party()
-	var secs := ceili(_left * (p.patience() if p != null else 1.0) / 5.0) * 5
+	var secs := ceili(_left * (p.patience() if p != null else 1.0))
 	return "Guests want in: shot table (%d s more waiting)" % secs
 
 # Co-op: one is at the table and guests are still waiting: the second may click.
