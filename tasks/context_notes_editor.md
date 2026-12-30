@@ -5,7 +5,7 @@
 > Then they say: *"Execute tasks/context_notes_editor.md"*.
 
 ## Context
-- **Project:** Godot 4.6.3 first-person PS1/PS2-style house-party game modelled on the user's real house. Location: `/Users/deerman/Desktop/projects/game`, no git.
+- **Project:** Godot 4.6.3 first-person PS1/PS2-style house-party game modelled on the user's real house. Location: `/Users/deerman/projects/game`, no git.
 - **Engine and rendering:** Jolt physics, 320×240 viewport stretched to a 1280×960 window.
 - **How the house is built:** in code, by `scripts/house_builder.gd`, from data in `scripts/house_layout.gd` (`L`).
 - **Interior finishes and furniture:** `scripts/interior/{living_room,bathroom,hallways,balcony,lights}.gd`. Each has a `static func build(h)` and is listed in `house_builder.INTERIOR`.

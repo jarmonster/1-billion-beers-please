@@ -558,6 +558,8 @@ func _serve(o: Dictionary) -> void:
 		s._say_why("Take one from the bar" if item == o.want else "They want " + ("a beer" if o.want == "beer" else "a long drink"))
 		return
 	_perform("give", p, o.anchor.global_position)   # first: it shows the drink leaving the hand
+	var okay: bool = p.held.has_meta("okay")   # (bar_shift_job.gd _pay)
+	var share: float = s.OKAY if okay else 1.0
 	p.take().queue_free()
 	var mine: Array = _by[p]
 	var now := Time.get_ticks_msec()
@@ -565,12 +567,12 @@ func _serve(o: Dictionary) -> void:
 	var party := _party()
 	_served += 1
 	party.event("served")
-	var got: float = party.bar_serve(mine[1] if quick else 0, FUN[Settings.difficulty])
-	party.gain_aura(AURA.y if quick else AURA.x)
+	var got: float = party.bar_serve(mine[1] if quick else 0, FUN[Settings.difficulty] * share)
+	party.gain_aura((AURA.y if quick else AURA.x) * share)
 	mine[0] += 1
-	mine[1] = mine[1] + 1 if quick else floori(mine[1] / 2.0)
+	mine[1] = mine[1] + int(not okay) if quick else floori(mine[1] / 2.0)
 	mine[2] = now
-	Net.flash(p, ("x%d  " % mine[1] if mine[1] > 1 else "") + "+%.1f fun" % got, 1.2)
+	Net.flash(p, ("Just okay.  " if okay else "") + ("x%d  " % mine[1] if mine[1] > 1 else "") + "+%.1f fun" % got, 1.2)
 	_remove(o)
 
 # Pouring and handing over, seen by the others: here at once, on their computers through the board.
@@ -628,7 +630,7 @@ func _keg(k: Node) -> void:
 	if ok or float(g.result.get("amount", 0.0)) > 0.0:   # a spill costs a serving too
 		_change("long", -1)
 	if ok and p.held == null:
-		Net.as_player(p, func() -> void: s._give(Catalog.make("long_drink", k.colour), "long"))
+		Net.as_player(p, func() -> void: s._give(s.long_drink(k.colour, g.result), "long"))
 
 # ---------- the stock ----------
 

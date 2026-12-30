@@ -1,11 +1,15 @@
 # Pour a drink (overlay at the bar): hold Space / LMB / E to pour (the flow speeds up while held); release inside the
-# narrow band. Overflow = spill = fail. result = {"amount": fill 0..1}.
+# narrow green band; in the thin yellow rim beside it the drink is just okay: it can be served, but gives much less
+# (bar_shift_job.gd OKAY). Overflow = spill = fail. result = {"amount": fill 0..1, "okay": in the yellow}.
 # Only the rules live here. What it looks like: pour/fizz.gd (interface: pour/view.gd).
 extends "res://scripts/minigames/minigame.gd"
 
 const Sfx = preload("res://scripts/sfx.gd")
 
 const View = preload("res://scripts/minigames/pour/fizz.gd")
+
+const RIM := 0.6         # the yellow on each side, of the green's half ...
+const RIM_MAX := 0.021   # ... at most (the tutorial's green is wide)
 
 var _col := Color(0.3, 0.13, 0.05)
 var _fill := 0.0
@@ -45,6 +49,9 @@ func begin(c: Dictionary) -> void:
 	_hint.size.x = 320.0   # again: it grew for the default font
 	result = {"amount": 0.0}
 
+func _rim() -> float:
+	return minf(_half * RIM, RIM_MAX)
+
 func decided() -> bool:
 	return _over
 
@@ -72,12 +79,12 @@ func _process(dt: float) -> void:
 		_late -= dt
 		h = _was
 	if _over:
-		_view.update(_fill, false, _band, _half, dt)
+		_view.update(_fill, false, _band, _half, _rim(), dt)
 		return
 	if not _armed:
 		_armed = not h
 		_was = h
-		_view.update(_fill, false, _band, _half, dt)
+		_view.update(_fill, false, _band, _half, _rim(), dt)
 		return
 	if h:
 		_held_t += dt
@@ -86,12 +93,13 @@ func _process(dt: float) -> void:
 			_fill = 1.0
 			_finish(false, "SPILLED!")
 	elif _was and _fill > 0.02:
-		var ok := absf(_fill - _band) <= _half
-		_finish(ok, "PERFECT!" if ok else ("TOO LITTLE" if _fill < _band else "TOO MUCH"))
+		var off := absf(_fill - _band)
+		var ok := off <= _half + _rim()
+		_finish(ok, "PERFECT!" if off <= _half else "JUST OKAY" if ok else ("TOO LITTLE" if _fill < _band else "TOO MUCH"))
 	elif _was:   # only a tap: pour on with the next press
 		_held_t = 0.0
 	_was = h
-	_view.update(_fill, _was and not _over, _band, _half, dt)
+	_view.update(_fill, _was and not _over, _band, _half, _rim(), dt)
 
 # Every way out comes past here or takes the view out of the tree: it puts the player's arms back in both cases.
 func end(success: bool) -> void:
@@ -104,10 +112,10 @@ func _finish(ok: bool, text: String) -> void:
 	_won = ok
 	if not ok:
 		Sfx.growl(self)
-	_view.finish({"PERFECT!": "perfect", "TOO LITTLE": "little", "TOO MUCH": "much"}.get(text, "spill"))
-	result = {"amount": _fill}
+	_view.finish({"PERFECT!": "perfect", "JUST OKAY": "okay", "TOO LITTLE": "little", "TOO MUCH": "much"}.get(text, "spill"))
+	result = {"amount": _fill, "okay": text == "JUST OKAY"}
 	_msg.text = text
 	_hint.visible = _msg.position.y + 12.0 < _hint.position.y
-	_msg.add_theme_color_override("font_color", Color(0.4, 1, 0.4) if ok else Color(1, 0.3, 0.3))
+	_msg.add_theme_color_override("font_color", Color(1, 0.85, 0.2) if result.okay else Color(0.4, 1, 0.4) if ok else Color(1, 0.3, 0.3))
 	await get_tree().create_timer(0.9).timeout
 	end(ok)

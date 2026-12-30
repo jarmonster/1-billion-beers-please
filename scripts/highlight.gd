@@ -136,6 +136,18 @@ func _light(n: Node) -> void:
 	var s := {"mat": ShaderMaterial.new(), "nodes": [], "k": 0.0, "on": true}
 	var mat: ShaderMaterial = s.mat
 	mat.shader = _mesh_shader
+	s.nodes.append_array(copies(list, mat))
+	if list.is_empty() and not box.is_empty():
+		mat.shader = _soft_shader
+		var haze := _haze(box[1])
+		_skin(n, haze, mat, 1)
+		s.nodes.append(haze)
+		(s.nodes[0] as Node3D).global_transform = box[0]
+	_sets.append(s)
+
+# The copy of each mesh, wearing mat, as its child (also to_clear.gd).
+static func copies(list: Array, mat: Material) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
 	for mi: MeshInstance3D in list:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -144,20 +156,16 @@ func _light(n: Node) -> void:
 		mm.set_instance_transform(0, Transform3D.IDENTITY)
 		var copy := MultiMeshInstance3D.new()
 		copy.multimesh = mm
-		_add(s, mi, copy, mi.layers)
-	if list.is_empty() and not box.is_empty():
-		mat.shader = _soft_shader
-		_add(s, n, _haze(box[1]), 1)
-		(s.nodes[0] as Node3D).global_transform = box[0]
-	_sets.append(s)
+		_skin(mi, copy, mat, mi.layers)
+		out.append(copy)
+	return out
 
-func _add(s: Dictionary, parent: Node, g: GeometryInstance3D, layers: int) -> void:
-	g.material_override = s.mat
+static func _skin(parent: Node, g: GeometryInstance3D, mat: Material, layers: int) -> void:
+	g.material_override = mat
 	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.layers = layers
 	g.set_meta(SKIN, true)
 	parent.add_child(g)
-	s.nodes.append(g)
 
 # A person-shaped area gets a capsule, anything else a ball-ish box filler (an ellipsoid).
 func _haze(size: Vector3) -> MultiMeshInstance3D:

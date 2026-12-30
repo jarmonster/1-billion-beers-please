@@ -90,6 +90,7 @@ static func handle() -> MeshInstance3D:
 	return bar
 
 static func into_hands(who: Node3D, n: Node3D) -> void:
+	n.set_meta("no_hands", true)   # player.gd: furniture is carried without the first-person hands
 	if who.has_method("grip"):   # a friend's body
 		who.grip(n)
 	else:

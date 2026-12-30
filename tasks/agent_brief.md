@@ -1,6 +1,6 @@
 # Shared brief for all agents (playtest notes + editor batch)
 
-Project: Godot 4.6.3 first-person PS1-style house game at `/Users/deerman/Desktop/projects/game` (no git). 320×240 render stretched to 1280×960. House built in code by `scripts/house_builder.gd` from `scripts/house_layout.gd`.
+Project: Godot 4.6.3 first-person PS1-style house game at `/Users/deerman/projects/game` (no git). 320×240 render stretched to 1280×960. House built in code by `scripts/house_builder.gd` from `scripts/house_layout.gd`.
 
 ## Rules
 - **Only edit the files you own** (listed in your task). If you need a change elsewhere, say so in your final report.
@@ -8,9 +8,9 @@ Project: Godot 4.6.3 first-person PS1-style house game at `/Users/deerman/Deskto
 - Geometry (read `tasks/lessons.md`): parts interpenetrate rather than just touch; never leave coplanar faces of different materials; cut big surfaces into ~1 m pieces (BoxMesh subdivisions or several boxes): the affine PS1 warp distorts big triangles.
 - Never hardcode level heights or room edges: derive them from the layout API below. The house grew 1.7 m toward the garden: north edge is now `L.N = -1.7` (was 0).
 - Parse check before finishing (macOS has no `timeout`):
-  `perl -e 'alarm 90; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path /Users/deerman/Desktop/projects/game --quit-after 30 res://scenes/main.tscn 2>&1 | grep -iE "error|warn"` → must print nothing from your files.
+  `perl -e 'alarm 90; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --headless --path /Users/deerman/projects/game --quit-after 30 res://scenes/main.tscn 2>&1 | grep -iE "error|warn"` → must print nothing from your files.
 - Screenshots (optional, to check your work; keep it to a few):
-  `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --path /Users/deerman/Desktop/projects/game --fixed-fps 30 -s /private/tmp/claude-501/-Users-deerman-Desktop-projects-game/ec6484bb-eb5b-480a-a466-319ca23d8be5/scratchpad/shot.gd -- <SCRATCH>/<yourname> "x,y,z,yaw_deg,pitch_deg" ...` writes `<yourname>_0.png`, `_1.png`... (1280×960). Yaw 0 looks toward −z, yaw 90 toward −x, yaw −90 toward +x, 180 toward +z. Ignore the "Identifier not found: Settings" error from that script. PIL is broken; tile images with ffmpeg (`hstack`/`vstack`, `scale=480:360`) and view the result. `<SCRATCH>` = `/private/tmp/claude-501/-Users-deerman-Desktop-projects-game/ec6484bb-eb5b-480a-a466-319ca23d8be5/scratchpad`.
+  `perl -e 'alarm 120; exec @ARGV' /Applications/Godot.app/Contents/MacOS/Godot --path /Users/deerman/projects/game --fixed-fps 30 -s /private/tmp/claude-501/-Users-deerman-Desktop-projects-game/ec6484bb-eb5b-480a-a466-319ca23d8be5/scratchpad/shot.gd -- <SCRATCH>/<yourname> "x,y,z,yaw_deg,pitch_deg" ...` writes `<yourname>_0.png`, `_1.png`... (1280×960). Yaw 0 looks toward −z, yaw 90 toward −x, yaw −90 toward +x, 180 toward +z. Ignore the "Identifier not found: Settings" error from that script. PIL is broken; tile images with ffmpeg (`hstack`/`vstack`, `scale=480:360`) and view the result. `<SCRATCH>` = `/private/tmp/claude-501/-Users-deerman-Desktop-projects-game/ec6484bb-eb5b-480a-a466-319ca23d8be5/scratchpad`.
 - Old playtest notes (F notes, removed in round 38): `feedback/notes.json` (text, camera, yaw, aim, room) and `feedback/shots/note_NNN.png`. View the shots for your notes before implementing (scale them down with ffmpeg first).
 - Reference photos: `pictures/` (shrink HEIC/JPG with `sips -Z 1000 in --out <SCRATCH>/x.jpg` before viewing).
 - Final report: ≤ 150 words: files changed, anything the main session must do.

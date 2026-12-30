@@ -1,5 +1,6 @@
 # Act 1: the two DJs (crowd/djs.gd) carry their gear up and build it, piece by piece, while the player is busy. setup() hides
-# gear, show and DJs at once; they start when the middle of the living room is free, after LATEST s at the latest.
+# gear, show and DJs at once; they start when the middle of the living room is free, after LATEST s at the latest
+# (the crew then takes its things off it at once).
 # Co-op: the DJs walk on the host; a client only lets the pieces appear (net_stand).
 extends Node
 
@@ -8,7 +9,7 @@ const Prop = preload("res://scripts/props/prop.gd")
 const Film = preload("res://scripts/acts/films/film.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 
-const LATEST := 60.0
+const LATEST := 100.0
 const BUILD := 112.0       # s from their start until the last piece stands
 const SPEED := 1.9
 const WORK := 3.0          # s at a piece, at least
@@ -160,6 +161,9 @@ func _process(dt: float) -> void:
 	if not started:
 		if _t < LATEST and (_t < 2.0 or Engine.get_process_frames() % 30 != 0 or not _middle_free()):
 			return
+		var crew := get_parent().get_node_or_null("Crew")
+		if _t >= LATEST and crew != null:
+			crew.clear_middle()
 		started = true
 		_t0 = _t
 		print("dj setup starts at %d s" % int(_t))

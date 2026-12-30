@@ -68,6 +68,9 @@ var _line: StandardMaterial3D
 func _stands() -> Array:
 	return [Vector3(X, 0, Z), Vector3(-X, 0, Z), 0.0]
 
+func _steps() -> Array:   # one wall a second, so none hides the next; the last beat as in STEPS
+	return range(4, 39, 2)
+
 func _build() -> void:
 	faces_camera = false
 	led = 0.12

@@ -105,7 +105,7 @@ func tick(dt: float) -> void:
 	cam.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.004 * _kick
 	# in and out
 	at.x += 0.35 * (1.0 - come) * (1.0 - come)
-	at += (Vector3(0.12, -0.3, 0.05) if kind == "perfect" else Vector3(-0.45, 0, 0)) * gone * gone   # down to the right: there the hand comes up with it
+	at += (Vector3(0.12, -0.3, 0.05) if kind in ["perfect", "okay"] else Vector3(-0.45, 0, 0)) * gone * gone   # down to the right: there the hand comes up with it
 	cup.transform = Transform3D(Basis.from_euler(lean), at)
 	_spout.position = SPOUT + Vector3(0, 0.12, 0) * maxf(1.0 - come, gone)
 	_bar.position.y = -0.2 * gone

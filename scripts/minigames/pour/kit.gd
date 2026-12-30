@@ -38,6 +38,7 @@ var _dark: ColorRect
 var _hid := false         # the player's own arms are put away
 var _band := 0.7
 var _half := 0.035
+var _rim := 0.0
 
 # ---------- interface ----------
 
@@ -101,9 +102,10 @@ func setup(c: Color, band: float) -> void:
 		player.show_arms(false)
 	build()
 
-func update(fill: float, pouring: bool, band: float, half: float, dt: float) -> void:
+func update(fill: float, pouring: bool, band: float, half: float, rim: float, dt: float) -> void:
 	_band = band
 	_half = half
+	_rim = rim
 	t += dt
 	if over >= 0.0:
 		over += dt
@@ -358,17 +360,30 @@ func _draw_marks() -> void:
 	var a := cup.marks
 	var lo := _arc(_band - _half)
 	var hi := _arc(_band + _half)
+	var under := _arc(_band - _half - _rim)
+	var above := _arc(_band + _half + _rim)
+	var green := Color(0.3, 1.0, 0.3)
+	var yellow := Color(1.0, 0.85, 0.1)
 	for i in range(1, lo.size()):   # column by column: always whole pixels, at least one high
 		for x in range(int(lo[i - 1].x), int(lo[i].x)):
 			var k := (x + 0.5 - lo[i - 1].x) / (lo[i].x - lo[i - 1].x)
 			var y := roundf(lerpf(hi[i - 1].y, hi[i].y, k) - 0.5)
-			m.draw_rect(Rect2(x, y, 1, maxf(roundf(lerpf(lo[i - 1].y, lo[i].y, k) + 0.5) - y, 1.0)), Color(0.3, 1.0, 0.3, 0.5 * a))
+			var end := maxf(roundf(lerpf(lo[i - 1].y, lo[i].y, k) + 0.5), y + 1.0)
+			var top := minf(roundf(lerpf(above[i - 1].y, above[i].y, k) - 0.5), y - 1.0)
+			var foot := maxf(roundf(lerpf(under[i - 1].y, under[i].y, k) + 0.5), end + 1.0)
+			m.draw_rect(Rect2(x, y, 1, end - y), Color(green, 0.5 * a))
+			m.draw_rect(Rect2(x, top, 1, y - top), Color(yellow, 0.6 * a))
+			m.draw_rect(Rect2(x, end, 1, foot - end), Color(yellow, 0.6 * a))
 	var mid := _arc(_band)
 	var n := mid.size() - 1
 	for s: float in [-1.0, 1.0]:   # wings beside the glass, as solid as they get
 		var e := 0 if s < 0.0 else n
 		var y0 := minf(hi[e].y, lo[e].y - 1.0)
-		m.draw_rect(Rect2(mid[e].x if s > 0.0 else mid[e].x - 7.0, y0, 7.0, lo[e].y - y0), Color(0.3, 1.0, 0.3, 0.85 * a))
+		var x0 := mid[e].x if s > 0.0 else mid[e].x - 7.0
+		var y1 := minf(above[e].y, y0 - 1.0)
+		m.draw_rect(Rect2(x0, y0, 7.0, lo[e].y - y0), Color(green, 0.85 * a))
+		m.draw_rect(Rect2(x0, y1, 7.0, y0 - y1), Color(yellow, 0.85 * a))
+		m.draw_rect(Rect2(x0, lo[e].y, 7.0, maxf(under[e].y - lo[e].y, 1.0)), Color(yellow, 0.85 * a))
 		var tip := Vector2(mid[e].x + s * 4.0, mid[e].y)
 		m.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(s * 7, -4), tip + Vector2(s * 7, 4)]), Color(1, 1, 1, a))
 	m.draw_polyline(mid, Color(1, 1, 1, a), 1.0)

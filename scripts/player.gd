@@ -135,6 +135,7 @@ const CIG_GRIP := -0.03
 const CIG_STUB := -0.004
 static var BASIS_GLASS := Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1))   # item up = thumb side
 static var BASIS_CIG := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))     # item +z = out of the back of the hand
+static var BELOW := _xf(Vector3(-0.28, -0.7, -0.38), 17, -13, 52)   # left hand out of sight below the view
 # Sip and puff, held on: s until the first swallow / drag counts, between two counts, and to take the hand down after the last.
 const FIRST := {"sip": 0.9, "puff": 1.15}
 const SWALLOW := 0.95
@@ -155,6 +156,7 @@ var _two_yaw := 0.0            # the item's turn inside that frame (long side ac
 var _two_rim := Vector2.ZERO   # RIMS entry, zero = closed box, held under its lower edge
 var _two_box := AABB()
 var _two_kind := "crate"         # "crate" (open, has a rim) / "receiver" (closed box) ...
+var _two_bare := false          # furniture (acts 1 and 3): the hands stay below the view
 var _two_size := {}              # ... and the measures carry_grips.gd works with
 var _two_open := 0.0           # 1 = hands beside it and open, 0 = closed round it
 var _wrist := 0.0              # 1 = the forearms point to the elbows, 0 = straight behind the hands
@@ -825,6 +827,7 @@ func hold_two_handed(n: Node3D, no_sprint := false) -> void:
 	_drop_cig()   # both hands are needed
 	set_meta("no_sprint", no_sprint)
 	_mode = "two"
+	_two_bare = n.has_meta("no_hands")
 	_pick_t = 0.0
 	_start_blend(TWO_REACH)
 	_two_box = _bbox
@@ -2026,12 +2029,14 @@ func _animate_arms(dt: float, speed: float) -> void:
 		var pose: Transform3D
 		if tabled:
 			pose = _table_pose()
+		elif both and _two_bare:
+			pose = _mirror(BELOW) if side > 0 else BELOW
 		elif both:
 			pose = _side_pose(side)
 		elif _mode == "bag" and side > 0:
 			pose = _hold_bag.pose(self, step, ph)
 		elif side < 0 and _left_away:   # below the view (with its cigarette): the phone hand is up
-			pose = _xf(Vector3(-0.28, -0.7, -0.38), 17, -13, 52)
+			pose = BELOW
 		elif keyed:
 			pose = _hold_key.pose(self, step, ph)
 		elif gripping:

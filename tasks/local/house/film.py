@@ -2,7 +2,7 @@
 import json,base64,struct,io,glob
 import numpy as np
 from PIL import Image
-P='/Users/deerman/Desktop/projects/game/data/local/house_%s.film'
+P='/Users/deerman/projects/game/data/local/house_%s.film'
 def save(k,w,h,n,fps,beat,fr):
     j=json.dumps({'w':w,'h':h,'n':n,'fps':fps,'beat':beat,'frames':[[len(b),x,y,q] for b,x,y,q in fr]},separators=(',',':')).encode()
     o=struct.pack('<I',len(j))+j+b''.join(f[0] for f in fr); open(P%k,'wb').write(o); print(k,len(fr),len(o)//1024,'KB')

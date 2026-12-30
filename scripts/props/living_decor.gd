@@ -64,6 +64,7 @@ static var _glows := {}
 static func build(type: String, p: Prop) -> void:
 	var s := p.size
 	var c := p.color
+	p.exact = type.begins_with("lr_rug")
 	match type:
 		"lr_rug1": _rug1(p, s.x / 2, s.z / 2, c)
 		"lr_rug2": _rug2(p, s.x / 2, s.z / 2, c)

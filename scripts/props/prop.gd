@@ -12,11 +12,12 @@ var root: Node3D
 var color: Color      # the item's colour: multiply it into the colourable parts (pass as `tint`)
 var size: Vector3     # requested bounding size (w, h, d); builders scale/stretch to it
 var solid := true
+var exact := false     # flat layers lying close on each other or on the floor (rugs): exact depth, see psx.gdshader
 var _body: StaticBody3D
 
 # psx material for texture `kind` (keys of T.DENSITY, or "glass") multiplied by `tint` (cached).
-static func mat(kind: String, tint := Color.WHITE) -> Material:
-	var key := kind + "#" + str(tint)
+static func mat(kind: String, tint := Color.WHITE, exact_ := false) -> Material:
+	var key := kind + "#" + str(tint) + ("!" if exact_ else "")
 	if _mats.has(key):
 		return _mats[key]
 	var m: Material
@@ -32,7 +33,7 @@ static func mat(kind: String, tint := Color.WHITE) -> Material:
 		s.set_shader_parameter("tex", T.make(kind))
 		s.set_shader_parameter("density", T.DENSITY[kind])
 		s.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-		s.set_shader_parameter("exact_depth", false)   # small curved props: no plane-depth trick
+		s.set_shader_parameter("exact_depth", exact_)   # small curved props: no plane-depth trick
 		m = s
 	_mats[key] = m
 	return m
@@ -47,7 +48,7 @@ func _init(r: Node3D, c: Color, s: Vector3, is_solid: bool) -> void:
 func mesh(m: Mesh, kind: String, tint := Color.WHITE, xf := Transform3D.IDENTITY, parent: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
-	mi.material_override = mat(kind, tint)
+	mi.material_override = mat(kind, tint, exact)
 	mi.transform = xf
 	if kind == "glass":
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

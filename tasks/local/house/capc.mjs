@@ -3,7 +3,7 @@ import {spawn} from 'child_process';import fs from 'fs';import os from 'os';
 const root=os.homedir()+'/Library/Caches/ms-playwright/chromium_headless_shell-1228/';
 const find=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=d+'/'+e.name;if(e.isDirectory()){const r=find(p);if(r)return r}else if(/^(chrome-)?headless[-_]shell$/.test(e.name))return p}};
 const port=9333,prof=process.cwd()+'/_prof';
-const ch=spawn(find(root),['--remote-debugging-port='+port,'--user-data-dir='+prof,'--window-size=1360,950','--hide-scrollbars','file:///Users/deerman/Desktop/projects/game/docs/designs/house_loading.html'],{stdio:'ignore'});
+const ch=spawn(find(root),['--remote-debugging-port='+port,'--user-data-dir='+prof,'--window-size=1360,950','--hide-scrollbars','file:///Users/deerman/projects/game/docs/designs/house_loading.html'],{stdio:'ignore'});
 const sl=ms=>new Promise(r=>setTimeout(r,ms));let ws,id=0;const wait={};const errs=[];
 for(let i=0;i<50;i++){try{const l=await (await fetch(`http://127.0.0.1:${port}/json`)).json();const p=l.find(x=>x.type=='page');ws=new WebSocket(p.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});break}catch(e){await sl(200)}}
 ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id)wait[d.id]?.(d);else if(d.method=='Runtime.exceptionThrown')errs.push(d.params.exceptionDetails.exception?.description||d.params.exceptionDetails.text)};

@@ -5,6 +5,7 @@
 # clear while the player is there, muffled (low-pass) and quieter from outside. In the party rooms the volume knob
 # (party/sound.gd) turns it up and down. The clips are levelled alike. LEVEL = the whole house.
 # Local co-op: player 1's copy alone plays it, each zone as for the player who hears it best; the others' copies stay silent.
+# Silent (only the bus is made) in the other copies and in the tutorial (not the quick lobby).
 extends Node
 
 const Rooms = preload("res://scripts/rooms.gd")
@@ -52,7 +53,7 @@ func setup(p: Node) -> void:
 		wall.cutoff_hz = 20500.0
 		AudioServer.add_bus_effect(main, wall, 0)   # before the limiter; see `muffled`
 		AudioServer.add_bus_effect(main, lim)
-	if Settings.own_sound_only():
+	if Settings.own_sound_only() or (Settings.practice and Settings.act == 0 and not Settings.quick):
 		return
 	for n in range(1, CLIPS + 1):
 		_load("crowd_%d" % n)

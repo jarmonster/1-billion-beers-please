@@ -6,6 +6,7 @@ extends Node
 
 const DjSetup = preload("res://scripts/acts/dj_setup.gd")
 const Crew = preload("res://scripts/acts/crew.gd")
+const ToClear = preload("res://scripts/acts/to_clear.gd")
 const Hotspot = preload("res://scripts/jobs/hotspot.gd")
 const Rooms = preload("res://scripts/rooms.gd")
 
@@ -17,6 +18,7 @@ const CHAIR_AT := Vector2(45.0, 50.0)    # s: the first try, then every ...
 var acts: Node
 var dj: Node
 var crew: Node
+var to_clear: Node
 var _door: Area3D
 var _seen := ""
 var _t := 0.0
@@ -34,6 +36,10 @@ func setup(a: Node) -> void:
 	crew.name = "Crew"
 	add_child(crew)
 	crew.setup(acts, false, CREW_SECS)
+	to_clear = ToClear.new()
+	to_clear.name = "ToClear"
+	add_child(to_clear)
+	to_clear.setup(acts)
 	if Net.client():
 		return
 	var jobs: Node = acts.main.get_node("Jobs")
@@ -152,6 +158,7 @@ func _clear_room(why: String) -> void:
 					break
 
 func finish() -> void:
+	to_clear.finish()
 	dj.finish()
 	crew.finish()
 	for id: int in acts.haul.pieces:

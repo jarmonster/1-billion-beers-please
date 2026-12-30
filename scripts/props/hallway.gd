@@ -160,6 +160,7 @@ static func _radiator(p: Prop) -> void:
 	p.box(Vector3(0.75, 0.55, 0.08), Vector3(-0.75, 0.58, 0.03), "radiator", Color.WHITE, false)
 
 static func _rug(p: Prop) -> void:
+	p.exact = true
 	p.box(Vector3(-0.75, 0.01, -1.15), Vector3(0.75, 0.025, 1.15), "rug", Color.WHITE, false)
 
 static func _plant_stool(p: Prop) -> void:

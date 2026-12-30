@@ -8,5 +8,5 @@ D['chat']=webp(H+'chat.png',lossless=True)
 D['c_table']=webp(H+'c_table.png',quality=88)
 for k in ('mug','cap','pen'): D['c_'+k]=webp(H+'cs_%s.png'%k,lossless=True)
 s=open(H+'page.html').read().replace('/*CJS*/',open(H+'c.js').read()).replace('/*DATA*/null',json.dumps(D))
-out='/Users/deerman/Desktop/projects/game/docs/designs/house_loading.html'
+out='/Users/deerman/projects/game/docs/designs/house_loading.html'
 open(out,'w').write(s); print(os.path.getsize(out)/1e6,'MB', {k:round(len(json.dumps(v))/1e6,2) for k,v in D.items()})

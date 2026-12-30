@@ -102,7 +102,7 @@ Eight statues to win for good. They stand on a shelf in your room and in the mai
 | Black lung | 6 cigarettes in one night |
 | Combo star | 6 in a row at beer pong or rage cage |
 | Pacifist | 3 fights stopped in one night |
-| Dirty dancing | 20 hits in a row in a dance for two |
+| Dirty dancing | 12 hits in a row in a dance for two |
 | Iron liver | 5 minutes very drunk, no blackout |
 | Diplomat | Only good conversations, no fight |
 

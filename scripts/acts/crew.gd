@@ -1,11 +1,14 @@
 # Flatmates who clear the small things out of the living room (act 1) or bring them back (act 3, back = true), and who take a
 # chair now and then (take_piece). Whoever is at it is in acts._busy; if haul.gd would find nobody free, one of them lets go.
+# Act 1: what stands on the DJs' area (DjSetup.MIDDLE) goes first, without waiting, and at once when they start anyway.
 # Co-op: the trips run on the host; a client only hides and shows the things (net_show).
 extends Node
 
 const Catalog = preload("res://scripts/props/catalog.gd")
 const Prop = preload("res://scripts/props/prop.gd")
 const Rooms = preload("res://scripts/rooms.gd")
+const DjSetup = preload("res://scripts/acts/dj_setup.gd")
+const Highlight = preload("res://scripts/highlight.gd")
 
 const NET := ["net_show"]
 const OUT := Vector3(4.9, 6.0, 6.7)   # where the things go: out of the stair door
@@ -47,6 +50,8 @@ func setup(a: Node, back_: bool, secs: float) -> void:
 					trip.append(id)
 					ids.erase(id)
 		_queue.append(trip)
+	var first := _queue.filter(_urgent)
+	_queue = first + _queue.filter(func(trip: Array) -> bool: return not _urgent(trip))
 	_count = _queue.size()
 
 func _home(id: int) -> Vector3:
@@ -58,6 +63,13 @@ func _size(n: Node3D) -> Vector3:
 func _small(id: int) -> bool:
 	var s := _size(_nodes[id])
 	return maxf(s.x, s.z) <= SMALL
+
+func _in_middle(at: Vector3) -> bool:
+	return DjSetup.MIDDLE.has_point(at + Vector3(0, 0.1, 0))
+
+# Act 1: the trip has something on the DJs' area.
+func _urgent(trip: Array) -> bool:
+	return not back and trip.any(func(id: int) -> bool: return _in_middle(_home(id)))
 
 func _show(id: int, on: bool) -> void:
 	Net.tell(null, "Crew", "net_show", [id, on])
@@ -92,6 +104,9 @@ func _load_of(n: Node3D) -> Node3D:
 	copy.visible = true
 	for b: Node in copy.find_children("*", "CollisionObject3D", true, false):
 		b.free()
+	for g: Node in copy.find_children("*", "GeometryInstance3D", true, false):
+		if g.has_meta(Highlight.SKIN):
+			g.free()
 	return copy
 
 func _hand(who: String, n: Node3D) -> void:
@@ -137,7 +152,6 @@ func _walk(j: Dictionary) -> void:
 		fm._walk_there(j.who, q, at, func(_ok: bool) -> void:
 			if j.token == token:
 				j.there = true)
-		fm._mates[j.who].b.speed = maxf(float(fm.MATES[j.who].speed), PACE)
 
 func _release(j: Dictionary) -> void:
 	var fm := _fm()
@@ -163,6 +177,7 @@ func _trip(who: String, trip: Array) -> void:
 				for id: int in trip:
 					_show(id, false),
 			func() -> void: pass])
+		_jobs.back().trip = trip
 
 # A flatmate takes haul piece `id` (a chair) into a room that has space. False: nobody free, no room.
 func take_piece(id: int) -> bool:
@@ -207,7 +222,8 @@ func _physics_process(dt: float) -> void:
 	if Net.client() or acts == null or not acts.running or _fm() == null:
 		return
 	_t += dt
-	if not _queue.is_empty() and _jobs.size() < HANDS and _t >= (_count - _queue.size()) * _secs * 0.8 / _count:
+	if not _queue.is_empty() and _jobs.size() < HANDS \
+			and (_urgent(_queue[0]) or _t >= (_count - _queue.size()) * _secs * 0.8 / _count):
 		var free := _free()
 		if free.size() > 1:   # one stays for haul.gd
 			var at: Vector3 = OUT if back else _home(_queue[0][0])
@@ -218,6 +234,8 @@ func _physics_process(dt: float) -> void:
 		_end_job(_jobs.back())
 	for j: Dictionary in _jobs.duplicate():
 		j.t += dt
+		if not j.there:   # (every order sets it back to a stroll: brain.go_to)
+			_fm()._mates[j.who].b.speed = maxf(float(_fm().MATES[j.who].speed), PACE)
 		if not j.there and j.t < GIVE_UP:
 			continue
 		j.wait += dt
@@ -234,6 +252,20 @@ func _end_job(j: Dictionary) -> void:
 	for leg in range(j.leg, 2):
 		(j.do[leg] as Callable).call()
 	_release(j)
+
+# The DJs start: what still stands, or is being carried, on their area is gone at once.
+func clear_middle() -> void:
+	for j: Dictionary in _jobs.duplicate():
+		var trip: Array = j.get("trip", [])
+		if _urgent(trip) and (j.leg == 0 or _in_middle(_fm().character(j.who).global_position)):
+			if j.leg == 0:   # not picked up yet
+				for id: int in trip:
+					_show(id, false)
+			_release(j)
+	for trip: Array in _queue.filter(_urgent):
+		for id: int in trip:
+			_show(id, false)
+		_queue.erase(trip)
 
 func busy() -> bool:
 	return not _queue.is_empty() or not _jobs.is_empty()

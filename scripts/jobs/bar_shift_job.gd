@@ -36,6 +36,7 @@ const Board = preload("res://scripts/minigames/pour/bar_board.gd")
 
 const QUESTIONS := "res://data/bar_talk.json"
 const QUICK_T := 5.5                       # s from first in line: quick enough for the streak (beer ~3 s, pouring ~5 s)
+const OKAY := 0.25          # of the fun (duo shift: and the aura) for a long drink poured into the yellow
 const ASK_CHANCE := 0.5                    # after a guest without one: about every third asks
 const ASK_T := 9.0                         # answer seconds (before stress)
 
@@ -1136,12 +1137,13 @@ func _serve(o: Dictionary) -> void:
 			_streak_break()
 		_say_why("Take one from the bar" if _held_item() == o.want else "They want " + ("a beer" if o.want == "beer" else "a long drink"))
 		return
+	var okay: bool = p.held.has_meta("okay")
 	p.take().queue_free()
 	_perform("give", o.anchor.global_position)
 	var quick: bool = o.wait - o.front <= QUICK_T
 	_served += 1
 	_event("served")
-	_pay(quick)
+	_pay(quick, okay)
 	var last: String = _history.get(_who(o), "")
 	var prev := _prev
 	_remember(o)
@@ -1153,18 +1155,22 @@ func _serve(o: Dictionary) -> void:
 
 # ---------- streak and tips ----------
 
-# The player's own serve: the faster in a row, the more fun and tips.
-func _pay(quick: bool) -> void:
+# The player's own serve: the faster in a row, the more fun and tips. okay: a long drink poured into the yellow, OKAY of the
+# fun, no tip, and the streak does not grow.
+func _pay(quick: bool, okay := false) -> void:
 	var party := get_tree().get_first_node_in_group("party")
-	var got: float = party.bar_serve(_streak if quick else 0) if party != null else 0.0
-	_streak = _streak + 1 if quick else floori(_streak / 2.0)
+	var got: float = party.bar_serve(_streak if quick else 0, OKAY if okay else 1.0) if party != null else 0.0
+	_streak = _streak + int(not okay) if quick else floori(_streak / 2.0)
 	_best = maxi(_best, _streak)
-	var tip := (2 if _streak >= 3 else 1) if quick else 0
+	var tip := (2 if _streak >= 3 else 1) if quick and not okay else 0
 	_tips += tip
 	var text := "+%.1f fun" % got
 	if _streak > 0:
 		text = "x%d  %s" % [_streak, text]
-	text = text + "  +%d tip%s" % [tip, "" if tip == 1 else "s"] if quick else "Slow!  " + text
+	if okay:
+		text = "Just okay.  " + text
+	else:
+		text = text + "  +%d tip%s" % [tip, "" if tip == 1 else "s"] if quick else "Slow!  " + text
 	_say_why(text)
 	_hud()
 
@@ -1364,7 +1370,14 @@ func _keg(k: Node) -> void:
 		_long -= 1
 		_stock_changed()
 	if ok and p.held == null:
-		_give(Catalog.make("long_drink", k.colour), "long")
+		_give(long_drink(k.colour, g.result), "long")
+
+# poured: the result of minigames/pour.gd. One from the yellow is marked: it pays less.
+static func long_drink(colour: Color, poured: Dictionary) -> Node3D:
+	var n := Catalog.make("long_drink", colour)
+	if poured.get("okay", false):
+		n.set_meta("okay", true)
+	return n
 
 # A crate of that shelf straight into the hands (duo_bar_job: taken off a flatmate).
 func _give_two(type: String) -> void:

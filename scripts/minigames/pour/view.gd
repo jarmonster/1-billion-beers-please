@@ -1,7 +1,8 @@
 # What pouring a drink looks like: base of the view (kit.gd, fizz.gd). The rules are in minigames/pour.gd, which calls
 #   setup(col, band)                         once: build everything (col = the drink)
-#   update(fill, pouring, band, half, dt)    every frame, also after the end (fill 0..1 of the glass, band +- half = target)
-#   finish(kind)                             "perfect" / "little" / "much" / "spill"; 0.9 s later it is over
+#   update(fill, pouring, band, half, rim, dt)    every frame, also after the end (fill 0..1 of the glass, band +- half = target,
+#                                            rim = the yellow on each side of it)
+#   finish(kind)                             "perfect" / "okay" / "little" / "much" / "spill"; 0.9 s later it is over
 #   leave(won)                               right before the caller goes on: give the arms back
 # A view owns nothing outside its own node; the tree takes it down with the minigame.
 extends Control
@@ -17,7 +18,7 @@ func _init() -> void:
 func setup(_col: Color, _band: float) -> void:
 	pass
 
-func update(_fill: float, _pouring: bool, _band: float, _half: float, _dt: float) -> void:
+func update(_fill: float, _pouring: bool, _band: float, _half: float, _rim: float, _dt: float) -> void:
 	pass
 
 func finish(_kind: String) -> void:

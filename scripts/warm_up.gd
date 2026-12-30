@@ -78,7 +78,7 @@ func _run() -> void:
 	pour.finish("perfect")
 	for i in FRAMES:
 		await get_tree().process_frame
-		pour.update(0.7, true, 0.7, 0.035, 0.05)   # stream, drops, lemon and umbrella are all there
+		pour.update(0.7, true, 0.7, 0.035, 0.021, 0.05)   # stream, drops, lemon and umbrella are all there
 	vp.queue_free()
 
 func _effects(vp: Node) -> void:

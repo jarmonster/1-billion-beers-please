@@ -27,11 +27,11 @@ const GOOD := 0.17
 const GOOD_Q := 0.6
 const PHONE_LATE := 0.05
 const NEAR := 0.3            # an early press this close to a beat gets an answer
-const MISSES := 8            # 23 moves: two who hit 85 % each get through about 7 times out of 10
+const MISSES := 8            # two who hit 85 % each get through: 23 moves about 7 times out of 10, the wall's 18 about 9
 const WAIT := 1.0            # s the partner's hit may take to arrive
 const OUTRO := 2.6
 const CLEAR := AABB(Vector3(-4.0, -0.2, -4.6), Vector3(8.0, 3.0, 6.9))
-# beats with a move: every second one, then three in a row and a rest; the last one at 19 s
+# beats with a move: every second one, then three in a row and a rest; the last one at 19 s (dance_job.gd ends on it)
 const STEPS := [4, 6, 8, 10, 12, 14, 16, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36, 37, 38]
 const DIRS := ["up", "down", "left", "right"]
 const ACTION := {"up": "forward", "down": "back", "left": "left", "right": "right"}
@@ -91,6 +91,9 @@ func _init() -> void:
 # Where the two stand, left one of the picture first: offsets from the middle of the dance floor, yaw.
 func _stands() -> Array:
 	return [Vector3(0.9, 0, -0.3), Vector3(-0.9, 0, -0.3), PI]
+
+func _steps() -> Array:   # also asked before the node is in the tree
+	return STEPS
 
 func _build() -> void:
 	pass
@@ -189,14 +192,15 @@ func _make_chart(s: int) -> void:
 		var x: String = first[i]
 		first[i] = first[j]
 		first[j] = x
-	for i in STEPS.size():
+	var steps := _steps()
+	for i in steps.size():
 		var free := DIRS.duplicate()
 		if i > 0 and (i < 8 or cues[i - 1].dir == cues[i - 2].dir):
 			free.erase(cues[i - 1].dir)
 		var d: String = first[i] if i < 4 else free[rng.randi_range(0, free.size() - 1)]
-		cues.append({"beat": STEPS[i], "dir": d, "mine": -1.0, "mate": -1.0, "mine_at": 0.0, "mate_at": 0.0, "done": false, "done_at": 0.0, "both": false})
+		cues.append({"beat": steps[i], "dir": d, "mine": -1.0, "mate": -1.0, "mine_at": 0.0, "mate_at": 0.0, "done": false, "done_at": 0.0, "both": false})
 		var hits := _rng.randf() < float(ctx.get("mate_skill", 0.85))
-		_plan[STEPS[i]] = [STEPS[i] * BEAT + (_rng.randfn(0.0, 0.05) if hits else GOOD), (1.0 if _rng.randf() < 0.6 else GOOD_Q) if hits else 0.0]
+		_plan[steps[i]] = [steps[i] * BEAT + (_rng.randfn(0.0, 0.05) if hits else GOOD), (1.0 if _rng.randf() < 0.6 else GOOD_Q) if hits else 0.0]
 
 # ---------- clock ----------
 
