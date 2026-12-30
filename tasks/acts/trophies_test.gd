@@ -35,6 +35,12 @@ func rules() -> void:
 			["dirtydancing", "dance", T.DANCE, {}], ["ironliver", "drunk_secs", T.DRUNK_SECS, {}], ["diplomat", "talks", T.TALKS, {}]]:
 		check(not r[0] in night({r[1]: r[2] - 1}), "%s below %s" % [r[0], r[1]])
 		check(night({r[1]: r[2]}) == [r[0]], "%s at %s: %s" % [r[0], r[1], night({r[1]: r[2]})])
+	var most := 99   # the longest streak every dance allows
+	for d: String in ["a", "c"]:
+		var g: Control = load("res://scripts/minigames/dance_%s.gd" % d).new()
+		most = mini(most, g._steps().size())
+		g.free()
+	check(T.DANCE == most, "dirtydancing wants %d in a row, the dances allow %d" % [T.DANCE, most])
 	check(night({"drinks": 0}) == ["saint"], "saint")
 	for bad: Dictionary in [{"drinks": 1}, {"drinks": 0, "puffs": 1}, {"drinks": 0, "sinned": true}]:
 		check(not "saint" in night(bad), "no saint with %s" % bad)

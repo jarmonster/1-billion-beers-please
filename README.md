@@ -102,7 +102,7 @@ Eight statues to win for good. They stand on a shelf in your room and in the mai
 | Black lung | 6 cigarettes in one night |
 | Combo star | 6 in a row at beer pong or rage cage |
 | Pacifist | 3 fights stopped in one night |
-| Dirty dancing | 12 hits in a row in a dance for two |
+| Dirty dancing | 18 hits in a row in a dance for two |
 | Iron liver | 5 minutes very drunk, no blackout |
 | Diplomat | Only good conversations, no fight |
 
@@ -567,7 +567,7 @@ Two spots glow on the DJ room's dance floor. One of you steps up and presses use
 | ![Dance duet, lanes: arrows meet in the middle](docs/readme/dance_lanes.gif) | ![Dance duet, wall: strike the pose in the hole](docs/readme/dance_wall.gif) |
 | **Lanes:** your arrows come from one side, your partner's from the other. Hit them in the ring | **The wall:** walls of light fly at you. Strike the pose in the hole before they arrive |
 
-Twenty seconds, 23 moves, four directions. **A move only counts if you BOTH hit it.** Each one you hit together makes you both more radiant. After eight misses the dance is over.
+Twenty seconds, 23 moves (18 on the wall), four directions. **A move only counts if you BOTH hit it.** Each one you hit together makes you both more radiant. After eight misses the dance is over.
 
 #### The duo bar shift
 
