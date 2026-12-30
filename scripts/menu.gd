@@ -184,12 +184,14 @@ func _build_ui() -> void:
 
 	var mp := _panel("menu")
 	_tape(mp, "MAIN MENU", Vector2(160, 14), 14)
-	var at := _spread("menu", ["PLAY", "TUTORIAL", "SETTINGS", "EDITOR", "QUIT"], 10)
+	var editor := ResourceLoader.exists(EDITOR)   # the download comes without it (export_presets.cfg)
+	var at := _spread("menu", ["PLAY", "TUTORIAL", "SETTINGS", "EDITOR", "QUIT"] if editor else ["PLAY", "TUTORIAL", "SETTINGS", "QUIT"], 10)
 	_thing(mp, "menu", 0, "PLAY", "Open one. The party starts.", func() -> void: _show("play"), 10, at[0])
 	_thing(mp, "menu", 1, "TUTORIAL", "Empty house. Nico explains.", func() -> void: _leave(TUTORIAL), 10, at[1])
 	_thing(mp, "menu", 2, "SETTINGS", "Sound, mouse and keys.", func() -> void: _show("settings"), 10, at[2])
-	_thing(mp, "menu", 3, "EDITOR", "Rearrange the house.", func() -> void: _leave(EDITOR), 10, at[3])
-	_thing(mp, "menu", 4, "QUIT", "Drink some water and go to bed.", _quit, 10, at[4])
+	if editor:
+		_thing(mp, "menu", 3, "EDITOR", "Rearrange the house.", func() -> void: _leave(EDITOR), 10, at[3])
+	_thing(mp, "menu", at.size() - 1, "QUIT", "Drink some water and go to bed.", _quit, 10, at[-1])
 	var statues: Button = null
 	if ResourceLoader.exists(STATUES):
 		statues = _strip_button(mp, "menu", "STATUES", 34.0, "What you have won for good.", _open_statues)

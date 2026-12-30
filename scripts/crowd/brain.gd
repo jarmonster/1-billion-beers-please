@@ -509,7 +509,7 @@ func _on_velocity(safe: Vector3) -> void:
 # ---------- hits, bumps, sips, invitations ----------
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F3 and Engine.get_process_frames() != _f3_frame:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F3 and OS.has_feature("editor") and Engine.get_process_frames() != _f3_frame:
 		_f3_frame = Engine.get_process_frames()
 		debug = not debug
 	if _label != null:

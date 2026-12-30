@@ -89,6 +89,6 @@ func _show(on: bool) -> void:
 		Settings.mouse_mode = _mouse
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F6:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F6 and OS.has_feature("editor"):
 		_show(not panel.visible)
 		get_viewport().set_input_as_handled()

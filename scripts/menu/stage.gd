@@ -148,7 +148,10 @@ func _build_table() -> void:
 
 func _build_things() -> void:
 	_foam = Things.mat("plaster", Color(1.0, 0.98, 0.9), 6.0)
-	_row("menu", [Things.beer(), Things.phone(), Things.stereo(), Things.house(), Things.water()], 0.055, true)
+	var main: Array = [Things.beer(), Things.phone(), Things.stereo(), Things.water()]
+	if ResourceLoader.exists("res://scenes/editor.tscn"):   # as in menu.gd
+		main.insert(3, Things.house())
+	_row("menu", main, 0.055, true)
 	_row("difficulty", [Things.baby(), Things.beer(), Things.whiskey()], 0.42)
 	_row("settings", [Things.mug(), Things.mug(), Things.papers()], MUG_GAP)
 	_row("play", [Things.beer(), Things.two_beers()], 0.5)

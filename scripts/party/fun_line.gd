@@ -25,7 +25,7 @@ func setup(p: Node) -> void:
 	set_process(false)
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY:
+	if e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY and OS.has_feature("editor"):
 		toggle()
 
 func toggle() -> void:
