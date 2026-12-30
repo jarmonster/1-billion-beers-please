@@ -531,16 +531,35 @@ All keys below except Esc and the mouse can be changed in Settings.
 
 ## How to start it
 
-1. Get **Godot 4.6.3**.
-2. Open this folder's `project.godot` in Godot and press **F5**. Or from a terminal inside the folder:
+**[Download for Mac or Windows](https://github.com/jarmonster/1-billion-beers-please/releases/latest)**. You need nothing else.
+
+**Mac** (macOS 11 or later, Apple chip or Intel)
+
+1. Unzip and drag **1 Billion Beers Please** into *Applications*.
+2. Open it. macOS stops it the first time, because the app is not registered with Apple. Click *Done*.
+3. Go to *System Settings > Privacy & Security*, scroll down and click **Open Anyway**. You do this only once.
+4. If macOS asks about devices in your local network, allow it: co-op and the phones need it.
+
+**Windows** (64 bit)
+
+1. Unzip and start **1 Billion Beers Please.exe**.
+2. If a blue window says that Windows protected your PC, click *More info*, then **Run anyway**.
+3. If the firewall asks, allow private networks: co-op and the phones need it.
+
+New here? Pick **Tutorial** in the main menu: an empty house where nothing can be lost.
+
+### From the project
+
+Get **Godot 4.6.3**, open this folder's `project.godot` and press **F5**. Or from a terminal inside the folder:
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --path .
 ```
 
-3. New here? Pick **Tutorial** in the main menu: an empty house where nothing can be lost. There is also an **Editor** to rearrange the furniture.
+Only here:
 
-Want your own music? Drop `attic.ogg` and `room5.ogg` (or mp3, wav) into `music/`.
+- an **Editor** in the main menu, to rearrange the furniture
+- your own music: drop `attic.ogg` and `room5.ogg` (or mp3, wav) into `music/`
 
 ---
 
