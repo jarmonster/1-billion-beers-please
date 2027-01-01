@@ -301,7 +301,7 @@ The percentages assume all ten random tasks are possible and have waited equally
 
 | | |
 |---|---|
-| ![Carrying a crate](docs/readme/carry_crate.gif) | ![The ambulance in the driveway](docs/readme/ambulance.png) |
+| ![Carrying a crate](docs/readme/carry_crate.gif) | ![The ambulance pulls up and two paramedics carry a guest out on a stretcher](docs/readme/ambulance.gif) |
 | Crate duty | What happens if "Fresh air" waits too long |
 
 ---
@@ -460,6 +460,8 @@ Stop reading here if you want to find them yourself.
 
 Danger at 100. A patrol car pulls up, the head meter blows its lid off, and two officers walk up to you. First visit: **2 of 3** answers right. Every later visit: **all 3**. Being radiant (40+ aura) forgives one. Get it wrong and you watch yourself being driven away.
 
+![The arrest: handcuffs, the walk to the car, and off they drive](docs/readme/police.gif)
+
 </details>
 
 <details>
@@ -610,11 +612,19 @@ Two guests go for each other, and the danger climbs. Each of you grabs one and h
 | Somebody blacked out? Drag them into the fresh air. This works on friends, too | Both holding a drink? Click your friend and clink |
 
 - Hand your friend whatever you are holding: a beer, a cigarette, the kitchen key.
-- Step into the back yard while a friend is fighting there and you are in it, too. You win those.
 - Play beer pong against each other, and rage cage with up to four of you.
 - The night opens with two lines at the shot table, one for each of you. A third player starts at the bar, a third and fourth work it together.
 - One flatmate fewer and 10% more tasks for every extra player.
 - PRO: together you have to stay at 35 drunk per player.
+
+#### Fight together
+
+Step into the back yard while a friend is fighting there and you are in it, too. All four of you, if you like. You win those.
+
+| | |
+|---|---|
+| ![Two players beat a challenger in the garden](docs/readme/fight_two.gif) | ![Four players beat a challenger in the garden](docs/readme/fight_four.gif) |
+| Two of you | Four of you |
 
 ### How to play together online
 
