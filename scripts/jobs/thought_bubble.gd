@@ -500,6 +500,10 @@ func _un(cam: Camera3D, at: Vector3) -> Vector2:
 	var p := cam.unproject_position(at)
 	return Settings.on_frame(p, LAYER) if get_viewport() == get_tree().root else p
 
+# Size of the HUD in this picture: 1 on the screen itself (also in a wide pane), more in a larger picture of its own.
+func _hud_k(view: Rect2) -> float:
+	return 1.0 if get_viewport() == get_tree().root else view.size.x / 320.0
+
 # What the sign may use: the screen, in a tall pane more than the 320x240 frame.
 func _view() -> Rect2:
 	if get_viewport() == get_tree().root and Settings.tall != null and Settings.tall.high != 240:
@@ -509,7 +513,7 @@ func _view() -> Rect2:
 # Rain at column `x` starts below the HUD ...
 func under_hud(x: float, y: float) -> float:
 	var screen := _view()
-	var w := screen.size.x / 320.0
+	var w := _hud_k(screen)
 	return maxf(y, screen.position.y + HUD_H * w) if x < HUD_W * w or x > screen.size.x - HUD_R * w else y
 
 # ... and ends on the first head under it, else at shoulder height.
@@ -646,7 +650,7 @@ func _body(cam: Camera3D, feet: Vector3) -> void:
 func _place(cam: Camera3D, head: Vector2, size: Vector2, gap: float) -> bool:
 	var view := _view()
 	var screen := view.end
-	var w := view.size.x / 320.0
+	var w := _hud_k(view)
 	_boxes.clear()
 	_weights.clear()
 	for b: Node in get_tree().get_nodes_in_group("thought_bubbles"):

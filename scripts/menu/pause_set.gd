@@ -193,14 +193,18 @@ func thing_x(page: int, i: int) -> float:
 
 # 320x240 point of a spot on the table, from where the camera is now
 func screen_x(page: int, i: int) -> float:
-	return cam.unproject_position(Vector3(thing_x(page, i), TOP, FRONT)).x
+	return cam.unproject_position(Vector3(thing_x(page, i), TOP, FRONT)).x - _side()
+
+# How far the 320x240 frame lies from the left edge (split screen: a wider picture).
+func _side() -> float:
+	return floorf((cam.get_viewport().get_visible_rect().size.x - 320.0) * 0.5)
 
 func screen_rect(page: int, i: int) -> Rect2:
 	var d: Dictionary = things[page][i]
 	var hw := float(d["hw"]) * float(d["scale"])
 	var a := cam.unproject_position(Vector3(d["x"] - hw, TOP + float(d["h"]) * float(d["scale"]), FRONT))
 	var b := cam.unproject_position(Vector3(d["x"] + hw, TOP, FRONT))
-	return Rect2(a, b - a)
+	return Rect2(a - Vector2(_side(), 0), b - a)
 
 func step(dt: float) -> void:
 	_t += dt

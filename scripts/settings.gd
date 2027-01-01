@@ -62,20 +62,20 @@ var mouse_mode: Input.MouseMode:
 			Input.mouse_mode = v
 
 # For texts that name the mouse or a fixed key: what they say here, what they say when a phone is the controller.
-var tall: Node = null      # local co-op: the picture is taller than 240 (scripts/local/tall.gd)
+var tall: Node = null      # local co-op: the picture is taller than 240 or wider than 320 (scripts/local/tall.gd)
 
 # Where a point of Camera3D.unproject_position() is, for something drawn on CanvasLayer number `layer` (320x240). Everywhere else: p itself.
 func on_frame(p: Vector2, layer: int) -> Vector2:
-	if tall == null or tall.high == 240:
+	if tall == null:
 		return p
-	var mid := Vector2(160.0, tall.high * 0.5)
-	return mid + (p - mid) * 240.0 / tall.high - Vector2(0, tall.top_of(layer))
+	var mid := Vector2(tall.wide, tall.high) * 0.5
+	return mid + (p - mid) * 240.0 / tall.high - Vector2(tall.left_of(layer), tall.top_of(layer))
 
-# The whole picture in the coordinates of layer `layer`'s 320x240 frame (in a tall pane it reaches over and under the frame).
+# The whole picture in the coordinates of layer `layer`'s 320x240 frame (in a split screen pane it reaches over and under the frame, or out at its sides).
 func picture(layer: int) -> Rect2:
 	if tall == null:
 		return Rect2(0, 0, 320, 240)
-	return Rect2(0, -tall.top_of(layer), 320, tall.high)
+	return Rect2(-tall.left_of(layer), -tall.top_of(layer), tall.wide, tall.high)
 
 # What to add to a y of layer `to`'s frame to get the same place on layer `from`. 0 at 320x240.
 func drop(from: int, to: int) -> float:

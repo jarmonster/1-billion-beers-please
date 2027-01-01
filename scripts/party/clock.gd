@@ -38,7 +38,7 @@ static func text(secs: float) -> String:
 func _process(_dt: float) -> void:
 	if _label == null and not _make():
 		return
-	_label.position.y = 196.0 + Settings.drop(20, 22)   # the bottom of a tall picture
+	_label.position = Vector2(Settings.picture(20).end.x - 124.0, 196.0 + Settings.drop(20, 22))   # the bottom right corner of any picture
 	var t: float = party.stats["time"]
 	var most := best(team)
 	var s := text(t)

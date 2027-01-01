@@ -313,8 +313,8 @@ func _exit_tree() -> void:
 
 func _draw_art() -> void:
 	var view := Settings.picture(50)   # the bars lie at the edges of the whole picture
-	_art.draw_rect(Rect2(0, view.position.y, 320, 19), Color.BLACK)
-	_art.draw_rect(Rect2(0, view.end.y - 8.0, 320, 8), Color.BLACK)
+	_art.draw_rect(Rect2(view.position.x, view.position.y, view.size.x, 19), Color.BLACK)
+	_art.draw_rect(Rect2(view.position.x, view.end.y - 8.0, view.size.x, 8), Color.BLACK)
 	_art.draw_rect(Rect2(10, 22, 300, 48), Color(0.0, 0.0, 0.0, 0.7))
 	if _phase != P.ASK and (_phase != P.RESULT or _ramble):
 		return

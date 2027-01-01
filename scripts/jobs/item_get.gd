@@ -486,6 +486,9 @@ func _step() -> void:
 		_ray_mat.set_shader_parameter("prize", _item.global_position + Vector3(0, BIG * 0.45 * _size, 0))
 	var bar := _ease(t / 0.2) * (1.0 - _ease((t - _tl.back) / (_tl.end - _tl.back)))
 	var view := Settings.picture(30)
+	for b: ColorRect in _bars:
+		b.position.x = view.position.x
+		b.size.x = view.size.x
 	_bars[0].position.y = view.position.y - 14.0 + 14.0 * bar
 	_bars[1].position.y = view.end.y - 14.0 * bar
 	var typing: float = t - float(_tl.text)

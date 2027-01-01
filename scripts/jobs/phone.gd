@@ -786,7 +786,7 @@ func _process(dt: float) -> void:
 		_set_open(false)
 	var on_stage: bool = party != null and party.stage in ["police", "fight", "blackout", "ending"] and not party.easy
 	_layer.visible = not jobs.busy and not on_stage
-	_toast.position.y = Settings.drop(21, 20)   # the banner hangs at the top with the tickets (tall picture), the phone at the bottom
+	_toast.position = Vector2(Settings.picture(21).position.x, Settings.drop(21, 20))   # the banner hangs at the top with the tickets (tall picture), the phone at the bottom
 	if _layer.visible and _toast_t > 0.0:
 		_toast_t = maxf(_toast_t - dt, 0.0)
 		_toast_age += dt
@@ -1153,7 +1153,7 @@ func _draw_toast() -> void:
 		return
 	var t := "%d new (%s)" % [_unread(), Settings.key_name("phone")]
 	var tw := _width(t) + 10
-	var px := 318.0 - tw
+	var px := Settings.picture(21).size.x - 2.0 - tw
 	var tickets: Variant = hud.get("tickets") if hud != null else null
 	var py := 4.0
 	if tickets != null:

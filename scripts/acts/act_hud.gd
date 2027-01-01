@@ -148,7 +148,7 @@ func _paint_list() -> void:
 			place = _wrap(text.get_slice(": ", 1), LIST.size.x - 19.0, 7)
 		rows.append([lines, t, place])
 		high += 10.0 * lines.size() + 8.0 * place.size() + 1.0
-	var r := Rect2(LIST.position, Vector2(LIST.size.x, high))
+	var r := Rect2(LIST.position + Vector2(Settings.picture(20).end.x - 320.0, 0), Vector2(LIST.size.x, high))
 	_box(r)
 	var x := r.position.x
 	var y := r.position.y
@@ -218,11 +218,12 @@ func _paint_marker(pl: Node3D) -> void:
 	var far := pl.global_position.distance_to(_goal)
 	var at := Settings.on_frame(cam.unproject_position(_goal), layer.layer)
 	var behind := cam.is_position_behind(_goal)
-	var off := behind or not Rect2(8, 24, 304, 150).has_point(at)
+	var view := Settings.picture(20)
+	var off := behind or not Rect2(view.position.x + 8, 24, view.size.x - 16, 150).has_point(at)
 	if off:   # an arrow at the side it lies
 		var side := (cam.global_transform.affine_inverse() * _goal).x if behind else at.x - 160.0
 		var d := 1.0 if side > 0.0 else -1.0
-		at = Vector2(160.0 + 144.0 * d, 142.0)
+		at = Vector2(160.0 + (view.size.x * 0.5 - 16.0) * d, 142.0)
 		var tri := PackedVector2Array([at + Vector2(-4 * d, -6), at + Vector2(5 * d, 0), at + Vector2(-4 * d, 6)])
 		_draw_on.draw_colored_polygon(tri, YELLOW)
 		tri.append(tri[0])
@@ -272,7 +273,7 @@ func _paint_room(pl: Node3D) -> void:
 	var head := "Waiting inside:" if acts.act == 3 else "Inside:"
 	if lines.is_empty():
 		head = "Nothing inside"
-	var r := Rect2(METER.position, Vector2(METER.size.x, 38.0 + 10.0 * lines.size()))
+	var r := Rect2(METER.position + Vector2(Settings.picture(20).position.x, 0), Vector2(METER.size.x, 38.0 + 10.0 * lines.size()))
 	var shut: bool = haul.locked(key)
 	_box(r, RED if fill >= 100 else Color(1, 1, 1, 0.25))
 	var x := r.position.x + 4.0

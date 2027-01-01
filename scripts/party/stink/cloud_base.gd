@@ -8,7 +8,7 @@
 extends Node3D
 
 const Sprites = preload("res://scripts/party/stink/sprites.gd")
-const W := 320.0
+var W := 320.0
 const WARM := 8        # frames drawn empty after setup, so that nothing has to be compiled when it starts
 const FLIES := 9
 const MIDDLE := Vector2(160.0, 112.0)
@@ -39,8 +39,8 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 // The view stays free: nothing in the middle, thinner towards the notes at the top.
-float free_view(vec2 p, float high) {
-	return smoothstep(0.78, 1.22, length((p - vec2(160.0, high * 0.5 - 14.0)) / vec2(62.0, 62.0))) * smoothstep(28.0, 85.0, p.y);
+float free_view(vec2 p, vec2 size) {
+	return smoothstep(0.78, 1.22, length((p - vec2(size.x * 0.5, size.y * 0.5 - 14.0)) / vec2(62.0, 62.0))) * smoothstep(28.0, 85.0, p.y);
 }
 // x: the skull's outline, y: eyes, nose, gaps of the teeth. Its head has radius 1 round the origin, y down.
 vec2 skull(vec2 p) {
@@ -146,6 +146,7 @@ func show_it(p: Node, dt: float) -> void:
 	visible = true
 	player = p
 	cam = p.cam
+	W = Settings.picture(11).size.x
 	H = Settings.picture(11).size.y
 	dt = minf(dt, 0.05)
 	_t += dt
@@ -195,7 +196,7 @@ func _follow(dt: float) -> void:
 
 # What hangs in the air: turns away with the room (`loose` of it) and slides outwards past the player who walks.
 func _carried(p: Vector2, dt: float, loose := 0.24) -> Vector2:
-	var out := (p - MIDDLE - Vector2(0, (H - 240.0) * 0.5)) / 100.0
+	var out := (p - MIDDLE - Vector2(W - 320.0, H - 240.0) * 0.5) / 100.0
 	return shift * loose + Vector2(out.x * 7.0, maxf(out.y, -0.3) * 3.0) * pace * dt
 
 func _fly(dt: float) -> void:

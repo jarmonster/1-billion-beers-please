@@ -385,15 +385,15 @@ func _place_label(p: Node3D) -> void:
 		var top: Vector3 = (box[0] as Transform3D).origin + Vector3(0, (box[1] as Vector3).y * 0.5 + 0.12, 0)
 		var local := cam.global_transform.affine_inverse() * top
 		var seen := Settings.on_frame(cam.unproject_position(top), 19) if local.z < -0.1 else Vector2(-1, -999)
-		if Rect2(20, view.position.y + 20, 280, view.size.y - 50).has_point(seen):
+		if Rect2(view.position.x + 20, view.position.y + 20, view.size.x - 40, view.size.y - 50).has_point(seen):
 			at = seen
 		else:   # out of view: at the edge it is beyond
 			text = ("< " + text) if local.x < 0.0 else (text + " >")
-			at = Vector2(0 if local.x < 0.0 else 320, 150)
+			at = Vector2(view.position.x if local.x < 0.0 else view.end.x, 150)
 	_label.text = text
 	_label.reset_size()
 	var size := _label.get_minimum_size()
-	_label.position = Vector2(clampf(at.x - size.x * 0.5, 2, 318 - size.x), clampf(at.y - size.y, view.position.y + 48, view.end.y - 52)).floor()
+	_label.position = Vector2(clampf(at.x - size.x * 0.5, view.position.x + 2, view.end.x - 2 - size.x), clampf(at.y - size.y, view.position.y + 48, view.end.y - 52)).floor()
 	_label.visible = true
 
 func _exit_tree() -> void:

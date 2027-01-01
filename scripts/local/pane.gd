@@ -1,7 +1,7 @@
 # Local co-op, one player's side (child of Net, `--pane=<port> --pane-n=<1..4>`): this copy of the game is hidden (a window off the
 # screen) and joined with the others through Net. macOS stops the drawing of a window nobody can see (DisplayServer.window_can_draw()
 # turns false after some seconds), so this node draws by itself: force_draw(), once per step (RATES). It
-#   sends that picture (320 wide, as tall as the shell has room for: tall.gd; 240 while all look at one) to the shell (shell.gd),
+#   sends that picture (as large as the shell has room for: tall.gd; 320x240 while all look at one) to the shell (shell.gd),
 #   turns what the player's phone says into the keys and mouse events a person would make,
 #   says which controls fit right now ("layout").
 # Messages both ways: u8 kind, u32 length, bytes. Kinds: PICTURE raw RGB8, TEXT one JSON object. The connection gone = the shell is gone: quit.
@@ -50,7 +50,7 @@ var _shift := 0.0        # ms its pictures still have to come later (< 0: earlie
 var _was_on := false
 var _resting := false
 var tall := Tall.new()
-var _room := 240         # how tall the shell wants it
+var _room := Vector2i(320, 240)   # how large the shell wants it
 var _thread := Thread.new()
 var _lock := Mutex.new()
 var _wake := Semaphore.new()
@@ -61,7 +61,7 @@ var _stamps: Array = []             # touches waiting for the next picture: the 
 var _shown: Array = []              # ... that the drawn one shows
 var _overlap := false               # fetch a picture only right before the next one (_think_overlap)
 var _work := 0.0                    # ms per picture, evened out
-var _drawn := 240                   # how tall the drawn one is
+var _drawn := Vector2i(320, 240)    # how large the drawn one is
 var _began := 0                     # us, when this step's work started
 var _costs: Array = []              # per picture since the last state: [work ms, draw ms, waiting for the chip ms]
 
@@ -179,7 +179,7 @@ func _draw_step() -> void:
 		_trace.line([Engine.get_physics_frames(), e.x, e.y, e.z, p.rotation.y, p.cam.rotation.x, Settings.stick.length(), _layout, p.cam.fov, int(p.is_on_wall()), p._brake])
 	var t2 := Time.get_ticks_usec()
 	_draw_t = 0.0 if _draw_t > 2.0 / _draws else maxf(_draw_t - 1.0 / _draws, 0.0)
-	_drawn = tall.high
+	_drawn = Vector2i(tall.wide, tall.high)
 	_shown.append_array(_stamps)
 	_stamps.clear()
 	if not _overlap:
@@ -203,7 +203,7 @@ func _think_overlap(ms: float) -> void:
 		_overlap = false
 
 func _picture() -> void:
-	if _drawn != tall.high:   # another size since then: that picture is gone
+	if _drawn != Vector2i(tall.wide, tall.high):   # another size since then: that picture is gone
 		return
 	var img := get_tree().root.get_texture().get_image()
 	if img == null or img.is_empty():
@@ -212,6 +212,8 @@ func _picture() -> void:
 		img.convert(Image.FORMAT_RGB8)
 	_lock.lock()
 	_next = img.get_data()
+	_next.append(img.get_width() & 255)   # how wide it is, last
+	_next.append(img.get_width() >> 8)
 	_lock.unlock()
 	_wake.post()
 	while not _shown.is_empty():
@@ -267,7 +269,8 @@ func _process(dt: float) -> void:
 	_state_t -= dt
 	_resting = shared()
 	# three and four: the WG board would be unreadable 240 high, its page is drawn as large as on a tall picture
-	tall.set_high(240 if _resting else (416 if crew > 2 and _open_board() != null else _room))
+	var large := Vector2i(320, 240) if _resting else (Vector2i(320, 416) if crew > 2 and _open_board() != null else _room)
+	tall.set_size(large.x, large.y)
 	var now := layout()
 	if now != _layout:
 		if _layout == "house":
@@ -327,7 +330,7 @@ func _told(d: Dictionary) -> void:
 		"nudge":
 			_shift = clampf(float(d.ms), -10.0, 10.0)
 		"room":
-			_room = clampi(int(d.high), 240, 440)
+			_room = Vector2i(clampi(int(d.wide), 320, 480), clampi(int(d.high), 240, 440))
 		"free":
 			let_go()
 		"quit":
@@ -445,7 +448,7 @@ func _key(code: int, on: bool) -> void:
 	Input.flush_buffered_events()
 
 func _send_event(e: InputEventMouse) -> void:
-	var at := _cursor + Vector2(0, tall.top_of(50))   # the games' layer
+	var at := _cursor + Vector2(tall.left_of(50), tall.top_of(50))   # the games' layer
 	e.position = at
 	e.global_position = at
 	Input.parse_input_event(e)

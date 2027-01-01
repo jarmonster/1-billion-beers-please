@@ -1,6 +1,7 @@
 # Local co-op, in a pane (child of pane.gd): the picture is taller than 4:3 and fills the player's half of the screen. 320 wide, `high`
 # tall. The game's screens are drawn for 320x240, "the frame". Every CanvasLayer gets its place by its number (PLACE):
 #   FILL   covers everything (effects, fades), TOP / MIDDLE / BOTTOM: the frame lies there in the tall picture.
+# With three or four players it is wider instead (`wide`, 240 high): the frame lies in the middle, LEFT layers at the left edge.
 # What covers the frame with a colour, an effect or a 3D set (COVER) grows over the whole picture. The cameras see the same width as at
 # 4:3 and more above and below: only while drawing (lens()), so Camera3D.unproject_position() must go through Settings.on_frame().
 extends Node
@@ -8,7 +9,10 @@ extends Node
 enum {FILL, TOP, MIDDLE, BOTTOM}
 const PLACE := {5: FILL, 8: FILL, 10: FILL, 11: FILL, 12: FILL, 15: FILL, 60: FILL, 58: TOP, 20: TOP, 21: BOTTOM, 22: BOTTOM}   # others: MIDDLE
 
+const LEFT: Array[int] = [4, 22]   # thought bubbles use the whole width, the meters stand in the corner
+
 var high := 240
+var wide := 320
 var _layers: Array[CanvasLayer] = []
 var _sets: Array[SubViewportContainer] = []
 var _lensed: Array[Camera3D] = []
@@ -28,12 +32,13 @@ func _ready() -> void:
 	for n: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		_adopt(n)
 
-func set_high(h: int) -> void:
-	if h == high:
+func set_size(w: int, h: int) -> void:
+	if h == high and w == wide:
 		return
 	high = h
-	DisplayServer.window_set_size(Vector2i(320, h))
-	get_tree().root.content_scale_size = Vector2i(320, h)
+	wide = w
+	DisplayServer.window_set_size(Vector2i(w, h))
+	get_tree().root.content_scale_size = Vector2i(w, h)
 	_layers = _layers.filter(func(l: Variant) -> bool: return is_instance_valid(l))
 	for l: CanvasLayer in _layers:
 		_put(l)
@@ -45,6 +50,10 @@ func top_of(layer: int) -> float:
 		BOTTOM: return high - 240.0
 	return 0.0
 
+# ... and where its left edge lies.
+func left_of(layer: int) -> float:
+	return 0.0 if layer in LEFT or PLACE.get(layer, MIDDLE) == FILL else floorf((wide - 320) * 0.5)
+
 func _adopt(l: Variant) -> void:   # (may be gone again)
 	if not is_instance_valid(l) or l in _layers or not (l as Node).is_inside_tree() or (l as Node).get_viewport() != get_tree().root:
 		return
@@ -52,7 +61,7 @@ func _adopt(l: Variant) -> void:   # (may be gone again)
 	_put(l)
 
 func _put(l: CanvasLayer) -> void:
-	l.offset.y = top_of(l.layer)
+	l.offset = Vector2(left_of(l.layer), top_of(l.layer))
 	for c: Node in l.get_children():
 		_fit(c)
 
@@ -64,19 +73,20 @@ func _fit(n: Variant) -> void:
 	if l.get_viewport() != get_tree().root or not _whole(c) or PLACE.get(l.layer, MIDDLE) == FILL:
 		return
 	if _covers(c):
-		_grow(c, l.offset.y)
+		_grow(c, l.offset)
 		return
 	c.offset_bottom = 240.0 - high   # the frame
-	_inside(c, l.offset.y)
+	c.offset_right = 320.0 - wide
+	_inside(c, l.offset)
 
 # Covers within a frame-sized Control, at any depth of full-sized ones.
-func _inside(c: Control, top: float) -> void:
+func _inside(c: Control, at: Vector2) -> void:
 	for k: Node in c.get_children():
 		if k is Control and _whole(k):
 			if _covers(k):
-				_grow(k, top)
+				_grow(k, at)
 			else:
-				_inside(k, top)
+				_inside(k, at)
 
 func _whole(c: Control) -> bool:
 	return c.anchor_right == 1.0 and c.anchor_bottom == 1.0 and c.anchor_left == 0.0 and c.anchor_top == 0.0
@@ -84,10 +94,13 @@ func _whole(c: Control) -> bool:
 func _covers(c: Control) -> bool:
 	return c is ColorRect or c is TextureRect or c is SubViewportContainer
 
-# Over the whole picture, seen from a parent whose top lies at `top`.
-func _grow(c: Control, top: float) -> void:
-	c.offset_top = -top
-	c.offset_bottom = high - 240.0 - top if not c.get_parent() is CanvasLayer else -top
+# Over the whole picture, seen from a parent whose corner lies at `at`.
+func _grow(c: Control, at: Vector2) -> void:
+	var more := Vector2.ZERO if c.get_parent() is CanvasLayer else Vector2(wide - 320, high - 240)
+	c.offset_left = -at.x
+	c.offset_top = -at.y
+	c.offset_right = more.x - at.x
+	c.offset_bottom = more.y - at.y
 	if c is SubViewportContainer and not c in _sets:
 		_sets.append(c)
 

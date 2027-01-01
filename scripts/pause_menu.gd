@@ -122,7 +122,7 @@ func _build() -> void:
 	var view := Settings.picture(layer)   # a tall pane: the backdrop and the strip reach its edges
 	_rect(view, Color.WHITE).material = back
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(320, 240)
+	_vp.size = Vector2i(int(view.size.x), 240)
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -131,12 +131,13 @@ func _build() -> void:
 	_vp.add_child(_table)
 	var pic := TextureRect.new()
 	pic.texture = _vp.get_texture()
+	pic.position.x = view.position.x
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pre := CanvasItemMaterial.new()
 	pre.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
 	pic.material = pre
 	_root.add_child(pic)
-	_rect(Rect2(0, STRIP_Y, 320, view.end.y - STRIP_Y), Color(0.03, 0.015, 0.04, 0.82))
+	_rect(Rect2(view.position.x, STRIP_Y, view.size.x, view.end.y - STRIP_Y), Color(0.03, 0.015, 0.04, 0.82))
 	_hint = _text(Rect2(60, STRIP_Y, 254, 16), 10, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(Rect2(6, STRIP_Y, 60, 16), 10, HORIZONTAL_ALIGNMENT_LEFT).text = Settings.pad("ESC  back", "BACK")
 	_line = _text(Rect2(0, 56, 320, 16), 10, HORIZONTAL_ALIGNMENT_CENTER)

@@ -334,7 +334,7 @@ func _sparkle(player: Node, dt: float, x: float, on: float) -> void:
 		if cam.is_position_behind(at):
 			continue
 		var p := Settings.on_frame(cam.unproject_position(at), 11)
-		if p.y > Settings.picture(11).size.y + 10.0 or p.x < 0.0 or p.x > 320.0:   # that hand is out of view
+		if p.y > Settings.picture(11).size.y + 10.0 or p.x < 0.0 or p.x > Settings.picture(11).size.x:   # that hand is out of view
 			continue
 		sparks.append({"p": p, "v": Vector2(randf_range(-2.5, 2.5), -randf_range(7.0, 15.0)), "age": 0.0,
 			"life": randf_range(1.5, 2.8), "col": [GOLD, WHITE, WHITE, AMBER, CREAM].pick_random(), "phase": randf() * TAU,

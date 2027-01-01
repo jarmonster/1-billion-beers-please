@@ -527,7 +527,7 @@ func _layout() -> void:
 	var w := NARROW
 	var gap := GAP
 	if rest > 0:
-		var room := 316.0 - fixed
+		var room := size.x - 4.0 - fixed
 		w = minf(NARROW, floorf((room - (rest - 1) * gap) / rest))
 		if w < TINY:
 			gap = 1.0
@@ -547,10 +547,10 @@ func _layout() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 320, 5), Color(0.1, 0.1, 0.12))
-	draw_rect(Rect2(0, 1, 320, 3), Color(0.45, 0.47, 0.52))
-	draw_rect(Rect2(0, 1, 320, 1), Color(0.82, 0.85, 0.9))
-	for x: int in [1, 317]:
+	draw_rect(Rect2(0, 0, size.x, 5), Color(0.1, 0.1, 0.12))
+	draw_rect(Rect2(0, 1, size.x, 3), Color(0.45, 0.47, 0.52))
+	draw_rect(Rect2(0, 1, size.x, 1), Color(0.82, 0.85, 0.9))
+	for x: int in [1, int(size.x) - 3]:
 		draw_rect(Rect2(x, 0, 2, 6), Color(0.25, 0.26, 0.3))
 
 func _process(dt: float) -> void:
@@ -561,6 +561,11 @@ func _process(dt: float) -> void:
 	# whose turn to hang down
 	_focus_t += dt
 	var relayout := false
+	var pic := Settings.picture(20)   # the rail runs along the whole picture
+	if size.x != pic.size.x:
+		position.x = pic.position.x
+		size.x = pic.size.x
+		relayout = true
 	if not _queue.is_empty() and (_focus == null or _focus_t >= FOCUS_MIN):
 		_focus = _queue.pop_front()
 		_focus_t = 0.0

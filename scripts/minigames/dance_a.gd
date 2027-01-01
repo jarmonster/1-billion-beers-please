@@ -33,9 +33,10 @@ func _look(dt: float) -> void:
 	cam.rotation.z += 0.03 * flash(false, 0.4) * sin(now() * 60.0)
 
 func _hud() -> void:
-	draw_rect(Rect2(0, Y - 16, 320, 32), Color(0.02, 0.02, 0.05, 0.62))
+	var view := Settings.picture(50)
+	draw_rect(Rect2(view.position.x, Y - 16, view.size.x, 32), Color(0.02, 0.02, 0.05, 0.62))
 	for y: float in [Y - 16, Y + 15]:
-		draw_rect(Rect2(0, y, 320, 1), Color(1, 1, 1, 0.35))
+		draw_rect(Rect2(view.position.x, y, view.size.x, 1), Color(1, 1, 1, 0.35))
 	var pulse := exp(-fposmod(beat, 1.0) * 3.0)
 	_lane(0, pulse)
 	_lane(1, pulse)

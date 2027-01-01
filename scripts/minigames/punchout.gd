@@ -636,7 +636,7 @@ func _foe_blow(_m: String, _s: int) -> void:
 func _mark(head: bool, side: int, dmg: float) -> void:
 	Sfx.thud(self, dmg <= 0.0)
 	var at := _cam.unproject_position(_foe.global_position + Vector3(0, 1.55 if head else 1.12, 0) - _dir * 0.2 + _side * side * 0.07)
-	_marks.append({"at": Settings.on_frame(at * 320.0 / _cam.get_viewport().get_visible_rect().size.x, 50), "t": MARK_T,
+	_marks.append({"at": Settings.on_frame(at * Settings.picture(50).size.x / _cam.get_viewport().get_visible_rect().size.x, 50), "t": MARK_T,
 		"size": 11.0 if dmg <= 0.0 else clampf(12.0 + dmg * 0.7, 14.0, 30.0), "col": Color(0.75, 0.78, 0.85) if dmg <= 0.0 else Color(1.0, 0.85, 0.15)})
 
 func _draw_marks() -> void:

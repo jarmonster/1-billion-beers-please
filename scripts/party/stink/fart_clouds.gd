@@ -47,7 +47,7 @@ void fragment() {
 		lit = mix(lit, max(lit, 0.62), s.x * b.x) - s.y * b.x * 0.8;
 		dens = max(dens, max(s.x * 0.5, s.y) * b.x * 0.8);
 	}
-	float alpha = steps(clamp(dens, 0.0, 1.0) * a.w * free_view(at, VIEWPORT_SIZE.y), d);
+	float alpha = steps(clamp(dens, 0.0, 1.0) * a.w * free_view(at, VIEWPORT_SIZE), d);
 	if (alpha <= 0.0) {
 		discard;
 	}
@@ -128,6 +128,6 @@ func _puff(side: int, at: Vector3, to: float) -> void:
 func _lure(i: int, side: int) -> Vector2:
 	if randf() < 0.6 and not air.is_empty():
 		var p: Vector2 = air.pick_random().p
-		if (p.x < W * 0.5) == (side == 0) and absf(p.x - 160.0) > 45.0 and p.y > 70.0:
+		if (p.x < W * 0.5) == (side == 0) and absf(p.x - W * 0.5) > 45.0 and p.y > 70.0:
 			return p + Vector2(randf_range(-16, 16), randf_range(-16, 16))
 	return super(i, side)

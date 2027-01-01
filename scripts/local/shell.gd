@@ -43,7 +43,7 @@ class Copy extends RefCounted:
 	var texts: Array[Dictionary] = []
 	var tex: ImageTexture
 	var state := {}
-	var room := 0           # how tall its picture was asked to be
+	var room := Vector2i.ZERO   # how large its picture was asked to be
 	var got := 0            # pictures this second
 	var gap := 0            # longest wait between two of them, us
 	var last := 0
@@ -425,14 +425,16 @@ func _process(dt: float) -> void:
 		c.lock.unlock()
 		if c.tcp != null and c.room != _night.room():
 			c.room = _night.room()
-			c.tell({"t": "room", "high": c.room})
-		if not pic.is_empty() and pic.size() % 960 == 0:   # 320 wide, 240 or taller
+			c.tell({"t": "room", "wide": c.room.x, "high": c.room.y})
+		if pic.size() > 2:
+			var wide := pic.decode_u16(pic.size() - 2)
+			pic.resize(pic.size() - 2)
 			_night.dirty = true
 			_aim(c, age / 1000.0)
 			if _stats and c.tex == null:
 				print("local: player %d shows a picture after %.0f s" % [i, _night_t])
-			var img := Image.create_from_data(320, pic.size() / 960, false, Image.FORMAT_RGB8, pic)
-			if c.tex == null or c.tex.get_height() != img.get_height():
+			var img := Image.create_from_data(wide, pic.size() / (wide * 3), false, Image.FORMAT_RGB8, pic)
+			if c.tex == null or Vector2i(c.tex.get_size()) != img.get_size():
 				c.tex = ImageTexture.create_from_image(img)
 			else:
 				c.tex.update(img)

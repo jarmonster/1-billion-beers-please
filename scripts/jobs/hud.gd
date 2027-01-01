@@ -262,7 +262,7 @@ func _place_sober() -> void:
 	var x := floorf(minf(160.0 - w * 0.5, 199.0 - w))
 	if _organs.apart > 0.0:   # the phone is up: beside it, not under it
 		x = 98.0 - w
-	var under: float = tickets.bottom(x)
+	var under: float = tickets.bottom(x - tickets.position.x)
 	_sober.position = Vector2(x, under + 3.0 if under > 0.0 else 9.0)
 	_msg.position.y = maxf(maxf(mid, banner), _sober.position.y + _sober.size.y + 1.0)
 	_sober.queue_redraw()
@@ -301,7 +301,7 @@ func _wrap_keys(text: String) -> void:
 	var up := 11.0 * (lines.size() - 1)
 	var low := Settings.drop(20, 22)   # the bottom of a tall picture
 	_keys.position.y = 226.0 - up + low
-	_pockets.position.y = 212.0 - up + low
+	_pockets.position = Vector2(Settings.picture(20).end.x - 4.0, 212.0 - up + low)
 
 func _process(dt: float) -> void:
 	layer.visible = not jobs.busy

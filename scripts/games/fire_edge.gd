@@ -84,7 +84,7 @@ float glint(vec2 d, float r) {
 void fragment() {
 	vec2 size = round(1.0 / SCREEN_PIXEL_SIZE);
 	vec2 at_px = floor(UV * size);   // in the picture
-	vec2 p = at_px - vec2(0.0, size.y - 240.0);   // in the fire
+	vec2 p = vec2(at_px.x * 320.0 / size.x, at_px.y - size.y + 240.0);   // in the fire
 	float d = bayer(at_px);
 	vec2 v = texture(field, (p + 0.5) / vec2(320.0, 240.0)).rg;
 	// fried: sharpened much too far, saved as 8x8 JPEG blocks with ringing where the flame has an edge
@@ -102,7 +102,7 @@ void fragment() {
 	v.r = clamp(v.r, 0.0, 1.1);
 	// the counter on the left stays readable: the fire is dark behind it
 	// (it sits in the 320x240 frame in the middle)
-	vec2 at = (at_px - vec2(19.0, 105.0 + floor((size.y - 240.0) * 0.5))) / vec2(30.0, 24.0);
+	vec2 at = (at_px - vec2(19.0 + floor((size.x - 320.0) * 0.5), 105.0 + floor((size.y - 240.0) * 0.5))) / vec2(30.0, 24.0);
 	float calm = smoothstep(0.5, 1.1, length(at));
 	v.r *= mix(0.22, 1.0, calm);
 	float steps = mix(18.0, 9.0, fry);

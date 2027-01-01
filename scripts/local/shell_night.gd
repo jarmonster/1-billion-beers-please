@@ -1,6 +1,6 @@
 # The shell during the night, all 2D: the players' pictures with their colour and name (meters and clock are in each picture, as in single
 # player), one big picture for shared moments, a note where a phone is missing and the "End the night?" question.
-# 2 players side by side, 3 two above and one below in the middle, 4 in a 2x2.
+# 2 players side by side, 3 two above and one below in the middle, 4 in a 2x2: these are half the window wide.
 extends Control
 
 const Look = preload("res://scripts/local/shell_look.gd")
@@ -10,6 +10,7 @@ const Film = preload("res://scripts/local/house_film.gd")
 const FADE := 0.35
 const NAME := 0.6          # size of the name tapes
 const TALLEST := 1.3       # height / width of a picture
+const WIDEST := 2.0        # width / height
 const BG := Color(0.055, 0.035, 0.08)
 
 var shell: Node
@@ -77,12 +78,14 @@ func _gone() -> Array:
 			out.append(i)
 	return out
 
-# How tall a pane's picture has to be (320 wide) to fill its place.
-func room() -> int:
-	if shell.places > 2 or size.x < 1.0:
-		return 240
+# How large a pane's picture has to be to fill its place: 320 wide and taller, or 240 high and wider.
+func room() -> Vector2i:
+	if size.x < 1.0:
+		return Vector2i(320, 240)
 	var r := _pictures()[0]
-	return clampi(roundi(160.0 * r.size.y / r.size.x) * 2, 240, int(320 * TALLEST))
+	if shell.places > 2:
+		return Vector2i(clampi(roundi(120.0 * r.size.x / r.size.y) * 2, 320, int(240 * WIDEST)), 240)
+	return Vector2i(320, clampi(roundi(160.0 * r.size.y / r.size.x) * 2, 240, int(320 * TALLEST)))
 
 # Where each player's picture goes when split.
 func _pictures() -> Array[Rect2]:
@@ -97,8 +100,9 @@ func _pictures() -> Array[Rect2]:
 		for i in n:
 			out.append(Rect2(size.x * 0.5 + (gap * 0.5 if i == 1 else -gap * 0.5 - w), (size.y - h) * 0.5, w, h))
 		return out
-	var w4 := minf((size.x - gap * 3.0) * 0.5, (size.y - gap * 3.0) * 0.5 * 4.0 / 3.0)
-	var s4 := Vector2(w4, w4 * 0.75)
+	var s4 := (size - Vector2(gap, gap) * 3.0) * 0.5
+	s4.x = minf(s4.x, s4.y * WIDEST)
+	s4.y = minf(s4.y, s4.x * 0.75)
 	var at := Vector2(size.x * 0.5 - s4.x - gap * 0.5, (size.y - s4.y * 2.0 - gap) * 0.5)
 	for i in n:
 		var cell := Rect2(at + Vector2(i % 2, i / 2) * (s4 + Vector2(gap, gap)), s4)
@@ -125,7 +129,7 @@ func _place_tapes() -> void:
 		var r := at[i]
 		_names[i].text = _name(i + 1)
 		_names[i].visible = not _reading(i + 1)
-		var foot := Vector2(r.end.x, r.end.y - r.size.x / 320.0 * 53.0) / (u * small)   # right, above the clock: the tickets need the whole top
+		var foot := Vector2(r.end.x, r.end.y - minf(r.size.x / 320.0, r.size.y / 240.0) * 53.0) / (u * small)   # right, above the clock: the tickets need the whole top
 		Look.move(_names[i], foot - Vector2(_names[i].rect().size.x * 0.5 + 3.0, 0))
 	for i in 2:
 		_ask[i].visible = shell.asking
