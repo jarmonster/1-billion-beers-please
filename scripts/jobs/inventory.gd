@@ -187,7 +187,7 @@ func swipe_down() -> void:
 # In a shift of this computer's player (the meters are up) and standing behind the bar.
 func _behind_bar(p: Node) -> bool:
 	var hud := jobs.get_node_or_null("hud")
-	if hud == null or (hud.get("_bar") as Dictionary).is_empty():
+	if hud == null or hud.tickets.bar.is_empty():
 		return false
 	var at_bar: GDScript = load("res://scripts/jobs/bar_shift_job.gd")
 	return get_tree().get_nodes_in_group("furniture").any(func(n: Node) -> bool: return n.get_meta("type", "") == "bar_l" and at_bar.at_bar(n, p))

@@ -231,8 +231,16 @@ func hints() -> void:
 	if S.act == 1:
 		var m: Node = j.modules.restock_bar
 		for kind: String in ["beer", "long"]:
-			pl.hold_two_handed(item("crate_" + kind, "crate_" + kind))
-			j.modules.bar_shift._counter()
+			pl.hold_two_handed(item(kind + "_crate", "crate_" + kind))
+			await create_timer(1.2).timeout
+			var box: Node3D = j.modules.bar_shift._counter_spots[0]
+			pl.global_position = box.global_position + box.global_basis.z * 1.1 - Vector3(0, 1.0, 0)
+			await ph(2)
+			look(box.global_position)
+			await ph(2)
+			var a: Node = pl.aimed()
+			check(a != null and a.hint == "Restock the bar", "act 1: the counter can be clicked with the %s crate, aims at %s" % [kind, a.hint if a != null else "-"])
+			if a != null: a.interact()
 			await create_timer(0.3).timeout
 		await create_timer(3.0).timeout
 		var on: Array = j.modules.bar_shift._counter_spots.filter(func(h: Node) -> bool: return h.collision_layer != 0)
@@ -243,3 +251,35 @@ func hints() -> void:
 		b.node.global_position = Vector3(9.7, 1.0, 14.77)   # the kitchen window sill, half in the wall
 		await create_timer(0.6).timeout
 		check(pl.bag_fits(pl.get_world_3d().direct_space_state, b.node.global_position) and b.node.global_position.y < 0.1, "act 3: the stuck bag stands free at %s" % b.node.global_position)
+
+# ---------- swipe down in the quick lobby: into the pocket, and out of the bar during a shift
+func swipe() -> void:
+	S.quick = true
+	var inv: Node = j.get_node("inventory")
+	await create_timer(2.0).timeout
+	var b: Node3D = item("beer_bottle", "beer")
+	b.set_meta("sips", 2)
+	pl.hold(b)
+	await ph(10)
+	var had: bool = pl.held == b
+	inv.swipe_down()
+	await create_timer(1.0).timeout
+	check(had and pl.held == null and inv.things.size() == 1, "beer: in hand %s, then in the pocket %d" % [had, inv.things.size()])
+	if pl.held != null: pl.take().queue_free()
+	await ph(5)
+	var crate: Node3D = item("beer_crate", "crate_beer")
+	pl.hold_two_handed(crate)
+	await ph(20)
+	had = pl.held == crate
+	inv.swipe_down()
+	await create_timer(1.0).timeout
+	check(had and pl.held == null, "crate: in the arms %s, then put down %s" % [had, pl.held == null])
+	# a shift, standing behind the counter
+	var shift: Node = j.modules.bar_shift
+	shift._break_t = 0.0
+	shift._counter()
+	await create_timer(2.5).timeout
+	var on: bool = shift._on
+	inv.swipe_down()
+	await create_timer(1.5).timeout
+	check(on and not shift._inside(), "bar shift: began %s, swiped out of the bar %s" % [on, not shift._inside()])

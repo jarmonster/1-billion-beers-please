@@ -808,7 +808,7 @@ func _process(dt: float) -> void:
 			_bar = _find_bar()
 			if _bar != null:
 				_ensure_counter()
-				if closed() and not jobs.active.has("restock_bar"):   # (act 1 fills it up here)
+				if Settings.act == 3:   # (act 1 fills it up here; before.gd switches them off after that)
 					for s: Area3D in _counter_spots:
 						s.collision_layer = 0
 		if jobs.active.has(ID):
