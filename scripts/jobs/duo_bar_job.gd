@@ -98,7 +98,7 @@ func _field():
 
 func can_start(_id: String) -> bool:
 	var s := _shift()
-	return Net.count() >= 2 and not _on and s != null and not s._on and s._find_bar() != null
+	return Net.count() >= 2 and not _on and s != null and not s.closed() and not s._on and s._find_bar() != null
 
 # The ticket only.
 func start(_id: String) -> void:

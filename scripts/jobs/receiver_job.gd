@@ -20,10 +20,12 @@ const SETS := {   # job id -> [receiver type, party room]
 	"room5_overheat": ["av_receiver", "1:Room 5"],
 }
 
-const MAX_NIGHT := 5       # both sets together: no more often than this per night
+const MAX_NIGHT := 2       # both sets together: no more often than this per night ...
+const GAP := 240.0         # ... and so many s of the party between one being fixed and the next
 
 var random := true
 var _count := 0
+var _fixed := -GAP          # party time when the last one was fixed
 var jobs: Node
 var _st := {}   # job id -> {node, fid, xf, parent, mark, spot, room, old, done, fx, plan, who, floor_spot, step}
 var _rack_spot: Area3D = null
@@ -36,7 +38,17 @@ func setup(j: Node) -> void:
 	jobs = j
 	for id: String in SETS:
 		j.register(id, self)
+	j.completed.connect(func(id: String, _ok: bool) -> void:
+		if SETS.has(id):
+			_fixed = _party_time())
 	Net.friend_left.connect(_gone)
+
+func _party_time() -> float:
+	var party := get_tree().get_first_node_in_group("party")
+	return float(party.stats["time"]) if party != null else 0.0
+
+func _may_burn() -> bool:
+	return Settings.practice or Settings.quick or (_count < MAX_NIGHT and _st.is_empty() and _party_time() - _fixed >= GAP)
 
 func _house() -> Node:
 	return get_tree().current_scene.get_node_or_null("House")
@@ -80,7 +92,7 @@ func _rack() -> Node3D:
 	return null
 
 func can_start(id: String) -> bool:
-	return (_count < MAX_NIGHT or Settings.practice) and not _st.has(id) and (_find(id) != null or _q.has(id)) and _rack() != null
+	return _may_burn() and not _st.has(id) and (_find(id) != null or _q.has(id)) and _rack() != null
 
 func start(id: String) -> void:
 	_count += 1

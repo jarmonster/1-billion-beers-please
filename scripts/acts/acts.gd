@@ -30,7 +30,7 @@ const FUN := Vector2(45.0, 68.0)       # start of the party: nothing .. everythi
 const DANGER := Vector2(28.0, 4.0)
 const STRESS := Vector2(25.0, 0.0)
 const LATE := 180.0                    # s into the party until flatmates have set up a game table nobody brought in
-const LEFT := 0.1                      # share of danger and stress that is left after a perfect clean-up
+const LEFT := 0.1                      # share of stress that is left after a perfect clean-up
 # where the game tables stand without a party: beer pong is the living room table, rage cage waits in the garage
 const HOMES := {430: {"level": 2, "pos": [12.2, 0.0, 7.0], "rot_y": 0.0}, 431: {"level": 0, "pos": [-2.75, 0.0, -0.4], "rot_y": 90.0}}
 # ---

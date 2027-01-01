@@ -730,6 +730,7 @@ func _put(at: Vector3) -> void:
 	f.get_parent().add_child(n)
 	n.global_position = at
 	if str(n.get_meta("item", "")).begins_with("trash_bag"):
+		n.global_position = local().bag_at(n.get_world_3d().direct_space_state, at, f.global_position)
 		local().make_pickup(n)
 	else:
 		n.add_to_group("empties")

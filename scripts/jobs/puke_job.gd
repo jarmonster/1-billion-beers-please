@@ -95,14 +95,14 @@ func place() -> Vector3:
 
 func _place() -> Vector3:
 	var c := _crowd()
-	var hero: Node3D = c.pick_hero("drunk") if c.has_method("pick_hero") else null
-	if hero != null:
-		if hero.has_method("puke"):
-			hero.puke()
-		var f := hero.global_basis.z
-		for d: Vector3 in [f * 0.5, -f * 0.5, hero.global_basis.x * 0.5, -hero.global_basis.x * 0.5, Vector3.ZERO]:
-			var p := _valid(hero.global_position + d)
+	for i in 40:   # a heavy drinker (then anybody) with free floor in front of them: it lands where they throw up, or nobody is seen throwing up
+		var hero: Node3D = c.pick_hero("drunk" if i < 20 else "") if c.has_method("pick_hero") else null
+		if hero == null or hero.busy():
+			continue
+		for d: float in [0.5, 0.35]:
+			var p := _valid(hero.global_position + hero.global_basis.z * d)
 			if p != Vector3.INF:
+				hero.puke()
 				return p
 	for _i in 80:
 		var p := _valid(c.random_point())
@@ -341,7 +341,7 @@ func _process(dt: float) -> void:
 			if Garage.down(p) and _held(p).begins_with("trash_bag"):
 				var bag: Node3D = p.take()
 				jobs.get_parent().add_child(bag)
-				bag.global_position = p.global_position
+				bag.global_position = Net.local().bag_at(bag.get_world_3d().direct_space_state, p.global_position, p.global_position)
 				Net.local().make_pickup(bag)
 	if _cleaning:
 		var p: Node = _by if is_instance_valid(_by) else null

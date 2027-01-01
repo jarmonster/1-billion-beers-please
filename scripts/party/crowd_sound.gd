@@ -1,7 +1,7 @@
 # Party module: the sound of the house, made only of the user's recordings. sounds/crowd_<n>.ogg wander: every zone (rooms
 # where people stand) plays a main clip and a quieter second one, and when a clip is over (long ones: after TURN s, from a
 # random place) the zone goes on with another one, at random, but each zone hears them all before one comes again (_bag).
-# No two zones have the same main clip. Only sounds/balcony.ogg loops, on the balcony. A zone is louder the more people are in it,
+# No two zones have the same main clip. The bar (Nico's balcony) has clips of its own, BAR, and never any of the others. A zone is louder the more people are in it,
 # clear while the player is there, muffled (low-pass) and quieter from outside. In the party rooms the volume knob
 # (party/sound.gd) turns it up and down. The clips are levelled alike. LEVEL = the whole house.
 # Local co-op: player 1's copy alone plays it, each zone as for the player who hears it best; the others' copies stay silent.
@@ -18,7 +18,8 @@ const ZONES := {
 	"attic": ["2:Living room"], "room5": ["1:Room 5"], "hall0": ["0:Hallway", "0:Entrance"], "hall1": ["1:Hallway"],
 	"garden": [GARDEN], "balcony": ["1:Balcony"],
 }
-const CLIPS := 8
+const CLIPS := ["crowd_1", "crowd_2", "crowd_3", "crowd_4", "crowd_5", "crowd_6", "crowd_7", "crowd_8", "crowd_100", "crowd_101", "crowd_102", "crowd_103"]
+const BAR := ["balcony", "bar_100", "bar_101", "bar_102"]
 const TURN := 25.0                 # s a long clip plays before the next one has its turn
 const SECOND := -7.0               # dB of the second clip
 const CROSS := 1.5                 # s a clip fades out at its end and the next one fades in; the zone's other clip bridges it
@@ -55,9 +56,8 @@ func setup(p: Node) -> void:
 		AudioServer.add_bus_effect(main, lim)
 	if Settings.own_sound_only() or (Settings.practice and Settings.act == 0 and not Settings.quick):
 		return
-	for n in range(1, CLIPS + 1):
-		_load("crowd_%d" % n)
-	_load("balcony")
+	for clip: String in CLIPS + BAR:
+		_load(clip)
 	for z: String in ZONES:
 		var bus := "crowd_" + z
 		var i := _bus(bus, "crowd")
@@ -68,7 +68,7 @@ func setup(p: Node) -> void:
 			_zone_of[k] = z
 		var at: Vector3 = GARDEN_AT if keys[0] == GARDEN else Rooms.centre(keys[0])
 		var slots := []
-		for k in (1 if z == "balcony" else 2):
+		for k in 2:
 			var a := AudioStreamPlayer3D.new()
 			a.bus = bus
 			a.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED   # _process does the distance
@@ -80,18 +80,17 @@ func setup(p: Node) -> void:
 			slots.append({"a": a, "clip": "", "t": 0.0, "from": 0.0, "end": 0.0, "k": 1.0})
 		people[z] = 0
 		_z[z] = {"slots": slots, "low": AudioServer.get_bus_effect(i, 0), "db": -80.0, "at": at, "level": L.level_at(at.y + 0.1)}
-		if z == "balcony":
-			_play(slots[0], "balcony", true)
-		else:
-			for n in slots.size():
-				_play(slots[n], _pick(z, n), true)
+		for n in slots.size():
+			_play(slots[n], _pick(z, n), true)
+
+func _pool(z: String) -> Array:
+	return (BAR if z == "balcony" else CLIPS).filter(func(clip: String) -> bool: return _streams.has(clip))
 
 # The next clip for place n (0 main, 1 second) of a zone: another one than now, not the zone's other clip, and as a main
 # clip none that is another zone's main clip.
 func _pick(z: String, n: int) -> String:
 	var mine: Array = _z[z].slots
-	var free := _streams.keys()
-	free.erase("balcony")
+	var free := _pool(z)
 	for s: Dictionary in mine:
 		free.erase(s.clip)
 	var rest := free.duplicate()
@@ -106,8 +105,7 @@ func _pick(z: String, n: int) -> String:
 	var left: Array = _bag.get(z, [])
 	var new := free.filter(func(c: String) -> bool: return c in left)
 	if new.is_empty():   # a new round
-		left = _streams.keys()
-		left.erase("balcony")
+		left = _pool(z)
 		new = free
 	var clip := str(new.pick_random())
 	left.erase(clip)
@@ -152,7 +150,7 @@ func _load(clip: String) -> void:
 		return
 	var s := AudioStreamOggVorbis.load_from_file(path)
 	if s != null:
-		s.loop = clip == "balcony"
+		s.loop = false
 		_streams[clip] = s
 
 func _count() -> void:
@@ -231,7 +229,7 @@ func _process(dt: float) -> void:
 		for n: int in e.slots.size():
 			var c: Dictionary = e.slots[n]
 			var a: AudioStreamPlayer3D = c.a
-			if z != "balcony" and a.stream != null:
+			if a.stream != null:
 				c.t += dt
 				if c.t >= c.end:
 					_play(c, _pick(z, n))

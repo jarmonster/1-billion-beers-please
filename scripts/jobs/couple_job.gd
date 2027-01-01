@@ -1,5 +1,6 @@
 # Job "couple": two guests lock themselves in a bathroom. They come out after 3 to 5 knocks. The bathrooms are taken half of
-# the time, so the two wait for the next free one (_hunt) instead of giving up.
+# the time, so the two wait for the next free one (_hunt) instead of giving up. Until both are in there with the door locked
+# there is no task yet (hold_back); only the tutorial shows it from the start.
 extends Node
 
 const Hotspot := preload("res://scripts/jobs/hotspot.gd")
@@ -54,13 +55,23 @@ func _free_rooms() -> Array:
 
 func can_start(_id: String) -> bool:
 	var c := _crowd()
+	if _locked:   # they are in: now it is a task
+		return not jobs.active.has(ID)
 	return _key == "" and not _hunt and c != null and c.has_method("couple_start") \
 		and c.toilets().any(func(t: Dictionary) -> bool: return not c.clogged(t.key))
 
 func _where() -> String:
 	return ["ground floor", "1st floor", "attic"][clampi(Rooms.level_of(_key), 0, 2)]
 
-func start(_id: String) -> void:
+# Two are looking for a bathroom or on their way in.
+func under_way() -> bool:
+	return (_hunt or _key != "") and not _locked
+
+func call_off() -> void:
+	if under_way() and not jobs.active.has(ID):
+		_clear()
+
+func _set_off() -> void:
 	var c := _crowd()
 	if not _linked and c.has_signal("couple_ready"):
 		_linked = true
@@ -69,6 +80,20 @@ func start(_id: String) -> void:
 	_time = 0.0
 	_try_t = 0.0
 	_hunt = true
+
+func hold_back(_id: String) -> bool:
+	if _locked or (Settings.practice and Settings.act == 0 and not Settings.quick):
+		return false
+	_set_off()
+	_seek()
+	return true
+
+func start(_id: String) -> void:
+	if _locked:
+		_lock_in()
+		return
+	_set_off()
+	var c := _crowd()
 	var at := Vector3.INF   # a place from the start, also while every bathroom is taken
 	for t: Dictionary in c.toilets():
 		if not c.clogged(t.key):
@@ -91,9 +116,15 @@ func _seek() -> void:
 	_key = ""
 
 func _ready_in(key: String) -> void:
-	if key != _key or _locked or not jobs.active.has(ID):
+	if key != _key or _locked:
 		return
 	_locked = true
+	if jobs.active.has(ID):
+		_lock_in()
+	elif not jobs.start(ID):
+		_clear()
+
+func _lock_in() -> void:
 	_time = 0.0
 	_knocks = 0
 	_need = randi_range(3, 5)
@@ -155,7 +186,10 @@ func _knock() -> void:
 		_say("\"%s\"" % _line())
 
 func _end(ok: bool) -> void:
-	jobs.complete(ID, ok)
+	if jobs.active.has(ID):
+		jobs.complete(ID, ok)
+	else:   # never got there: nobody knew
+		_clear()
 
 func _clear() -> void:
 	_drop()

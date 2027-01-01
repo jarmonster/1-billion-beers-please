@@ -1,5 +1,5 @@
 # Headless test of act 3 through its interfaces. --part=none: nothing done -> meters unchanged, everything listed.
-# --part=all: everything done -> danger and stress at LEFT of the start, nothing left.
+# --part=all: everything done -> danger as at the start, stress at LEFT of it, nothing left.
 # --part=night: the real way in (loading screen, chat, morning film) with the figures collect() kept.  usage: tasks/acts/after_test.sh
 # Also: no DJ gear (seen or solid, also after Marc), no game at the tables, the drunk level of the night, falling half as fast.
 extends SceneTree
@@ -177,7 +177,7 @@ func _process(dt: float) -> bool:
 			mess.do_bit(b)
 		var f: Dictionary = part.left_over()
 		check(is_equal_approx(part.done(), 1.0), "done %.3f" % part.done())
-		check(Vector2(party.danger, party.stress).is_equal_approx(start * acts.LEFT), "meters %s from %s" % [Vector2(party.danger, party.stress), start])
+		check(Vector2(party.danger, party.stress).is_equal_approx(Vector2(start.x, start.y * acts.LEFT)), "meters %s from %s" % [Vector2(party.danger, party.stress), start])
 		check(part.todo().all(func(e: Dictionary) -> bool: return not e.text.contains(": ")), "no places left")
 		check(f.spots.is_empty() and f.bottles == 0 and f.pieces == 0 and not (f.puke or f.smoke or f.trash), "nothing left")
 	print("after: %d wrong" % bad)

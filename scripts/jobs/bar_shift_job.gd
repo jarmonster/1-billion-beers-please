@@ -177,8 +177,12 @@ func _find_bar() -> Node3D:
 			return n as Node3D
 	return null
 
+# Before and after the party nobody works the bar.
+static func closed() -> bool:
+	return Settings.act in [1, 3]
+
 func can_start(_id: String) -> bool:
-	return _find_bar() != null and not _on and not _duo_open() and (_duty or (_break_t <= 0.0 and not _soon()))
+	return not closed() and _find_bar() != null and not _on and not _duo_open() and (_duty or (_break_t <= 0.0 and not _soon()))
 
 func _player() -> Node:
 	return _worker if _on and is_instance_valid(_worker) else Net.who()
@@ -664,6 +668,8 @@ func _counter() -> void:
 	if jobs.active.has("restock_bar"):
 		jobs.modules["restock_bar"].counter()
 		return
+	if closed():
+		return
 	if Settings.quick and _duo() != null and not _duo()._on and jobs.active.has("duo_bar"):
 		_duo().drop_ticket()   # quick lobby: the solo shift comes first
 	if _duo_open():
@@ -802,6 +808,9 @@ func _process(dt: float) -> void:
 			_bar = _find_bar()
 			if _bar != null:
 				_ensure_counter()
+				if closed() and not jobs.active.has("restock_bar"):   # (act 1 fills it up here)
+					for s: Area3D in _counter_spots:
+						s.collision_layer = 0
 		if jobs.active.has(ID):
 			_gather(dt)
 		return

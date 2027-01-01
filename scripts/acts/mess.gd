@@ -292,7 +292,20 @@ func _process(dt: float) -> void:
 			if b.node.open:
 				do_bit(b)
 		elif b.kind == "trash" and is_instance_valid(b.node):
+			_unstick(b)
 			b.at = (b.node as Node3D).global_position
+
+# A bag standing where it is half in something solid cannot be reached: onto free floor beside it.
+func _unstick(b: Dictionary) -> void:
+	var n: Node3D = b.node
+	if held(n) or not n.is_visible_in_tree() or n.global_position.is_equal_approx(b.get("fine", Vector3.INF)):
+		return
+	var player := main.get_node("Player")
+	var space := main.get_world_3d().direct_space_state
+	if not player.bag_fits(space, n.global_position):
+		n.global_position = player.bag_at(space, n.global_position, main.get_node("Crowd").closest(n.global_position))
+		n.reset_physics_interpolation()
+	b["fine"] = n.global_position
 
 func _mopping(peer: int, dt: float) -> void:
 	var m: Dictionary = _mops[peer]

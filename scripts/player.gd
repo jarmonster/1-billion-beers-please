@@ -629,9 +629,20 @@ func _under(dir: Vector3) -> Node:
 				skip.append((p as CollisionObject3D).get_rid())
 	q.exclude = skip
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty():
-		return null
-	var n: Node = hit["collider"]
+	var n := _usable_of(hit)
+	for _i in 3:   # people stand round somebody on the floor: past them, but only to help that one up
+		if n != null or hit.is_empty() or not (hit["collider"] as Node).is_in_group("characters"):
+			break
+		skip.append(hit["rid"])
+		q.exclude = skip
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
+		var behind := _usable_of(hit)
+		if _wants_hands(behind):
+			n = behind
+	return n
+
+func _usable_of(hit: Dictionary) -> Node:
+	var n: Node = hit.get("collider")
 	while n != null and not n.has_method("interact"):
 		n = n.get_parent()
 	return n
@@ -645,6 +656,8 @@ func _interact() -> void:
 	if n != null:
 		press_t = 0.0
 		acted.emit("press")
+		if _wants_hands(n):
+			_make_room()
 		n.interact()
 	elif leaning != null and not lean_lock and lean_off.is_valid():
 		lean_off.call()
@@ -661,7 +674,21 @@ func tap_consumes() -> bool:
 		return false
 	var n := aimed()
 	var says := str(n.get("hint")) if n != null and n.get("hint") != null else ""
-	return not (says.begins_with("Give ") or says.begins_with("Clink "))
+	return not (says.begins_with("Give ") or says.begins_with("Clink ") or _wants_hands(n))
+
+# Somebody lies on the floor: that click needs free hands (jobs/fresh_air_job.gd, party/drunk_fx.gd).
+func _wants_hands(n: Node) -> bool:
+	var says := str(n.get("hint")) if n != null else ""
+	return says == "Help them up" or (says.begins_with("Drag ") and says.ends_with(" out"))
+
+# ... a drink or the like goes into the pocket by itself (no room: put down). Here and not in the job: a friend's pockets are on their computer.
+func _make_room() -> void:
+	if held == null or not is_instance_valid(held) or _mode == "two" or held.has_meta("shift"):
+		return
+	var jobs := get_tree().get_first_node_in_group("jobs")
+	var inv: Node = jobs.get_node_or_null("inventory") if jobs != null else null
+	if inv != null:
+		inv.stow("right")
 
 # Local co-op: one thing at a time (drink, cigarette or key). What the hands have goes into the pocket, without room there it is put down.
 func _free_hands(cig_too := true) -> void:
@@ -1493,7 +1520,10 @@ func _put_down() -> void:
 		hit = space.intersect_ray(q)
 	if hit.is_empty():
 		return
-	if Zone.blocks(get_tree(), hit["position"]):
+	var at: Vector3 = hit["position"]
+	if str(held.get_meta("item", "")).begins_with("trash_bag"):
+		at = bag_at(space, at, global_position)
+	if Zone.blocks(get_tree(), at):
 		var jobs := get_tree().get_first_node_in_group("jobs")
 		if jobs != null and jobs.has_node("hud"):
 			jobs.get_node("hud").flash("Not here, people are playing", 2.0)
@@ -1501,14 +1531,43 @@ func _put_down() -> void:
 	var n := take()
 	if Net.client():   # the real one is on the host
 		n.queue_free()
-		Net.ask_put(hit["position"])
+		Net.ask_put(at)
 		return
 	get_parent().add_child(n)
-	n.global_position = hit["position"]
+	n.global_position = at
 	if str(n.get_meta("item", "")).begins_with("trash_bag"):
 		make_pickup(n)
 	else:
 		n.add_to_group("empties")
+
+# Does a trash bag fit there, clear of walls, furniture and window frames?
+static func bag_fits(space: PhysicsDirectSpaceState3D, at: Vector3) -> bool:
+	var ball := SphereShape3D.new()
+	ball.radius = 0.18
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.collision_mask = 1
+	q.transform.origin = at + Vector3(0, 0.24, 0)
+	return space.intersect_shape(q, 1).is_empty()
+
+# Where a bag meant for `at` goes: there if it fits, else the nearest free floor on the way back to `feet` or round them.
+static func bag_at(space: PhysicsDirectSpaceState3D, at: Vector3, feet: Vector3) -> Vector3:
+	if bag_fits(space, at):
+		return at
+	var tries: Array[Vector3] = []
+	for k in range(1, 7):
+		tries.append(at.lerp(feet, k / 6.0))
+	for r: float in [0.3, 0.5, 0.8, 1.2]:
+		for k in 12:
+			tries.append(feet + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * k / 12.0))
+	for t: Vector3 in tries:
+		var from := Vector3(t.x, feet.y + 0.4, t.z)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 1.2, 0), 1))
+		if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7 or not bag_fits(space, hit["position"]):
+			continue
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + Vector3(0, 0.4, 0), from, 1)).is_empty():
+			return hit["position"]
+	return feet
 
 # A trash bag standing around: E picks it up again.
 func make_pickup(n: Node3D) -> void:

@@ -1143,6 +1143,14 @@ func _couple_tick() -> void:
 		return
 	if not _couple.ending:
 		# never shut the player in with them
+		for i in 2:   # stopped short, in the doorway: in with them
+			if not _couple.locked and _couple.there[i] and Rooms.room_at(_couple.who[i].global_position + Vector3(0, 0.1, 0)) != _couple.key:
+				_couple.there[i] = false
+				_couple.tries[i] += 1
+				if _couple.tries[i] > 2:
+					_couple.spots[i] = _baths[_couple.key].pos
+					_couple.who[i].global_position = _couple.spots[i] + Vector3(0, 0.05, 0)
+				_couple_walk(i)
 		if not _couple.locked and _couple.there[0] and _couple.there[1] and not _player_in(_couple.key):
 			_couple.locked = true
 			couple_ready.emit(_couple.key)

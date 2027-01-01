@@ -41,14 +41,18 @@ func stop() -> void:
 	_ws.stop()
 
 # The addresses of this computer that a phone can open, the likeliest first: Wi-Fi / cable before VPNs and virtual machines, then
-# home networks (192.168) before hotspots (172) before 10.
-static func addresses() -> Array[String]:
+# home networks (192.168) before hotspots (172) before 10. IPv6 only if there is nothing else: in many iPhone hotspots a Mac gets no
+# IPv4 address but 192.0.0.2, which exists only inside the Mac. `faces`: tests.
+static func addresses(faces: Array = IP.get_local_interfaces()) -> Array[String]:
 	var found: Array = []   # [rank, address]
-	for face: Dictionary in IP.get_local_interfaces():
+	var six: Array[String] = []
+	for face: Dictionary in faces:
 		var card := str(face.get("friendly", face.get("name", ""))).to_lower()
 		var real := card.begins_with("en") or card.begins_with("wl") or card.begins_with("wi-fi") or card.begins_with("eth")
 		for a: String in face.get("addresses", []):
 			var n := a.split(".")
+			if real and a.contains(":") and not a.to_lower().begins_with("fe80") and a != "0:0:0:0:0:0:0:1":
+				six.append("http://[%s]:%d" % [a, HTTP])   # 53 characters at most: just fits qr.gd
 			if n.size() != 4:
 				continue
 			var kind := 0 if a.begins_with("192.168.") else (1 if n[0] == "172" and int(n[1]) >= 16 and int(n[1]) <= 31 else (2 if n[0] == "10" else -1))
@@ -58,7 +62,7 @@ static func addresses() -> Array[String]:
 	var out: Array[String] = []
 	for f: Array in found:
 		out.append(f[1])
-	return out
+	return out if not out.is_empty() else six
 
 # The places with a phone right now, lowest first.
 func here() -> Array:

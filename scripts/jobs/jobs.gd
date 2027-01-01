@@ -3,6 +3,7 @@
 #   func setup(jobs) -> void           # calls jobs.register(id, self) for every job id it handles
 #   var random := true/false            # may it start on its own (random event)?
 #   func can_start(id: String) -> bool
+#   func hold_back(id) -> bool          # optional: true = it is on its way but no task yet (no ticket); the module calls start(id) again
 #   func start(id: String) -> void      # puts the world into the job state (clogs a toilet, overheats a receiver)
 # and calls jobs.set_step(id, text, where) as it goes and jobs.complete(id, ok) at the end.
 # Flatmates (phone.gd sends them, crowd/flatmates.gd walks them) can do a module's work. Optional module interface:
@@ -138,6 +139,8 @@ func can_start(id: String) -> bool:
 func start(id: String) -> bool:
 	if not can_start(id):
 		return false
+	if modules[id].has_method("hold_back") and modules[id].hold_back(id):
+		return true
 	active[id] = {"number": int(JOBS.get(id, [0])[0]), "title": title(id), "step": "", "where": Vector3.INF, "at": _clock}
 	_came[id] = _clock
 	modules[id].start(id)

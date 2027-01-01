@@ -202,8 +202,11 @@ func _thread(what: Callable) -> void:
 # Next frame in which the world goes on; returns its length.
 func _frame() -> float:
 	await get_tree().process_frame
-	while get_tree().paused or not can_process():
-		await get_tree().process_frame
+	while not is_inside_tree() or get_tree().paused or not can_process():
+		if is_inside_tree():
+			await get_tree().process_frame
+		else:   # "Menu" or "Play again" while they are still on their way: this scene is about to be freed, so no frame comes any more
+			await tree_entered
 	return get_process_delta_time()
 
 # Calls step(k) every frame for k 0..1.

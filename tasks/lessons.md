@@ -82,7 +82,7 @@
 - Stress reaches every timing game through `party.strain()` (0..1, linear, soothed by drunk) -> `focus()` (green zone 1 .. 0.3) and `lag()` (0 .. 0.18 s between click and action). Minigames call `focus()` / `lag()` of minigame.gd; aim.gd asks the party itself. A new timing game must use both.
 - Aim bar: green = sinks, yellow = 50/50 (`COIN`), red = misses. fire.gd `HEAT`: green multiplier 0 from streak 5 = the sixth cup in a row. Misses go through `_miss()`, which keeps them out of the next cup.
 - Events that need a free room must wait for one (couple_job `_hunt`), not complete with false at once: bathrooms are taken much of the time, and a silent fail looks like "the event never appears".
-- Crowd clips: `CLIPS` 8; each zone hears all of them before one repeats (`_bag`), long clips give way after `TURN` s. New clips: trim silence, mean -20 dB, ogg stereo. This ffmpeg has no libvorbis: `-ac 2 -c:a vorbis -strict -2`.
+- Crowd clips: lists `CLIPS` (everywhere) and `BAR` (only the bar on Nico's balcony, no crowd clips there); each zone hears all of them before one repeats (`_bag`), long clips give way after `TURN` s. New clips: trim silence, mean -20 dB, ogg stereo. This ffmpeg has no libvorbis: `-ac 2 -c:a vorbis -strict -2`.
 - unclog.gd builds its set from the layout of `ctx.key`; test with `-- --minigame=unclog --bath=0|1|2`.
 - Scene check of loading / tutorial: they load main.tscn in a thread, so a short `--quit-after` prints false parse errors.
 

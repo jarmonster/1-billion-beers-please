@@ -93,6 +93,8 @@ func _why(key: String) -> String:
 		_:
 			if jobs.active.has(key):
 				return "already here"
+			if key == "couple" and jobs.modules.couple.under_way():
+				return "on the way"
 			return "" if jobs.can_start(key) else ("no bathroom free" if key == "couple" else "not now")
 
 func _choose(key: String) -> void:
@@ -333,6 +335,7 @@ func _home() -> void:
 	for job: String in jobs.active.keys():
 		if not keep.has(job):
 			_end(job)
+	jobs.modules.couple.call_off()
 	# guests
 	for h: CharacterBody3D in crowd.guests.duplicate():
 		if not is_instance_valid(h) or crowd.is_gone(h) or talking.has(h) or h.get_node("Brain").is_flatmate:

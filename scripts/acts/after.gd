@@ -1,7 +1,7 @@
 # Act "after": the clean-up before the landlord (see acts.gd). The furniture goes back (haul), the mess is mess.gd,
 # two flatmates help with the mess (never the furniture), crew.gd brings the small living room things back. The DJ set is gone.
 # Every row of the list names where the nearest thing left for it is.
-# Every bit done takes its share off danger and stress. Early end: everything done, or ring the landlord at the front door.
+# Every bit done takes its share off stress; the danger stays as the night left it (Marc adds what he finds). Early end: everything done, or ring the landlord at the front door.
 # Co-op: rules and helpers on the host; a client only builds what is seen (no DJ gear, the decor hidden).
 extends Node
 
@@ -24,7 +24,6 @@ const GIVE_UP := 70.0  # s on the way
 var acts: Node
 var mess: Node
 var _moved := {}       # "furniture" / "tables" -> {id: true}: pieces that are or were out of place
-var _start := 0.0       # danger as the night left it
 var _stress := {}       # peer id -> stress as the night left it
 var _rang: Node         # who rang once
 var _helpers: Array = []
@@ -37,7 +36,6 @@ var _over := false
 func setup(a: Node) -> void:
 	acts = a
 	_no_dj_set()   # in this very frame
-	_start = a.main.get_node("Party").danger
 	for p: Node in Net.players():
 		_stress[Net.id_of(p)] = Net.state(p).stress
 	_moved = {"furniture": {}, "tables": {}}
@@ -159,8 +157,6 @@ func _apply() -> void:
 	if _over or not mess.built:
 		return
 	var k := lerpf(1.0, acts.LEFT, done())
-	var party: Node = acts.main.get_node("Party")
-	party.danger = _start * k
 	for p: Node in Net.players():
 		Net.state(p).stress = float(_stress.get(Net.id_of(p), 0.0)) * k
 	if done() > 0.999 and _all < 0.0:

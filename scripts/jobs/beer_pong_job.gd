@@ -27,7 +27,7 @@ func _tables() -> Array:
 	return out
 
 func can_start(_id: String) -> bool:
-	return not _tables().is_empty()
+	return not Settings.act in [1, 3] and not _tables().is_empty()
 
 func start(id: String) -> void:
 	var t: Node3D = _tables()[0]
