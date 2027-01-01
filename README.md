@@ -49,7 +49,7 @@ You start at the shot table with a queue of guests in front of you. After that t
 
 ![How much night? Three acts or just the party](docs/readme/acts_menu.png)
 
-Alone on BABY and NORMAL you choose how much night you want: **three acts**, or **just the party**. PRO and co-op are always just the party.
+On BABY and NORMAL you choose how much night you want, alone or in co-op: **three acts**, or **just the party**. PRO is always just the party.
 
 | | | |
 |---|---|---|
@@ -68,7 +68,9 @@ If you leave something undone, the party feels it: more danger and stress and le
 | ![The list of things to clean up](docs/readme/acts_cleanup.png) | ![Marc, the landlord, at the front door](docs/readme/acts_marc.png) |
 | The morning after: bottles, puddles, trash bags, open windows | Marc. He would like to have a look around |
 
-**Clean up.** You only get this far if you survive the party. The DJs are gone, and you are as drunk as you were when it ended. You sober up only half as fast as during the party. A perfect clean-up takes away nine tenths of your danger and stress. Then Marc walks through the house, and everything he finds adds danger. **At 100 he throws you out** and the night scores nothing.
+**Clean up.** You only get this far if you survive the party. The DJs are gone, and you are as drunk as you were when it ended. You sober up only half as fast as during the party. A perfect clean-up takes away nine tenths of your stress. The danger stays where the party left it. Then Marc walks through the house, and everything he finds adds more. **At 100 he throws you out** and the night scores nothing.
+
+In the set-up and the clean-up the game tables can only be carried, not played, and there are no bar shifts.
 
 ![The night in figures: five parts and the score](docs/readme/acts_score.png)
 
@@ -268,7 +270,7 @@ A new one comes due every 18 to 40 seconds (longer on BABY). With fewer than two
 |---|---|---|---|---|---|
 | Clean up the puke | Key, kitchen, trash bag, scrub, bin | fun (big) | 150 s | you or a flatmate | 15.0% |
 | Bar shift | Get behind the bar | fun | 150 s | see below | 14.0% |
-| Bathroom blocked | Knock 3 to 5 times until the couple comes out | fun | 160 s | you or a flatmate | 13.1% |
+| Bathroom blocked | A couple has locked itself in. Knock 3 to 5 times until they come out | fun | 160 s | you or a flatmate | 13.1% |
 | Unclog the bathroom | A toilet mini-game. Do not ask | fun (big) | 160 s | you or a flatmate | 9.3% |
 | Restock the bar | Carry a beer crate and a bottle box up from the garage | fun | 150 s | you or a flatmate | 9.3% |
 | Collect the empties | Pick up the bottles, take them to the crate | fun (small) | 200 s | you or a flatmate | 9.3% |
@@ -291,7 +293,7 @@ The percentages assume all ten random tasks are possible and have waited equally
 - Nobody pukes at a boring party: only from 50 fun.
 - Restocking only appears when the bar is actually running low.
 - A task that is already open cannot come again.
-- Receivers overheat at most 5 times a night, both sets together.
+- Receivers overheat at most twice a night, both sets together, and never within 4 minutes of the last one being fixed.
 
 </details>
 
@@ -652,7 +654,7 @@ The controls are gestures on two halves, so you can keep your eyes on the party.
 |---|---|
 | Left half: drag | Walk. All the way out: run |
 | Right half: drag, starting in the lower part | Look around |
-| Right half: tap anywhere | Use. With a drink or a cigarette in your hand: one sip or puff, or give it to whoever wants it |
+| Right half: tap anywhere | Use. With a drink or a cigarette in your hand: one sip or puff, or give it to whoever wants it. On somebody who has passed out: it goes into your pocket and you help them up |
 | Right half: hold still | Keep drinking or smoking until it is finished or you let go. Also for things that need holding, like scrubbing the puke |
 | Upper right: swipe up | Phone |
 | Upper right: swipe down | What you hold goes into your pocket, or down if it is full. Empty hands: open the pockets |
