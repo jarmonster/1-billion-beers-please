@@ -1,6 +1,6 @@
 # Catalogue module "trophy_shelf" (contract: catalog.gd): where the eight statues of scripts/acts/statues.gd stand, three
 # designs. Wall items: origin at the lower end of the back, front +z. Places: four above four, in the list's order from
-# the upper left. Catalog.make() gives the empty shelf; fill() puts the won statues in.
+# the upper left; the jokes in a third row of five below them (only shelf 1 has it). Catalog.make() gives the empty shelf; fill() puts the won statues in.
 extends RefCounted
 
 const Prop = preload("res://scripts/props/prop.gd")
@@ -16,7 +16,10 @@ const ITEMS := {
 const PITCH := 0.42
 # What stands on the labels (statues.gd titles, cut to eight letters a line).
 const SHORT := {"guanyin": "GUANYIN", "saint": "SAINT", "blacklung": "BLACK\nLUNG", "combostar": "COMBO\nSTAR",
-	"pacifist": "PACIFIST", "dirtydancing": "DIRTY\nDANCING", "ironliver": "IRON\nLIVER", "diplomat": "DIPLOMAT"}
+	"pacifist": "PACIFIST", "dirtydancing": "DIRTY\nDANCING", "ironliver": "IRON\nLIVER", "diplomat": "DIPLOMAT",
+	"fecal": "FECAL\nSTATUE", "bum": "LAZY\nBUM", "alcoholic": "ALCO-\nHOLIC", "loser": "LOSER", "death": "DEATH"}
+const INK := Color(0.14, 0.08, 0.04)
+const LOW := -0.46   # the jokes' board
 
 static var _flat := {}
 
@@ -36,14 +39,23 @@ static func fill(shelf: Node3D, won: Array) -> void:
 	var holder := Node3D.new()
 	holder.name = "Places"
 	shelf.add_child(holder)
+	var labels := Node3D.new()   # not in Places: that holds the statues, in the order of the list
+	labels.name = "JokeLabels"
+	var before := shelf.get_node_or_null("JokeLabels")
+	if before != null:
+		shelf.remove_child(before)
+		before.queue_free()
+	shelf.add_child(labels)
 	var spots: Array = shelf.get_meta("places")
 	var back: float = shelf.get_meta("back")   # the face the shapes are stuck on
 	var make: GDScript = load("res://scripts/props/catalog.gd")   # load: the catalogue preloads this file
-	for i in Statues.LIST.size():
+	for i in mini(Statues.LIST.size(), spots.size()):
 		var e: Dictionary = Statues.LIST[i]
 		var n: Node3D = make.make(e.type)
 		n.position = spots[i]
 		holder.add_child(n)
+		if e.has("joke"):   # its name is a secret, too
+			_write(labels, SHORT[e.id] if e.id in won else "???", Vector3(spots[i].x, LOW - 0.086, 0.276), INK)
 		if e.id in won:
 			n.name = "Won_" + str(e.id)
 			continue
@@ -83,8 +95,11 @@ static func _label(p: Prop, i: int, at: Vector3, board: Color, ink: Color, tight
 			long = maxi(long, t.length())
 		half = Vector2(minf(0.19, 0.035 + long * 0.0205), 0.048 if lines.size() == 1 else 0.082)
 	_slab(p, at + Vector3(-half.x, -half.y, -0.008), at + Vector3(half.x, half.y, 0.0), board)
+	_write(p.root, SHORT[Statues.LIST[i].id], at, ink)
+
+static func _write(on: Node3D, text: String, at: Vector3, ink: Color) -> void:
 	var l := Label3D.new()
-	l.text = SHORT[Statues.LIST[i].id]
+	l.text = text
 	l.font_size = 48
 	l.pixel_size = 0.00148
 	l.line_spacing = -18
@@ -95,7 +110,7 @@ static func _label(p: Prop, i: int, at: Vector3, board: Color, ink: Color, tight
 	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	l.position = at + Vector3(0, 0, 0.004)
-	p.root.add_child(l)
+	on.add_child(l)
 
 static func _x(i: int) -> float:
 	return (i % 4 - 1.5) * PITCH
@@ -105,18 +120,26 @@ static func _wood(p: Prop) -> void:
 	var oak := Color(0.95, 0.72, 0.48)
 	var spots := []
 	for k in 12:   # back of upright planks, two shades
-		p.box(Vector3(-0.87 + k * 0.145, 0.14, 0.0), Vector3(-0.87 + (k + 1) * 0.145, 1.34, 0.014), "oak", oak * (0.55 if k % 2 == 0 else 0.48), false)
+		p.box(Vector3(-0.87 + k * 0.145, LOW - 0.03, 0.0), Vector3(-0.87 + (k + 1) * 0.145, 1.34, 0.014), "oak", oak * (0.55 if k % 2 == 0 else 0.48), false)
 	for s: float in [-1.0, 1.0]:
-		p.box(Vector3(s * 0.865, 0.1, 0.0), Vector3(s * 0.9, 1.38, 0.27), "oak", oak * 0.9, false)
-	for top: float in [0.17, 0.8, 1.37]:
+		p.box(Vector3(s * 0.865, LOW - 0.07, 0.0), Vector3(s * 0.9, 1.38, 0.27), "oak", oak * 0.9, false)
+	for top: float in [LOW, 0.17, 0.8, 1.37]:
 		p.box(Vector3(-0.88, top - 0.035, 0.005), Vector3(0.88, top, 0.262), "oak", oak, false)
 	for i in 8:
 		var y := 0.8 if i < 4 else 0.17
 		spots.append(Vector3(_x(i), y, 0.135))
-		_label(p, i, Vector3(_x(i), y - 0.086, 0.276), Color(0.93, 0.87, 0.72), Color(0.14, 0.08, 0.04))
+		_label(p, i, Vector3(_x(i), y - 0.086, 0.276), Color(0.93, 0.87, 0.72), INK)
 		var under := y + (0.535 if i < 4 else 0.595)
 		p.cyl(Vector3(_x(i), under - 0.022, 0.215), 0.034, 0.026, 0.024, "metal", Color(1.6, 1.2, 0.6), 8, false)
 		Decor._shine(p, Decor._cone(0.024, 0.024, 0.006, 8), Color(1.0, 0.85, 0.55), Vector3(_x(i), under - 0.025, 0.215))
+	for i in 5:
+		var x := (i - 2) * 0.336
+		spots.append(Vector3(x, LOW, 0.135))
+		_slab(p, Vector3(x - 0.155, LOW - 0.16, 0.268), Vector3(x + 0.155, LOW - 0.012, 0.276), Color(0.93, 0.87, 0.72))
+		p.cyl(Vector3(x, LOW + 0.573, 0.215), 0.034, 0.026, 0.024, "metal", Color(1.6, 1.2, 0.6), 8, false)
+		Decor._shine(p, Decor._cone(0.024, 0.024, 0.006, 8), Color(1.0, 0.85, 0.55), Vector3(x, LOW + 0.57, 0.215))
+	for x: float in [-0.45, 0.45]:
+		Decor._light(p, Vector3(x, LOW + 0.49, 0.3), 0.5, 0.62)
 	for y: float in [0.68, 1.26]:
 		for x: float in [-0.63, -0.21, 0.21, 0.63]:
 			Decor._light(p, Vector3(x, y - 0.02, 0.27), 0.34, 0.62)

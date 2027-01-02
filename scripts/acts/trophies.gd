@@ -22,7 +22,14 @@ const DANCE := 18            # dirtydancing: moves in a row both hit; all of the
 const DRUNK := 75.0          # ironliver: this drunk ...
 const DRUNK_SECS := 300.0    # ... for this long, survived, no blackout
 const TALKS := 4             # diplomat: conversations, none wrong / angry / refused / missed, no fight, survived
+const CLOG := 4              # fecal: misses in one go at one toilet
+const FAILED := 4            # bum: tasks failed (FAILS, a lost beer pong or fight, a toilet given up)
+const BLACKOUTS := 3         # alcoholic
+const LOST_PONG := 2         # loser: beer pong games lost ...
+const STACKED := 4           # ... or times stacked at rage cage
+const DRY := 90.0            # death: s the bar stayed dry (the tickets' clock), not in act 1: it starts empty there
 # ---
+const FAILS := ["bar_shift", "duo_bar", "door_shift", "brawl", "calm", "fresh_air"]   # jobs that can end as failed
 const NET := ["net_deed"]
 const DRINKS := ["beer_sip", "long_sip", "cup", "shot"]   # not "door_shot": that one is poured without asking
 const SHELF := {"id": 9990, "type": "trophy_shelf1", "level": 1, "pos": [14.0, 0.7, 4.4], "rot_y": 270.0}   # Nico's room, east wall (trophy_shelf3: y 0.45)
@@ -30,6 +37,7 @@ const SHELF_SH := "res://scripts/props/trophy_shelf.gd"
 const AFTER := 2.0           # s between the deed and the statue
 
 static var forced := false   # tests: count although this is a test run
+static var dev := false      # tests: shown() as in the developer's game
 static var kept := {}        # co-op client: "statues" / "sinned" of tonight; Net gives it a new Settings.night in every act
 
 var party: Node
@@ -42,7 +50,8 @@ var _shelf_due := true
 
 static func fresh() -> Dictionary:
 	return {"served": 0, "puffs": 0, "drinks": 0, "row": 0, "rounds": {}, "stacks": 0, "brawls": 0, "calmed": 0, "dance": 0,
-		"drunk_secs": 0.0, "blackout": false, "talks": 0, "bad": 0, "fights": 0, "sinned": false}
+		"drunk_secs": 0.0, "blackout": false, "talks": 0, "bad": 0, "fights": 0, "sinned": false,
+		"clog": 0, "fails": 0, "blackouts": 0, "lost_pong": 0, "stacked": 0, "dry": 0.0}
 
 static func earned(n: Dictionary, survived: bool) -> Array:
 	var ok := {
@@ -53,8 +62,23 @@ static func earned(n: Dictionary, survived: bool) -> Array:
 		"pacifist": n.brawls >= BRAWLS or n.calmed >= CALMED,
 		"dirtydancing": n.dance >= DANCE,
 		"ironliver": survived and n.drunk_secs >= DRUNK_SECS and not n.blackout,
-		"diplomat": survived and n.talks >= TALKS and n.bad == 0 and n.fights == 0}
+		"diplomat": survived and n.talks >= TALKS and n.bad == 0 and n.fights == 0,
+		"fecal": n.clog >= CLOG,
+		"bum": n.fails >= FAILED,
+		"alcoholic": n.blackouts >= BLACKOUTS,
+		"loser": n.lost_pong >= LOST_PONG or n.stacked >= STACKED,
+		"death": n.dry > DRY}
 	return ok.keys().filter(func(id: String) -> bool: return ok[id])
+
+# What the shelf and the menu page show: id -> date. Run from the project (not the exported game, not tests) everything is
+# there; only shown, never saved, so winning one still works as for everybody.
+static func shown() -> Dictionary:
+	var out: Dictionary = Settings.statues.duplicate()
+	if OS.has_feature("editor") and (dev or not (DisplayServer.get_name() == "headless" or AudioServer.get_driver_name() == "Dummy" or "godot-quiet" in OS.get_executable_path())):
+		for s: Dictionary in Statues.LIST:
+			if not out.has(s.id):
+				out[s.id] = "developer"
+	return out
 
 # Ids won in this night.
 static func new_ones() -> Array:
@@ -75,7 +99,7 @@ static func _find() -> Node:
 	var p := (Engine.get_main_loop() as SceneTree).get_first_node_in_group("party")
 	return p.get_node_or_null("trophies") if p != null else null
 
-# The games: what happened ("row", "stack", "brawl", "calm", "dance") to player p (null = this computer's).
+# The games: what happened ("row", "stack", "brawl", "calm", "dance", "clog", "fail") to player p (null = this computer's).
 static func note(what: String, p: Node = null, n := 1) -> void:
 	var me := _find()
 	if me == null:
@@ -97,6 +121,9 @@ func _ready() -> void:
 	counting = forced or (log_ != null and (log_.real or (Settings.act == 1 and not log_._test_run())))
 	c.sinned = Settings.night.get("sinned", false)
 	party.happened.connect(_on_happened)
+	var jobs: Node = party._jobs()
+	if jobs != null and not Net.client():
+		jobs.completed.connect(_on_completed.bind(jobs))
 
 func _on_happened(what: String, _got: float) -> void:
 	var p := Net.who()
@@ -104,6 +131,14 @@ func _on_happened(what: String, _got: float) -> void:
 		Net.tell(p, "trophies", "net_deed", [what, 1])
 	else:
 		net_deed(what, 1)
+
+# A job ended as failed: on whoever had it, nobody in particular = on everybody. Not when a flatmate was on it.
+func _on_completed(id: String, ok: bool, jobs: Node) -> void:
+	if ok or not id in FAILS or jobs.by_helper or jobs.claimed.has(id):
+		return
+	var p: Node = jobs.modules.bar_shift._worker if id == "bar_shift" else Net.acting
+	for q: Node in ([p] if is_instance_valid(p) else Net.players()):
+		note("fail", q)
 
 func net_deed(what: String, n: int) -> void:
 	if not counting:
@@ -116,10 +151,21 @@ func net_deed(what: String, n: int) -> void:
 	match what:
 		"served": c.served += 1
 		"puff": c.puffs += 1
-		"blackout": c.blackout = true
+		"blackout":
+			c.blackout = true
+			c.blackouts += 1
+		"lost_beer_pong":
+			c.lost_pong += 1
+			c.fails += 1
+		"stacked": c.stacked += 1
+		"clog": c.clog = maxi(c.clog, n)
+		"fail": c.fails += 1
 		"talk_good", "talk_okay", "gift", "challenge": c.talks += 1
 		"talk_wrong", "talk_angry", "refuse", "too_late": c.bad += 1
-		"fight_won", "fight_lost": c.fights += 1
+		"fight_won": c.fights += 1
+		"fight_lost":
+			c.fights += 1
+			c.fails += 1
 		"brawl": c.brawls += 1
 		"calm": c.calmed += 1
 		"row": c.row = maxi(c.row, n)
@@ -148,7 +194,7 @@ func award(ids: Array) -> void:
 
 func _fill() -> void:
 	if is_instance_valid(_shelf):
-		load(SHELF_SH).fill(_shelf, Settings.statues.keys())
+		load(SHELF_SH).fill(_shelf, shown().keys())
 
 func _process(dt: float) -> void:
 	if _shelf_due:
@@ -158,6 +204,10 @@ func _process(dt: float) -> void:
 		return
 	if counting and not Settings.practice and party.drunk >= DRUNK and not party.stage in ["blackout", "police", "ambulance"]:
 		c.drunk_secs += dt
+	if counting and not Settings.practice and Settings.act != 1 and jobs != null and c.dry <= DRY:
+		c.dry = maxf(c.dry, jobs.age("restock_bar"))
+		if c.dry > DRY:
+			award(earned(c, false))
 	if pending.is_empty():
 		return
 	_wait -= dt
@@ -191,15 +241,16 @@ static func _statue(id: String) -> Dictionary:
 func _hold_up(id: String, staged := true) -> Node:
 	var s := _statue(id)
 	var prop := Catalog.make(s.type)
+	var line: String = s.caption if s.has("joke") else s.text
 	var scene := get_tree().current_scene
 	var me: Node = null
 	if staged:
-		ItemGet.show(get_tree(), prop, str(s.title).to_upper(), [s.text])
+		ItemGet.show(get_tree(), prop, str(s.title).to_upper(), [line])
 	elif scene != null and get_tree().get_first_node_in_group("player") != null:
 		me = ItemGet.new()
 		me.process_priority = 20
 		scene.add_child(me)
-		me._begin(get_tree(), null, prop, str(s.title).to_upper(), s.text, true)
+		me._begin(get_tree(), null, prop, str(s.title).to_upper(), line, true)
 	prop.free()
 	return me
 

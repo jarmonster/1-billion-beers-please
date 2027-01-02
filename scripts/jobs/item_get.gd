@@ -380,6 +380,10 @@ static func _text_lines(box: Panel, item_name: String, line: String) -> Array[Ri
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 3)
 		l.text = texts[i]
+		if i == 1 and ThemeDB.fallback_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > 284.0:   # two lines
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD
+			l.position.y = 19
+			l.size.y = 24
 		l.visible_characters = 0
 		box.add_child(l)
 		out.append(l)

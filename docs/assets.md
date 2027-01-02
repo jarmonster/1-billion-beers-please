@@ -254,6 +254,12 @@ module and rerun `python3 tasks/assets.py`.
 | `statue_dirtydancing_4` | The Big Lift | 0.24×0.4×0.2 | statues_c.gd |  |
 | `statue_dirtydancing_5` | The Big Lift (by the hips) | 0.24×0.4×0.2 | statues_c.gd |  |
 | `statue_dirtydancing_6` | The Big Lift (lunge) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_bum_1` | Lazy Bum (propped up) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_bum_2` | Lazy Bum (flat out) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_bum_3` | Lazy Bum (feet up) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_death_1` | Death of the Party (last orders) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_death_2` | Death of the Party (the last drop) | 0.24×0.4×0.2 | statues_c.gd |  |
+| `statue_death_3` | Death of the Party (closing time) | 0.24×0.4×0.2 | statues_c.gd |  |
 | `shelf_beer` | Metal shelf (beer crates) | 1.2×2.0×0.45 | storage.gd |  |
 | `shelf_bottles` | Metal shelf (long drink crates) | 1.2×2.0×0.45 | storage.gd |  |
 | `garage_cupboard` | Garage cupboard | 1.0×1.9×0.5 | storage.gd |  |

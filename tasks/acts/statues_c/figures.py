@@ -388,7 +388,195 @@ def dance_6():   # he lunges in a waistcoat, she flies arms first with one knee 
 	for a, b in (("dress", "his head"), ("her", "his head"), ("his hand 0", "his head"), ("his hand 0", "dress"), ("his hand 1", "dress")): s.gap(a, b)
 	finish("statue_dirtydancing_6", s, C, plinth_box(50, "trousers", "stone", "gold", 116, 80, (104, 70)), 3700, 50.3)
 
-FIG = {k: v for k, v in globals().items() if k.split("_")[0] in ("guanyin", "saint", "dance") and callable(v)}
+# ---- Joke trophies: the lazy bum and the death of the party. Small hard things (bricks, beers, the scythe) are closed solids of their own
+J = {**C, "plaster": (.74, .67, .52), "brick": (.7, .25, .14), "brick_d": (.5, .17, .1), "tee": (.2, .6, .34), "jeans": (.2, .32, .62), "jhair": (.3, .15, .06), "sneaker": (.9, .9, .86),
+	"alu": (.78, .8, .84), "can_r": (.85, .1, .08), "can_b": (.12, .36, .8), "can_g": (.9, .68, .12), "bottle": (.46, .22, .04), "glass": (.12, .46, .2), "label": (.96, .9, .7),
+	"cup": (.9, .08, .1), "froth": (1.0, .97, .88), "core": (.28, .15, .05), "robe": (.23, .17, .3), "bone": (.96, .91, .76), "steel": (.72, .8, .86), "steel_d": (.42, .48, .56), "shaft": (.52, .3, .12), "rope": (.86, .66, .24)}
+
+def solid(T):   # triangles of a closed part, turned so that they face outwards
+	T = np.array(T, float); v = (T[:, 0] * np.cross(T[:, 1], T[:, 2])).sum(); return T if v > 0 else T[:, ::-1]
+
+def lathe(prof, n, at, axis=(0, 1, 0), cols=None):   # prof = [(radius, height)] round the axis; cols = one colour per band
+	at, B = A(*at), frame(axis, (0, 0, 1) if abs(unit(axis)[2]) < .9 else (0, 1, 0))
+	R = [[at + B @ A(r * np.sin(a), h, r * np.cos(a)) for a in np.arange(n) * 2 * np.pi / n] for r, h in prof]; out = []
+	for k in range(len(prof) - 1):
+		T = []
+		for i in range(n):
+			j = (i + 1) % n
+			if prof[k][0] > 0: T.append([R[k][i], R[k][j], R[k + 1][j]])
+			if prof[k + 1][0] > 0: T.append([R[k][i], R[k + 1][j], R[k + 1][i]])
+		out.append((cols[k], np.array(T)))
+	return out
+
+def can(at, axis, col, k=1.0, n=6):
+	return lathe([(0, -17 * k), (11.5 * k, -15 * k), (11.5 * k, 14 * k), (0, 17 * k)], n, at, axis, ["alu", col, "alu"])
+def bottle(at, axis, col="bottle", k=1.0, n=5, open_=False):   # at = middle of the body
+	return lathe([(0, -18 * k), (10 * k, -18 * k), (10 * k, -8 * k), (10 * k, 6 * k), (4.6 * k, 19 * k), (4.6 * k, 34 * k), (0, 34 * k)], n, at, axis, [col, col, "label", col, col, "black" if open_ else "alu"])
+def cup(at, axis, k=1.0, n=6, top="froth"):   # at = its bottom
+	return lathe([(0, 0), (9 * k, 0), (14 * k, 31 * k), (0, 31 * k)], n, at, axis, ["cup", "cup", top])
+
+# a heap of beers round a dark core: everything sits in the core, so nothing floats
+def heap(c, rx, rz, top, zmin, seed=1):
+	rng = np.random.default_rng(seed); cx, cz = c; y0 = 50.0; H = top - y0; out = []
+	ring = lambda y: max(0.0, 1 - (y - y0) / H) ** 1.05
+	out += lathe([(0, y0 - 2), (rx * .84, y0 - 2), (rx * .55, y0 + H * .3), (rx * .28, y0 + H * .58), (8, top - 28), (0, top - 18)], 9, (cx, 0, cz), cols=["core"] * 5) if rx == rz else [(n, (T - A(cx, 0, cz)) * A(1, 1, rz / rx) + A(cx, 0, cz)) for n, T in lathe([(0, y0 - 2), (rx * .84, y0 - 2), (rx * .55, y0 + H * .3), (rx * .28, y0 + H * .58), (8, top - 28), (0, top - 18)], 9, (cx, 0, cz), cols=["core"] * 5)]
+	levels = int((H - 30) / 32) + 1; count = 0
+	for l in range(levels):
+		y = y0 + 11 + l * (H - 42) / max(1, levels - 1); q = ring(y - 10); n = max(2, int(round(2 * np.pi * q * (rx + rz) / 2 / 31)))
+		for i in range(n):
+			a = 2 * np.pi * (i + .5 * (l % 2) + rng.uniform(-.15, .15)) / n; o = A(np.sin(a), 0, np.cos(a)); p = A(cx, y + rng.uniform(-2, 3), cz) + o * A(rx, 0, rz) * q * .93
+			if p[2] < zmin: continue
+			t = A(np.cos(a), 0, -np.sin(a)); kind = (count * 5 + l) % 8; count += 1; col = ("can_r", "can_b", "can_g")[(count + l) % 3]; k = 1.12
+			p[0] = np.clip(p[0], -103, 103); p[2] = min(p[2], 82)
+			if kind in (0, 3):   # lying on its side
+				ax = unit(t + o * rng.uniform(-.4, .8) + A(0, rng.uniform(-.3, .3), 0)); out += can(p, ax, col, k) if kind == 0 else bottle(p - ax * 6, ax, ("bottle", "glass")[count % 2], k)
+			elif kind in (1, 4, 6): out += can(p + A(0, 4, 0), unit(o * rng.uniform(.1, .6) + t * rng.uniform(-.4, .4) + A(0, 1, 0)), col, k)
+			elif kind in (2, 7): out += bottle(p + A(0, 7, 0), unit(o * rng.uniform(.1, .7) + t * rng.uniform(-.5, .5) + A(0, 1, 0)), ("bottle", "glass")[(count // 2) % 2], k)
+			else: out += cup(p - A(0, 12, 0), unit(o * .5 + A(0, 1, 0)), k)
+	out += bottle((cx, top - 22, cz), (.12, 1, .1), "glass", 1.05)
+	return out
+
+def wall(x0, x1, z0, z1, steps, bricks=()):   # a broken piece of wall facing +z: steps = heights of its columns; bricks = (x, y) where the plaster is off
+	out = []; w = (x1 - x0) / len(steps)
+	for i, h in enumerate(steps):
+		out.append(("plaster", flat_box((x0 + w * (i + .5), (49 + h) / 2, (z0 + z1) / 2), (w / 2, (h - 49) / 2, (z1 - z0) / 2))))
+		out.append(("brick_d" if i % 2 else "brick", flat_box((x0 + w * (i + .5) + (2 if i % 2 else -2), h + 5, (z0 + z1) / 2), (w * .4, 6, (z1 - z0) / 2 - 1.5), 1.5)))
+	for i, (x, y) in enumerate(bricks): out.append(("brick_d" if i % 3 == 1 else "brick", flat_box((x, y, z1 + .2), (14, 6, 2.2), 1)))
+	return out
+
+def side_wall(x0, x1, z0, z1, steps, bricks=()):   # the same, facing +x
+	turn = lambda T: solid(np.stack([T[..., 2], T[..., 1], T[..., 0]], -1))
+	return [(n, turn(T)) for n, T in wall(z0, z1, x0, x1, steps, [(z, y) for z, y in bricks])]
+
+def hand(s, at, u, n=(0, 0, 1), k=1.0, mat="skin"):
+	at, B = A(*at), frame(u, n); L = lambda *p: at + B @ (A(*p) * k)
+	s.put(mat, ell(L(0, 7, 0), A(7, 10, 4.6) * k, B), 3); s.put(mat, cap(L(5, 2, 1), L(10, 10, 2), 3.4 * k, 2.8 * k), 2)
+
+# arms: (shoulder, elbow, wrist); legs: (knee, ankle, toe); the trunk goes from hip along `up`, its front to `front`
+def dude(s, hip, up, front, arms, legs, head_at, B):
+	hip, up = A(*hip), unit(up); M = frame(up, front); s.tag = "body"
+	T = [[-10, 0, 0, 20, 15], [4, 0, 0, 23, 18], [24, 0, 4, 22, 20], [46, 0, 2, 23, 18], [66, 0, 0, 29, 18], [80, 0, 0, 25, 14], [90, 0, 0, 11, 10]]
+	s.put("tee", loft(T, R=M, t=hip), 0); base = s.f["tee"].copy(); L = lambda *p: hip + M @ A(*p)
+	for sh, el, wr in arms:
+		sh, el, wr = A(*sh), A(*el), A(*wr)
+		s.put("tee", tube([L(np.sign((M.T @ (sh - hip))[0]) * 14, 70, 0), sh, sh * .45 + el * .55], [13, 11, 9.6]), 5); s.put("skin", tube([sh * .5 + el * .5, el, wr], [8.4, 7.4, 5.6]), 2)
+	s.coat("skin", base, 1.2, both(slab(L(0, 15, 0), up, 6.5), side(L(0, 0, 3), M[:, 2]))); s.coat("jeans", base, 2.8, slab(L(0, -2, 0), up, 11))
+	for i, (kn, an, toe) in enumerate(legs):
+		kn, an, toe = A(*kn), A(*an), A(*toe); h = L(11 if i == 0 else -11, 0, 0)
+		s.put("jeans", tube([h, h * .5 + kn * .5, kn, kn * .5 + an * .5, an], [16, 13.6, 11.4, 10, 8.6]), 5)
+		d = unit(toe - an); s.put("sneaker", tube([an - d * 2, an + d * 11, an + d * 23], [9.6, 9.8, 7.4]), 2)
+	s.put("jeans", ell(L(0, -2, 0), (23, 16, 17), M), 5); s.tag = None
+	H = A(*head_at); head(s, H, 27, B, hair="jhair", eyes="shut", lips="brick", neck=cap(L(0, 82, 0), H - B @ A(0, 8, 4), 11, 10), face_w=2.2)
+
+def bum_1():   # sits slumped against the wall, head on one shoulder, a bottle in his lap hand; the mountain beside him is taller than he is
+	s = Sculpt(lo=(-122, 42, -100)); B = rot(y=8, z=24) @ rot(x=14)
+	dude(s, (-44, 66, -24), (-.04, 1, -.34), (0, .3, 1), [((-70, 131, -46), (-88, 88, -26), (-84, 60, 8)), ((-16, 132, -44), (-2, 94, -14), (-32, 90, 10))],
+		[((-82, 98, 28), (-86, 62, 52), (-100, 78, 74)), ((-26, 66, 30), (-18, 61, 72), (-8, 82, 82))], (-52, 180, -36), B)
+	hand(s, (-84, 60, 8), (.1, -.1, 1), (0, 1, 0)); hand(s, (-34, 88, 11), (-1, .2, .3))
+	hard = wall(-106, 106, -90, -66, [196, 226, 236, 214, 246, 268, 240], [(-92, 178), (-66, 166), (-80, 118), (10, 206), (-8, 192), (-96, 76)])
+	hard += bottle((-40, 104, 16), (-.2, 1, -.1), "glass", 1.0) + can((-66, 58, 40), (1, 0, .6), "can_r", .9) + heap((55, -6), 58, 64, 244, -64, 3)
+	finish("statue_bum_1", s, J, plinth_box(50, "wood", "gold_d", "gold_l", 116, 96, (108, 92)) + hard, 3900, 50.3)
+
+def bum_2():   # stretched out along the front with his head against an end wall, hands behind it, one leg over the other; the mountain behind him
+	s = Sculpt(lo=(-122, 42, -100)); B = rot(y=22, z=28) @ rot(x=-6)
+	dude(s, (6, 74, 46), (-.86, .5, -.02), (.4, .8, .45), [((-66, 118, 68), (-76, 156, 66), (-82, 160, 38)), ((-64, 124, 24), (-72, 166, 14), (-83, 164, 34))],
+		[((48, 120, 52), (76, 66, 56), (94, 66, 72)), ((40, 102, 74), (64, 136, 66), (80, 152, 72))], (-66, 152, 42), B)
+	hard = side_wall(-108, -90, -30, 82, [168, 196, 214, 186], [(62, 118), (40, 106), (8, 160), (64, 80)])
+	hard += heap((30, -26), 80, 58, 260, -88, 5) + can((-28, 106, 66), (.1, 1, .2), "can_b", .95) + bottle((-82, 58, 74), (1, 0, -.25), "bottle") + cup((14, 50, 78), (.1, 1, 0), .9)
+	finish("statue_bum_2", s, J, plinth_box(50, "stone_l", "marble_d", "gold", 116, 96, (110, 92)) + hard, 3900, 50.3)
+
+def bum_3():   # flat on the floor with his legs up the wall, arms spread, a can on his belly; the mountain beside him
+	s = Sculpt(lo=(-122, 42, -100)); B = rot(y=6, z=16) @ rot(x=-30)
+	dude(s, (-22, 74, -34), (-.6, .02, .8), (0, 1, 0), [((-48, 72, 34), (-22, 60, 52), (6, 58, 62)), ((-80, 72, 8), (-90, 60, -20), (-82, 58, -46))],
+		[((-36, 136, -52), (-44, 192, -55), (-40, 216, -50)), ((-66, 128, -38), (-46, 156, -46), (-26, 162, -34))], (-71, 82, 34), B)
+	hand(s, (6, 57, 62), (1, 0, .3), (0, 1, 0)); hand(s, (-82, 57, -46), (.1, 0, -1), (0, 1, 0))
+	hard = wall(-106, 106, -92, -66, [210, 244, 252, 232, 206, 230, 196], [(-82, 190), (-56, 178), (-90, 130), (-68, 110), (14, 214), (-2, 226)])
+	hard += can((-34, 96, -13), (.15, 1, .1), "can_r") + bottle((18, 60, 66), (1, 0, .35), "glass") + heap((64, -4), 50, 64, 238, -64, 8)
+	finish("statue_bum_3", s, J, plinth_box(50, "grey", "marble_d", "gold", 116, 96, (108, 92)) + hard, 3900, 50.3)
+
+def blade(root, along, down, length, width, drop, th=7.0):   # a scythe blade: the back curves towards `down`, the edge below it
+	root, a, d = A(*root), unit(along), unit(down); n = unit(np.cross(a, d)) * th / 2; t = np.linspace(0, 1, 9)
+	back = [root + a * length * u + d * drop * u * u for u in t]; edge = [p + d * (width * (1 - u) ** .7 + 1.5) for p, u in zip(back, t)]; mid = [p * .55 + q * .45 for p, q in zip(back, edge)]; out = []
+	quad = lambda p, q, r, z: [[p, q, r], [p, r, z]]
+	for col, up, lo, thin in (("steel_d", back, mid, (1.0, 1.0)), ("steel", mid, edge, (1.0, .25))):
+		T = []
+		for i in range(len(t) - 1):
+			P = [up[i] + n * thin[0], up[i + 1] + n * thin[0], lo[i + 1] + n * thin[1], lo[i] + n * thin[1]]; Q = [up[i] - n * thin[0], up[i + 1] - n * thin[0], lo[i + 1] - n * thin[1], lo[i] - n * thin[1]]
+			T += quad(*P) + quad(*Q[::-1]) + quad(P[1], P[0], Q[0], Q[1]) + quad(P[3], P[2], Q[2], Q[3])
+			if i == 0: T += quad(P[0], P[3], Q[3], Q[0])
+			if i == len(t) - 2: T += quad(P[2], P[1], Q[1], Q[2])
+		out.append((col, solid(T)))
+	return out
+
+def scythe(foot, head_, along, down, length=130, width=38, drop=34):
+	foot, head_ = A(*foot), A(*head_); d = unit(head_ - foot); L = np.linalg.norm(head_ - foot)
+	return (lathe([(0, 0), (6.2, 0), (6.2, L + 8), (0, L + 10)], 7, foot, d, ["shaft"] * 3) + lathe([(0, -9), (9, -9), (9, 9), (0, 9)], 7, head_ - d * 2, d, ["steel_d"] * 3)
+		+ blade(head_ + unit(down) * -6, along, down, length, width, drop))
+
+def skull(s, at, R, B):
+	at = A(*at); L = lambda *p: at + B @ (A(*p) * R); e = lambda c, r, X=np.eye(3): ell(L(*c), A(*r) * R, B @ X); s.tag = "skull"
+	s.put("bone", e((0, .2, -.08), (.86, .86, .9)), 0); s.put("bone", e((0, -.32, .34), (.6, .42, .5)), .2 * R)
+	for x in (-1, 1): s.put("bone", e((x * .42, -.24, .52), (.26, .18, .26)), .15 * R)
+	s.put("bone", e((0, -.76, .4), (.44, .24, .38)), .12 * R)
+	for x in (-1, 1):
+		s.cut("bone", e((x * .34, .04, .86), (.27, .25, .34)), .06 * R); s.paint("black", e((x * .34, .04, .8), (.31, .29, .45), rot(z=x * 14)), ["bone"])
+	s.paint("black", e((0, -.31, .9), (.11, .16, .3)), ["bone"]); s.paint("black", e((0, -.66, .8), (.4, .055, .4)), ["bone"])
+	for x in (-.22, 0, .22): s.paint("black", e((x, -.66, .8), (.035, .17, .4)), ["bone"])
+	s.fine(e((0, -.2, .75), (.75, .8, .55)), 6); s.tag = None
+
+def death_head(s, at, R=27.0, B=np.eye(3)):
+	at = A(*at); s.tag = "hood"; hood(s, "robe", at, R * 1.04, B, 2.4, 8)
+	s.put("robe", tube([at + B @ (A(0, .9, -.7) * R), at + B @ (A(0, .95, -1.35) * R), at + B @ (A(0, .35, -1.75) * R)], [R * .6, R * .34, 3]), 8); s.tag = None
+	s.paint("black", ell(at + B @ (A(0, .12, -.1) * R), A(1.2, 1.22, 1.2) * R * 1.04 - 3.0, B), ["robe"])
+	skull(s, at + B @ (A(0, -.04, .04) * R), R * .86, B)
+
+def sleeve(s, sh, el, wr):
+	sh, el, wr = A(*sh), A(*el), A(*wr); s.put("robe", tube([sh, el, el * .4 + wr * .6, wr - unit(wr - el) * 4], [15, 13, 14, 15.5]), 7)
+	s.cut("robe", ell(wr - unit(wr - el) * 2, 10.5), 2); s.put("bone", tube([el * .3 + wr * .7, wr + unit(wr - el) * 3], [5, 4.4], n=2), 1)
+
+def fist(s, p, d, k=1.0):   # bony fingers round a shaft or a neck
+	p, d = A(*p), unit(d)
+	for i in (-1, 0, 1): s.put("bone", torus(p + d * i * 5.6 * k, 7.4 * k, 2.9 * k, d), 1.2)
+
+def death_1():   # tall and upright, the scythe at his side with the blade over his head; holds out an empty cup, upside down
+	s = Sculpt(lo=(-122, 42, -100))
+	R_ = [[46, 0, -4, 66, 50], [70, 0, -4, 52, 40], [120, 0, -4, 38, 30], [170, 0, -3, 32, 25], [215, 0, -2, 43, 27], [244, 0, -2, 38, 22], [262, 0, -3, 18, 15]]
+	s.put("robe", loft(R_, pleats(9, .11, 50, 200, .4)), 0); base = s.f["robe"].copy()
+	s.coat("rope", base, 3.4, slab((0, 172, 0), (.1, 1, 0), 5)); s.put("rope", tube([(8, 172, 24), (13, 146, 31), (12, 122, 34)], [4.4, 4, 5]), 2)
+	death_head(s, (0, 286, 2), 29, rot(x=7, y=-4))
+	sleeve(s, (32, 240, -2), (60, 196, 8), (67, 200, 36)); sleeve(s, (-32, 240, -2), (-60, 200, 10), (-56, 196, 54))
+	c = A(-55, 196, 68); hand(s, (-56, 196, 54), (0, .1, 1), (0, 1, 0), 1.0, "bone"); s.put("bone", torus(c + A(0, 4, 0), 11.6, 3.0, (0, 1, 0)), 1.2)
+	foot, top = A(70, 50, 44), A(70, 366, 40); fist(s, foot + (top - foot) * .478, top - foot)
+	hard = cup(c + A(0, 22, 0), (0, -1, 0), 1.15, 8, "black") + scythe(foot, top, (-1, .02, -.05), (0, -1, 0), 150, 40, 30)
+	finish("statue_death_1", s, J, plinth_box(50, "stone", "stone_l", "gold", 112, 94, (100, 86)) + hard, 3800, 50.3)
+
+def death_2():   # head thrown back, shaking the last drop out of an empty bottle; the scythe planted beside him
+	s = Sculpt(lo=(-122, 42, -100))
+	R_ = [[46, -6, -6, 62, 52], [72, -6, -5, 48, 41], [125, -4, -2, 36, 30], [175, -2, -2, 31, 25], [215, 0, -6, 41, 28], [242, 0, -10, 36, 22], [260, 2, -12, 17, 15]]
+	s.put("robe", loft(R_, pleats(8, .13, 50, 210, 1.6, .5)), 0); base = s.f["robe"].copy(); s.coat("rope", base, 3.4, slab((0, 170, 0), (-.1, 1, 0), 5))
+	H, B = A(6, 282, -12), rot(y=68) @ rot(x=-30); death_head(s, H, 29, B)
+	M = H + B @ A(0, -17, 27); ax = unit(A(-.82, -.57, -.05)); neck = M + A(12, 9, 1); mid = neck - ax * 30
+	sleeve(s, (28, 236, -8), (80, 238, 0), tuple(mid + A(9, -12, 0))); fist(s, mid - ax * 4, ax, 1.4); s.put("bone", cap(mid + A(9, -12, 0), mid + A(6, -3, 0), 5, 5), 2)
+	foot, top = A(-66, 50, 32), A(-80, 362, 2); sleeve(s, (-30, 236, -8), (-70, 196, -4), tuple(foot + (top - foot) * .52 + A(12, -2, -4))); fist(s, foot + (top - foot) * .52, top - foot)
+	hard = bottle(tuple(mid), tuple(ax), "glass", 1.3, 8, True) + scythe(foot, top, (1, .0, -.1), (0, -1, 0), 100, 42, 36)
+	finish("statue_death_2", s, J, [("grey", flat_prism(gon(8, 112, 95, 22.5), 0, 16, 3)), ("marble_d", flat_prism(gon(8, 102, 87, 22.5), 16, 40, 3)), ("grey", flat_prism(gon(8, 108, 92, 22.5), 40, 50, 2.5)), ("gold", flat_box((0, 27, 81), (38, 9, 4), 1.5))] + hard, 3800, 50.3)
+
+def death_3():   # sits on the floor with his knees up, sulking into an empty cup; the scythe leans on his shoulder
+	s = Sculpt(lo=(-122, 42, -100))
+	s.put("robe", loft([[46, 0, 0, 70, 60], [64, 0, -2, 56, 48], [90, 0, -10, 40, 34], [130, 0, -14, 34, 28], [165, 0, -10, 43, 29], [190, 0, -10, 37, 23], [206, 0, -9, 18, 15]], pleats(10, .1, 50, 130, .2)), 0)
+	for x in (-1, 1):
+		s.put("robe", tube([(x * 20, 74, -8), (x * 38, 128, 38), (x * 42, 66, 58)], [24, 18, 16]), 9)
+		s.put("bone", tube([(x * 42, 64, 60), (x * 45, 57, 74)], [7, 7]), 2); s.put("bone", ell((x * 46, 56, 78), (10, 6.5, 13)), 2)
+		for i in (-1, 0, 1): s.put("bone", cap((x * 46 + i * 5, 55, 82), (x * 46 + i * 7.5, 54, 92), 3.2, 2.6), 1)
+	death_head(s, (-2, 232, 4), 31, rot(x=22, z=-9))
+	c = A(-4, 140, 62)
+	for x in (-1, 1):
+		sleeve(s, (x * 32, 180, -8), (x * 48, 136, 24), (x * 19, 138, 54)); s.put("bone", torus(c + A(x * 2, 2, 0), 12.4, 3.2, (0, 1, .25)), 1.2); s.put("bone", ell(c + A(x * 13, -2, -3), (6, 9, 7)), 2)
+	foot, top = A(84, 50, 26), A(40, 340, -44)
+	hard = cup(tuple(c - A(0, 17, 4)), (0, 1, .25), 1.15, 8, "black") + scythe(foot, top, (-1, .03, .18), (0, -1, 0), 140, 44, 38)
+	finish("statue_death_3", s, J, plinth_box(50, "stone", "stone_l", "gold", 112, 96, (104, 90)) + hard, 3800, 50.3)
+
+FIG = {k: v for k, v in globals().items() if k.split("_")[0] in ("guanyin", "saint", "dance", "bum", "death") and callable(v)}
 if __name__ == "__main__":
 	for a in sys.argv[1:] or list(FIG):
 		t = time.time(); print(a); FIG[a](); print("  %.0f s" % (time.time() - t))

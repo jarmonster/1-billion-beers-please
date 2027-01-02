@@ -787,6 +787,8 @@ func _finish(ok: bool) -> void:
 		if ok:
 			party.event("own_job", p)
 			Net.as_player(p, party._quick_work.bind(ID))
+		else:
+			load("res://scripts/acts/trophies.gd").note("fail", p)
 
 func _close() -> void:
 	_on = false

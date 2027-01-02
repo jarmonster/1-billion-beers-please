@@ -1,0 +1,15 @@
+fecal_1: White toilet brimming over, a heap on top
+fecal_2: Golden throne erupting, the heap rides the spout
+fecal_3: Towering heap with a plunger stuck in it
+alcoholic_1: Swaying liver emptying a bottle
+alcoholic_2: Slumped, dozing liver hugging a beer mug
+alcoholic_3: Liver on the beer bong, funnel held high
+loser_1: Dummy head as a target, ping pong ball dead centre
+loser_2: Yellow crash-test dummy, crossed-out eyes, a cup on its head
+loser_3: Target on a wobbly spring neck, balls stuck on, beer spilt
+bum_1: Slumped asleep against the wall beside a beer mountain
+bum_2: Stretched out, hands behind his head, beer mountain behind
+bum_3: Flat on the floor, legs up the wall, beers beside him
+death_1: Holds out an upturned empty cup
+death_2: Drains the last drop from an empty bottle
+death_3: Sits sulking over an empty cup, scythe behind

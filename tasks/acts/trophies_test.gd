@@ -32,9 +32,12 @@ func night(more: Dictionary, survived := true) -> Array:
 func rules() -> void:
 	for r: Array in [["guanyin", "served", T.SERVED, {}], ["blacklung", "puffs", T.CIGARETTES * T.DRAGS, {}], ["combostar", "row", T.ROW, {}],
 			["combostar", "stacks", T.STACKS, {}], ["pacifist", "brawls", T.BRAWLS, {}], ["pacifist", "calmed", T.CALMED, {}],
-			["dirtydancing", "dance", T.DANCE, {}], ["ironliver", "drunk_secs", T.DRUNK_SECS, {}], ["diplomat", "talks", T.TALKS, {}]]:
+			["dirtydancing", "dance", T.DANCE, {}], ["ironliver", "drunk_secs", T.DRUNK_SECS, {}], ["diplomat", "talks", T.TALKS, {}],
+			["fecal", "clog", T.CLOG, {}], ["bum", "fails", T.FAILED, {}], ["alcoholic", "blackouts", T.BLACKOUTS, {}],
+			["loser", "lost_pong", T.LOST_PONG, {}], ["loser", "stacked", T.STACKED, {}]]:
 		check(not r[0] in night({r[1]: r[2] - 1}), "%s below %s" % [r[0], r[1]])
 		check(night({r[1]: r[2]}) == [r[0]], "%s at %s: %s" % [r[0], r[1], night({r[1]: r[2]})])
+	check(not "death" in night({"dry": T.DRY}) and night({"dry": T.DRY + 0.1}) == ["death"], "death")
 	var most := 99   # the longest streak every dance allows
 	for d: String in ["a", "c"]:
 		var g: Control = load("res://scripts/minigames/dance_%s.gd" % d).new()
@@ -51,6 +54,27 @@ func rules() -> void:
 		check(not "diplomat" in night(bad), "no diplomat with %s" % bad)
 	check(not "diplomat" in night({"talks": 9}, false), "diplomat needs survived")
 
+# Failed jobs and events as the game sends them; nothing here reaches a threshold but the toilet.
+func jokes(party: Node, me: Node) -> void:
+	var jobs: Node = party._jobs()
+	for r: Array in [["door_shift", false, 1], ["door_shift", true, 1], ["tidy", false, 1], ["brawl", false, 2]]:
+		jobs.completed.emit(r[0], r[1])
+		check(me.c.fails == r[2], "fails after %s %s: %d" % [r[0], r[1], me.c.fails])
+	jobs.by_helper = true
+	jobs.completed.emit("door_shift", false)
+	jobs.by_helper = false
+	check(me.c.fails == 2, "a flatmate's failure is not mine")
+	party.event("lost_beer_pong")
+	check(me.c.fails == 3 and me.c.lost_pong == 1, "a lost beer pong")
+	party.event("stacked")
+	check(me.c.stacked == 1, "stacked")
+	T.note("clog", null, 3)
+	T.note("clog", null, 1)
+	check(not S.statues.has("fecal"), "3 + 1 misses")
+	T.note("clog", null, 4)
+	check(S.statues.has("fecal"), "4 misses in one go")
+	me.c.dry = T.DRY
+
 func _process(_dt: float) -> bool:
 	if current_scene == null or T == null:
 		return false
@@ -66,6 +90,10 @@ func _process(_dt: float) -> bool:
 		var shelf: Node = current_scene.get_node("House").furniture.get(9990)
 		check(shelf != null and shelf.get_node("Places").has_node("Missing_guanyin"), "empty shelf in the house")
 		check(S.statues.is_empty(), "scratch settings start empty")
+		check(T.shown().is_empty(), "a test shows only what is won")
+		T.dev = true
+		check(T.shown().size() == 13 and S.statues.is_empty(), "the developer sees all, nothing is saved")
+		T.dev = false
 		for i in T.SERVED - 1:
 			party.event("served")
 		check(not S.statues.has("guanyin"), "29 served")
@@ -81,6 +109,7 @@ func _process(_dt: float) -> bool:
 		check(not S.statues.has("combostar"), "below row and stacks")
 		T.note("stack", null, 2)
 		check(S.statues.has("combostar"), "6 stacks in one round")
+		jokes(party, me)
 		frames = 0
 	elif stage == 1 and current_scene.get_children().any(func(n: Node) -> bool: return n.get_script() == load("res://scripts/jobs/item_get.gd")):
 		stage = 2
@@ -106,7 +135,7 @@ func end(party: Node, cover: CanvasLayer) -> void:
 	again._ready()
 	var ids: Array = again.statues.keys()
 	ids.sort()
-	check(ids == ["combostar", "guanyin", "saint"], "saved and loaded: %s" % str(ids))
+	check(ids == ["combostar", "fecal", "guanyin", "saint"], "saved and loaded: %s" % str(ids))
 	again.free()
 	print("trophies: %d wrong" % wrong)
 	quit(1 if wrong else 0)

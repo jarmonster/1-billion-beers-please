@@ -18,7 +18,7 @@ const MODULES := {
 	"kitchen": preload("res://scripts/props/kitchen.gd"), "shots": preload("res://scripts/props/shots.gd"),
 	"plants": preload("res://scripts/props/plants.gd"), "living": preload("res://scripts/props/living.gd"),
 	"living_decor": preload("res://scripts/props/living_decor.gd"), "game_tables": preload("res://scripts/props/game_tables.gd"),
-	"statues_c": preload("res://scripts/props/statues_c.gd"), "statues_d": preload("res://scripts/props/statues_d.gd"),
+	"statues_c": preload("res://scripts/props/statues_c.gd"), "statues_d": preload("res://scripts/props/statues_d.gd"), "statues_e": preload("res://scripts/props/statues_e.gd"),
 	"statues_a": preload("res://scripts/props/statues_a.gd"), "statues_b": preload("res://scripts/props/statues_b.gd"),
 	"trophy_shelf": preload("res://scripts/props/trophy_shelf.gd"),
 	"rooms_a": preload("res://scripts/props/rooms_a.gd"), "rooms_b": preload("res://scripts/props/rooms_b.gd"),

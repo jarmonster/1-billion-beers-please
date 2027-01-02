@@ -16,6 +16,12 @@ const ITEMS := {
 	"statue_dirtydancing_4": {"name": "The Big Lift", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
 	"statue_dirtydancing_5": {"name": "The Big Lift (by the hips)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
 	"statue_dirtydancing_6": {"name": "The Big Lift (lunge)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
+	"statue_bum_1": {"name": "Lazy Bum (propped up)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
+	"statue_bum_2": {"name": "Lazy Bum (flat out)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
+	"statue_bum_3": {"name": "Lazy Bum (feet up)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
+	"statue_death_1": {"name": "Death of the Party (last orders)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
+	"statue_death_2": {"name": "Death of the Party (the last drop)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
+	"statue_death_3": {"name": "Death of the Party (closing time)", "size": Vector3(0.24, 0.4, 0.2), "colorable": false, "color": Color.WHITE, "solid": false},
 }
 
 static func build(type: String, p: Prop) -> void:

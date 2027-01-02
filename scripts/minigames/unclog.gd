@@ -404,6 +404,7 @@ func _try() -> void:
 			_finish(true)
 	else:
 		_misses += 1
+		load("res://scripts/acts/trophies.gd").note("clog", null, _misses)
 		_hits = 0
 		_speed = SPEED0
 		_width = WIDTH0

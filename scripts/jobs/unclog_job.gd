@@ -92,6 +92,8 @@ func _use(id: String) -> void:
 	_playing = false
 	if ok:
 		Net.as_player(who, _done)
+	else:
+		load("res://scripts/acts/trophies.gd").note("fail", who)
 
 func _done() -> void:
 	if _key != "":

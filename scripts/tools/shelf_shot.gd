@@ -8,8 +8,8 @@ const AT := Vector3(14.0, 0.0, 4.4)   # east wall of Room 5, between the balcony
 const YAW := -90.0
 const THREE := ["guanyin", "blacklung", "diplomat"]
 const SHOTS := [   # picture, won all?, camera, looks at (heights above the 1st floor), fov
-	["a", true, Vector3(12.0, 1.55, 4.4), Vector3(14.0, 1.32, 4.4), 52.0],
-	["b", false, Vector3(12.0, 1.55, 4.4), Vector3(14.0, 1.32, 4.4), 52.0],
+	["a", true, Vector3(11.4, 1.3, 4.4), Vector3(14.0, 1.12, 4.4), 52.0],
+	["b", false, Vector3(11.4, 1.3, 4.4), Vector3(14.0, 1.12, 4.4), 52.0],
 	["c", true, Vector3(10.5, 1.65, 5.35), Vector3(14.0, 1.05, 3.8), 68.0],
 ]
 

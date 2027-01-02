@@ -27,10 +27,10 @@ const VIEWS := {
 	"play": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],   # these two: the menu's spot, other things on it
 	"together": [Vector3(-1.5, 1.16, 1.42), Vector3(-1.5, 1.13, 0)],
 	"lobby": [Vector3(0, 1.0, 5.0), Vector3(0, 0.74, 1.8)],
-	"statues": [Vector3(-3.95, 2.27, -3.62), Vector3(-3.95, 2.25, -6.0)],
+	"statues": [Vector3(-3.95, 2.48, -2.95), Vector3(-3.95, 2.48, -6.0)],
 }
 const Shelf = preload("res://scripts/props/trophy_shelf.gd")
-const SHELF_AT := Vector3(-3.95, 1.72, -5.99)   # its lower edge, over the heads, left of the speakers
+const SHELF_AT := Vector3(-3.95, 2.35, -5.99)   # lower edge of the row of Pacifist, the jokes below it; over the heads, left of the speakers
 const SHARED := ["menu", "play", "together"]
 const LOBBY_Z := 1.8       # the players stand in front of the table
 const LOBBY_GAP := 0.9
@@ -237,9 +237,9 @@ func _people() -> void:
 # The same shelf as in Nico's room, with what has been won so far.
 func _hang_shelf() -> void:
 	shelf = _put((load("res://scripts/acts/trophies.gd") as GDScript).SHELF.type, SHELF_AT)
-	Shelf.fill(shelf, Settings.statues.keys())
+	Shelf.fill(shelf, (load("res://scripts/acts/trophies.gd") as GDScript).shown().keys())
 	var l := OmniLight3D.new()   # so that it shows from the drinks table
-	l.position = SHELF_AT + Vector3(0, 0.85, 1.5)
+	l.position = SHELF_AT + Vector3(0, 0.5, 1.5)
 	l.omni_range = 2.6
 	l.light_color = Color(1.0, 0.86, 0.66)
 	l.light_energy = 1.3
